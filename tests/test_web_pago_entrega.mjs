@@ -48,8 +48,25 @@ const swCode = fs.readFileSync('sw.js', 'utf8');
 // -----------------------------------------------------------------------------
 console.log("\n1. Verificación del Interruptor PAGO_ONLINE_HABILITADO y Forma de Pago:");
 
-test("script.js declara const PAGO_ONLINE_HABILITADO = false al inicio", () => {
-  assert(scriptCode.includes("const PAGO_ONLINE_HABILITADO = false;"), "Debe tener const PAGO_ONLINE_HABILITADO = false");
+test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la URL tiene ?prueba=online", () => {
+  assert(
+    scriptCode.includes("new URLSearchParams(window.location.search).get('prueba') === 'online'"),
+    "Debe evaluar ?prueba=online en window.location.search"
+  );
+
+  const match = scriptCode.match(/const PAGO_ONLINE_HABILITADO\s*=([\s\S]*?);/);
+  assert(match, "Debe declarar const PAGO_ONLINE_HABILITADO");
+
+  const evalSwitch = (search) => {
+    const fn = new Function('window', `return (${match[1]});`);
+    return fn({ location: { search } });
+  };
+
+  assert.strictEqual(evalSwitch(''), false, "Sin query params debe ser false");
+  assert.strictEqual(evalSwitch('?utms=test'), false, "Con otros query params debe ser false");
+  assert.strictEqual(evalSwitch('?prueba=off'), false, "Con ?prueba=off debe ser false");
+  assert.strictEqual(evalSwitch('?prueba=online'), true, "Con ?prueba=online debe ser true");
+  assert.strictEqual(evalSwitch('?foo=bar&prueba=online'), true, "Con ?foo=bar&prueba=online debe ser true");
 });
 
 test("Con switch en false: abrirEleccionPago() no abre el modal y selecciona contra entrega", () => {
@@ -347,16 +364,16 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v88 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v88"), "sw.js debe tener cache v88");
+test("sw.js tiene versión huerta-urbana-static-v89 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v89"), "sw.js debe tener cache v89");
   assert(swCode.includes("style.css?v=65.0"), "sw.js debe cachear style.css?v=65.0");
-  assert(swCode.includes("script.js?v=63.0"), "sw.js debe cachear script.js?v=63.0");
+  assert(swCode.includes("script.js?v=64.0"), "sw.js debe cachear script.js?v=64.0");
   assert(swCode.includes("auth.js?v=54.0"), "sw.js debe cachear auth.js?v=54.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=65.0"), "index.html debe usar style.css?v=65.0");
-  assert(htmlCode.includes("script.js?v=63.0"), "index.html debe usar script.js?v=63.0");
+  assert(htmlCode.includes("script.js?v=64.0"), "index.html debe usar script.js?v=64.0");
   assert(htmlCode.includes("auth.js?v=54.0"), "index.html debe usar auth.js?v=54.0");
   assert(terminosCode.includes("style.css?v=65.0"), "terminos.html debe usar style.css?v=65.0");
   assert(privacidadCode.includes("style.css?v=65.0"), "privacidad.html debe usar style.css?v=65.0");

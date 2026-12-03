@@ -1,11 +1,13 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=88');
+  navigator.serviceWorker.register('sw.js?v=89');
 }
 
 // Constantes y estado de método de pago
-const PAGO_ONLINE_HABILITADO = false;
+const PAGO_ONLINE_HABILITADO =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('prueba') === 'online';
 const METODO_PAGO_ONLINE = 'mercadopago';
 const METODO_PAGO_AL_RECIBIR = 'efectivo'; // TODO: cambiar si en Make se define otro valor
 let metodoPagoSeleccionado = PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR;
