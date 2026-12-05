@@ -1,13 +1,36 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=89');
+  navigator.serviceWorker.register('sw.js?v=90');
 }
 
 // Constantes y estado de método de pago
-const PAGO_ONLINE_HABILITADO =
+const TIENDA_VISTA_DESBLOQUEADA =
   typeof window !== 'undefined' &&
+  typeof sessionStorage !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('vista') === 'huerta2026' ||
+   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026');
+
+const PAGO_ONLINE_HABILITADO =
+  TIENDA_VISTA_DESBLOQUEADA &&
   new URLSearchParams(window.location.search).get('prueba') === 'online';
+
+function estaTiendaBloqueada() {
+  try {
+    if (typeof document !== 'undefined' && document.documentElement.classList.contains('preview-locked')) {
+      return true;
+    }
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
+      return false;
+    }
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026') {
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
 const METODO_PAGO_ONLINE = 'mercadopago';
 const METODO_PAGO_AL_RECIBIR = 'efectivo'; // TODO: cambiar si en Make se define otro valor
 let metodoPagoSeleccionado = PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR;
@@ -813,7 +836,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Corrección automática de desfasaje de scroll en carga inicial (v50.0)
-    if (window.location.hash === '#formulario') {
+    if (!estaTiendaBloqueada() && window.location.hash === '#formulario') {
         setTimeout(() => {
             const target = document.getElementById('formulario');
             if (target) {
@@ -1065,6 +1088,7 @@ function initUI() {
 }
 
 function showCartModal() {
+    if (estaTiendaBloqueada()) return;
     const modal = document.getElementById('cart-modal');
     updateCartModalContent();
     modal.style.display = 'flex';
@@ -1241,6 +1265,7 @@ function renderCustomProducts() {
 }
 
 function updateComboQty(id, delta) {
+    if (estaTiendaBloqueada()) return;
     const combo = PRODUCTS.combos.find(c => c.id === id);
     if (!cart[id]) {
         cart[id] = { ...combo, qty: 0, type: 'combo' };
@@ -1256,6 +1281,7 @@ function updateComboQty(id, delta) {
 }
 
 function updateCustomQty(id, delta, category) {
+    if (estaTiendaBloqueada()) return;
     if (category === 'extras') category = 'market';
     const prod = PRODUCTS.individual[category]?.find(p => p.id === id);
     if (!prod) return;
@@ -1463,7 +1489,7 @@ async function handleOrderSubmit(e) {
     e.preventDefault();
     
     // Bloqueo estricto si la tienda está en modo Próximamente
-    if (document.documentElement.classList.contains('preview-locked') || localStorage.getItem('huerta_preview_unlocked_v2') !== 'true') {
+    if (estaTiendaBloqueada()) {
         alert('La tienda está en modo Próximamente. No se pueden realizar pedidos por el momento.');
         return;
     }
@@ -1495,6 +1521,7 @@ async function handleOrderSubmit(e) {
 }
 
 async function processOrder(form) {
+    if (estaTiendaBloqueada()) return;
     if (orderSubmitting) return;
     orderSubmitting = true;
 
@@ -1843,6 +1870,7 @@ function formatearEntregaParaResumen(diaStr, horarioStr) {
 }
 
 function abrirEleccionPago(origen) {
+    if (estaTiendaBloqueada()) return;
     const totalItems = Object.keys(cart).length;
     if (totalItems === 0) {
         alert("Tu carrito está vacío. Agregá productos para continuar con tu compra.");

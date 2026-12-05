@@ -44,27 +44,29 @@
     <script>
       (function() {
         try {
-          // Limpiar el estado anterior para que todos (incluyendo el admin) vean el Próximamente al entrar
-          if (localStorage.getItem('huerta_preview_unlocked')) {
-            localStorage.removeItem('huerta_preview_unlocked');
-          }
+          // Limpiar desbloqueos persistentes anteriores para que clientes normales vean Próximamente
+          localStorage.removeItem('huerta_preview_unlocked');
+          localStorage.removeItem('huerta_preview_unlocked_v2');
 
           var params = new URLSearchParams(window.location.search);
-          var previewParam = params.get('preview');
-          if (previewParam) {
-            var val = previewParam.trim().toLowerCase();
+          var vistaParam = params.get('vista');
+          if (vistaParam !== null) {
+            var val = vistaParam.trim().toLowerCase();
             if (val === 'huerta2026') {
-              localStorage.setItem('huerta_preview_unlocked_v2', 'true');
+              sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
             } else if (val === 'lock' || val === 'false' || val === '0' || val === 'cerrar') {
-              localStorage.removeItem('huerta_preview_unlocked_v2');
+              sessionStorage.removeItem('huerta_vista_sesion');
             }
           }
-          if (localStorage.getItem('huerta_preview_unlocked_v2') === 'true') {
+          if (sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
             document.documentElement.classList.add('preview-unlocked');
             document.documentElement.classList.remove('preview-locked');
           } else {
             document.documentElement.classList.add('preview-locked');
             document.documentElement.classList.remove('preview-unlocked');
+            if (window.location.hash) {
+              history.replaceState(null, document.title, window.location.pathname + window.location.search);
+            }
           }
         } catch (e) {
           document.documentElement.classList.add('preview-locked');
@@ -115,102 +117,47 @@
     <!-- ============================================== -->
     <!-- PANTALLA MODO PRÓXIMAMENTE (COMING SOON)      -->
     <!-- ============================================== -->
-    <div id="preview-screen" class="preview-screen" role="region" aria-label="Próximamente Huerta Urbana">
+    <div id="preview-screen" class="preview-screen" role="region" aria-label="Próximamente Huerta Urbana Market">
         <div class="preview-backdrop-glow preview-glow-1"></div>
         <div class="preview-backdrop-glow preview-glow-2"></div>
         
         <div class="preview-card">
-            <!-- Header con Logo y Slogan -->
+            <!-- Header con Logo -->
             <div class="preview-brand">
                 <div class="preview-logo-circle">
                     <ion-icon name="leaf" class="preview-leaf-icon"></ion-icon>
                 </div>
-                <h1 class="preview-title">HUERTA URBANA</h1>
-                <p class="preview-subtitle">Un compromiso familiar en cada entrega</p>
+                <h1 class="preview-title">HUERTA URBANA MARKET</h1>
+                <p class="preview-subtitle">Próximamente</p>
             </div>
 
-            <!-- Badge Estado -->
+            <!-- Badge Fecha de Apertura -->
             <div class="preview-badge-wrapper">
                 <span class="preview-badge">
                     <span class="preview-badge-dot"></span>
-                    Muy Pronto · Tienda Online
+                    Abrimos el lunes 21 de diciembre
                 </span>
             </div>
 
             <!-- Contenido Principal -->
             <div class="preview-body">
-                <h2 class="preview-headline">Frescura de la huerta, directo a tu mesa en Pilar</h2>
+                <h2 class="preview-headline">Abrimos el lunes 21 de diciembre</h2>
                 <p class="preview-description">
-                    Estamos preparando nuestra plataforma online para que elijas las mejores frutas y verduras seleccionadas, con entregas programadas en la puerta de tu casa.
+                    Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa. Te devolvemos tu tiempo.
                 </p>
 
-                <!-- Grid de Ventajas / Info -->
-                <div class="preview-features-grid">
-                    <div class="preview-feature-card">
-                        <span class="preview-feature-icon">🚚</span>
-                        <div>
-                            <strong>Entregas Programadas</strong>
-                            <small>Lunes a Sábado</small>
-                        </div>
-                    </div>
-                    <div class="preview-feature-card">
-                        <span class="preview-feature-icon">📍</span>
-                        <div>
-                            <strong>Zona de Envíos</strong>
-                            <small>Todo el Partido de Pilar</small>
-                        </div>
-                    </div>
-                    <div class="preview-feature-card">
-                        <span class="preview-feature-icon">🌿</span>
-                        <div>
-                            <strong>Frescura Garantizada</strong>
-                            <small>Selección diaria en el mercado</small>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Botón Contacto WhatsApp -->
-                <a href="https://wa.me/5491161771376?text=Hola!%20Quería%20consultar%20sobre%20el%20lanzamiento%20de%20Huerta%20Urbana" 
+                <a href="https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF" 
                    target="_blank" 
                    rel="noopener noreferrer" 
                    class="preview-whatsapp-btn">
                     <ion-icon name="logo-whatsapp"></ion-icon>
-                    <span>Consultas por WhatsApp</span>
+                    <span>Avisame por WhatsApp</span>
                 </a>
-
-                <div class="preview-zones-tagline">
-                    <span>Del Viso · Manuel Alberti · Derqui · Villa Rosa · Pilar centro · La Lonja · Fátima</span>
-                </div>
-            </div>
-
-            <!-- Acceso Privado para Administrador / Pruebas -->
-            <div class="preview-tester-box">
-                <div class="preview-access-badge">
-                    <ion-icon name="lock-closed-outline"></ion-icon>
-                    <span>Acceso de Edición</span>
-                </div>
-                <p class="preview-access-hint">Ingresá la contraseña para ver la tienda</p>
-
-                <form id="preview-code-form" class="preview-code-form" onsubmit="handlePreviewCodeSubmit(event)">
-                    <div class="preview-input-group">
-                        <div class="preview-input-wrapper">
-                            <ion-icon name="key-outline" class="preview-input-key-icon"></ion-icon>
-                            <input type="password" id="preview-code-input" placeholder="Contraseña" autocomplete="current-password" spellcheck="false">
-                            <button type="button" id="preview-toggle-pwd-btn" class="preview-toggle-pwd-btn" title="Mostrar u ocultar contraseña" aria-label="Mostrar u ocultar contraseña">
-                                <ion-icon name="eye-outline" id="preview-pwd-icon"></ion-icon>
-                            </button>
-                        </div>
-                        <button type="submit" class="preview-code-submit">
-                            <span>Ingresar</span>
-                            <ion-icon name="arrow-forward-outline"></ion-icon>
-                        </button>
-                    </div>
-                    <p id="preview-code-error" class="preview-code-error" style="display: none;">⚠️ Contraseña incorrecta. Intentá nuevamente.</p>
-                </form>
             </div>
 
             <footer class="preview-footer">
-                <p>&copy; 2026 Huerta Urbana. Pilar, Buenos Aires.</p>
+                <p>&copy; 2026 Huerta Urbana Market.</p>
             </footer>
         </div>
     </div>
@@ -218,7 +165,7 @@
     <!-- Floating Badge para cuando el tester está en modo preview desbloqueado -->
     <div id="preview-tester-pill" class="preview-tester-pill" style="display: none;">
         <span class="pill-dot"></span>
-        <span class="pill-text">Modo Vista Previa (huerta2026)</span>
+        <span class="pill-text">Modo Vista Previa</span>
         <button type="button" id="preview-lock-btn" class="pill-action-btn" title="Cerrar vista previa y volver a pantalla Próximamente">
             Bloquear
         </button>
@@ -957,62 +904,13 @@
     </div>
 
     <script>
-      // Lógica de desbloqueo y gestión de modo vista previa
-      function handlePreviewCodeSubmit(e) {
-        if (e) e.preventDefault();
-        var input = document.getElementById('preview-code-input');
-        var error = document.getElementById('preview-code-error');
-        if (!input) return;
-        var val = (input.value || '').trim().toLowerCase();
-        if (val === 'huerta2026') {
-          if (error) error.style.display = 'none';
-          localStorage.setItem('huerta_preview_unlocked_v2', 'true');
-          
-          // Desbloquear de inmediato la vista
-          document.documentElement.classList.add('preview-unlocked');
-          document.documentElement.classList.remove('preview-locked');
-          
-          var testerPill = document.getElementById('preview-tester-pill');
-          if (testerPill) {
-            testerPill.style.display = 'inline-flex';
-          }
-          
-          // Limpiar parámetros url si los hubiera y scrollear al inicio
-          var url = new URL(window.location.href);
-          url.searchParams.delete('preview');
-          window.history.replaceState({}, document.title, url.pathname + url.search);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-          if (error) {
-            error.style.display = 'block';
-            input.classList.add('input-shake');
-            setTimeout(function() {
-              input.classList.remove('input-shake');
-            }, 600);
-          }
-        }
-      }
-
+      // Gestión de modo vista previa (?vista=huerta2026 guardado en sessionStorage)
       document.addEventListener('DOMContentLoaded', function() {
-        var codeInput = document.getElementById('preview-code-input');
-        var togglePwdBtn = document.getElementById('preview-toggle-pwd-btn');
-        var pwdIcon = document.getElementById('preview-pwd-icon');
+        var isUnlocked = false;
+        try {
+          isUnlocked = sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026';
+        } catch (e) {}
 
-        if (togglePwdBtn && codeInput && pwdIcon) {
-          togglePwdBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            if (codeInput.type === 'password') {
-              codeInput.type = 'text';
-              pwdIcon.setAttribute('name', 'eye-off-outline');
-            } else {
-              codeInput.type = 'password';
-              pwdIcon.setAttribute('name', 'eye-outline');
-            }
-            codeInput.focus();
-          });
-        }
-
-        var isUnlocked = localStorage.getItem('huerta_preview_unlocked_v2') === 'true';
         var testerPill = document.getElementById('preview-tester-pill');
         if (testerPill && isUnlocked) {
           testerPill.style.display = 'inline-flex';
@@ -1021,17 +919,22 @@
         var lockBtn = document.getElementById('preview-lock-btn');
         if (lockBtn) {
           lockBtn.addEventListener('click', function() {
-            localStorage.removeItem('huerta_preview_unlocked');
-            localStorage.removeItem('huerta_preview_unlocked_v2');
+            try {
+              localStorage.removeItem('huerta_preview_unlocked');
+              localStorage.removeItem('huerta_preview_unlocked_v2');
+              sessionStorage.removeItem('huerta_vista_sesion');
+            } catch (e) {}
             var url = new URL(window.location.href);
+            url.searchParams.delete('vista');
             url.searchParams.delete('preview');
-            window.location.href = url.pathname;
+            url.searchParams.delete('prueba');
+            window.location.href = url.pathname + url.search;
           });
         }
       });
     </script>
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=64.0"></script>
+    <script src="script.js?v=65.0"></script>
     <script type="module" src="auth.js?v=54.0"></script>
 </body>
 

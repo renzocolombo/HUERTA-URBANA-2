@@ -48,25 +48,69 @@ const swCode = fs.readFileSync('sw.js', 'utf8');
 // -----------------------------------------------------------------------------
 console.log("\n1. Verificación del Interruptor PAGO_ONLINE_HABILITADO y Forma de Pago:");
 
-test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la URL tiene ?prueba=online", () => {
+test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desbloqueada (?vista=huerta2026) y la URL tiene ?prueba=online", () => {
   assert(
     scriptCode.includes("new URLSearchParams(window.location.search).get('prueba') === 'online'"),
     "Debe evaluar ?prueba=online en window.location.search"
   );
+  assert(
+    scriptCode.includes("new URLSearchParams(window.location.search).get('vista') === 'huerta2026'"),
+    "Debe evaluar ?vista=huerta2026"
+  );
+  assert(
+    scriptCode.includes("sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026'"),
+    "Debe leer sesión desbloqueada desde sessionStorage"
+  );
 
-  const match = scriptCode.match(/const PAGO_ONLINE_HABILITADO\s*=([\s\S]*?);/);
-  assert(match, "Debe declarar const PAGO_ONLINE_HABILITADO");
+  const matchUnlocked = scriptCode.match(/const TIENDA_VISTA_DESBLOQUEADA\s*=([\s\S]*?);/);
+  const matchOnline = scriptCode.match(/const PAGO_ONLINE_HABILITADO\s*=([\s\S]*?);/);
+  assert(matchUnlocked && matchOnline, "Debe declarar TIENDA_VISTA_DESBLOQUEADA y PAGO_ONLINE_HABILITADO");
 
-  const evalSwitch = (search) => {
-    const fn = new Function('window', `return (${match[1]});`);
-    return fn({ location: { search } });
+  const evalSwitch = (search, sessionVal = null) => {
+    const fn = new Function(
+      'window',
+      'sessionStorage',
+      `const TIENDA_VISTA_DESBLOQUEADA = (${matchUnlocked[1]}); return (${matchOnline[1]});`
+    );
+    return fn(
+      { location: { search } },
+      { getItem: (k) => (k === 'huerta_vista_sesion' ? sessionVal : null) }
+    );
   };
 
   assert.strictEqual(evalSwitch(''), false, "Sin query params debe ser false");
-  assert.strictEqual(evalSwitch('?utms=test'), false, "Con otros query params debe ser false");
-  assert.strictEqual(evalSwitch('?prueba=off'), false, "Con ?prueba=off debe ser false");
-  assert.strictEqual(evalSwitch('?prueba=online'), true, "Con ?prueba=online debe ser true");
-  assert.strictEqual(evalSwitch('?foo=bar&prueba=online'), true, "Con ?foo=bar&prueba=online debe ser true");
+  assert.strictEqual(evalSwitch('?prueba=online'), false, "?prueba=online sin ?vista=huerta2026 debe ser false");
+  assert.strictEqual(evalSwitch('?vista=huerta2026'), false, "?vista=huerta2026 sin ?prueba=online debe ser false");
+  assert.strictEqual(evalSwitch('?vista=huerta2026&prueba=online'), true, "?vista=huerta2026&prueba=online debe ser true");
+  assert.strictEqual(evalSwitch('?prueba=online', 'huerta2026'), true, "?prueba=online con sesión desbloqueada debe ser true");
+});
+
+test("index.html tiene pantalla Próximamente con textos, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
+  assert(htmlCode.includes("HUERTA URBANA MARKET"), "Debe mostrar logo/título Huerta Urbana Market");
+  assert(htmlCode.includes("Abrimos el lunes 21 de diciembre"), "Debe indicar fecha de apertura");
+  assert(
+    htmlCode.includes("Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa. Te devolvemos tu tiempo."),
+    "Debe incluir la frase solicitada"
+  );
+  assert(
+    htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF"),
+    "Debe incluir botón de WhatsApp al 5491178865740 con el mensaje esperado"
+  );
+  assert(!htmlCode.includes('id="preview-code-form"'), "No debe mostrar formulario de contraseña en pantalla Próximamente");
+  assert(htmlCode.includes("sessionStorage.setItem('huerta_vista_sesion', 'huerta2026')"), "Debe guardar ?vista=huerta2026 en sessionStorage");
+});
+
+test("script.js bloquea carrito y pedidos cuando la tienda está en modo Próximamente", () => {
+  assert(scriptCode.includes("function estaTiendaBloqueada()"), "Debe definir estaTiendaBloqueada()");
+  assert(scriptCode.includes("function showCartModal() {\n    if (estaTiendaBloqueada()) return;") ||
+    scriptCode.includes("function showCartModal() {\r\n    if (estaTiendaBloqueada()) return;"),
+    "showCartModal debe bloquearse cuando la tienda está cerrada");
+  assert(scriptCode.includes("function abrirEleccionPago(origen) {\n    if (estaTiendaBloqueada()) return;") ||
+    scriptCode.includes("function abrirEleccionPago(origen) {\r\n    if (estaTiendaBloqueada()) return;"),
+    "abrirEleccionPago debe bloquearse cuando la tienda está cerrada");
+  assert(scriptCode.includes("async function processOrder(form) {\n    if (estaTiendaBloqueada()) return;") ||
+    scriptCode.includes("async function processOrder(form) {\r\n    if (estaTiendaBloqueada()) return;"),
+    "processOrder debe bloquearse cuando la tienda está cerrada");
 });
 
 test("Con switch en false: abrirEleccionPago() no abre el modal y selecciona contra entrega", () => {
@@ -364,16 +408,16 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v89 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v89"), "sw.js debe tener cache v89");
+test("sw.js tiene versión huerta-urbana-static-v90 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v90"), "sw.js debe tener cache v90");
   assert(swCode.includes("style.css?v=65.0"), "sw.js debe cachear style.css?v=65.0");
-  assert(swCode.includes("script.js?v=64.0"), "sw.js debe cachear script.js?v=64.0");
+  assert(swCode.includes("script.js?v=65.0"), "sw.js debe cachear script.js?v=65.0");
   assert(swCode.includes("auth.js?v=54.0"), "sw.js debe cachear auth.js?v=54.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=65.0"), "index.html debe usar style.css?v=65.0");
-  assert(htmlCode.includes("script.js?v=64.0"), "index.html debe usar script.js?v=64.0");
+  assert(htmlCode.includes("script.js?v=65.0"), "index.html debe usar script.js?v=65.0");
   assert(htmlCode.includes("auth.js?v=54.0"), "index.html debe usar auth.js?v=54.0");
   assert(terminosCode.includes("style.css?v=65.0"), "terminos.html debe usar style.css?v=65.0");
   assert(privacidadCode.includes("style.css?v=65.0"), "privacidad.html debe usar style.css?v=65.0");
