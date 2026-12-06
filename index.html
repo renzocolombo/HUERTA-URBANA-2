@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
         rel="stylesheet">
     
     <!-- Etiquetas específicas para iPhone/iOS -->
@@ -101,7 +101,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=65.0">
+    <link rel="stylesheet" href="style.css?v=66.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -122,39 +122,53 @@
         <div class="preview-backdrop-glow preview-glow-2"></div>
         
         <div class="preview-card">
-            <!-- Header con Logo -->
+            <!-- 1. Logo / Nombre -->
             <div class="preview-brand">
                 <div class="preview-logo-circle">
                     <ion-icon name="leaf" class="preview-leaf-icon"></ion-icon>
                 </div>
                 <h1 class="preview-title">HUERTA URBANA MARKET</h1>
-                <p class="preview-subtitle">Próximamente</p>
             </div>
 
-            <!-- Badge Fecha de Apertura -->
-            <div class="preview-badge-wrapper">
-                <span class="preview-badge">
-                    <span class="preview-badge-dot"></span>
-                    Abrimos el lunes 21 de diciembre
-                </span>
-            </div>
-
-            <!-- Contenido Principal -->
-            <div class="preview-body">
-                <h2 class="preview-headline">Abrimos el lunes 21 de diciembre</h2>
-                <p class="preview-description">
-                    Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa. Te devolvemos tu tiempo.
+            <!-- 2. Eslogan protagonista -->
+            <div class="preview-slogan-wrap">
+                <p class="preview-slogan-hero">
+                    <span class="preview-slogan-text">Te devolvemos tu tiempo.</span>
+                    <svg class="preview-slogan-underline" viewBox="0 0 280 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M4 10C72 3.5 198 2.5 276 9" stroke="url(#huertaUnderlineGrad)" stroke-width="3.2" stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="huertaUnderlineGrad" x1="4" y1="8" x2="276" y2="8" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#22c55e" stop-opacity="0.35"/>
+                                <stop offset="0.5" stop-color="#86efac"/>
+                                <stop offset="1" stop-color="#22c55e" stop-opacity="0.45"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
                 </p>
-
-                <!-- Botón Contacto WhatsApp -->
-                <a href="https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF" 
-                   target="_blank" 
-                   rel="noopener noreferrer" 
-                   class="preview-whatsapp-btn">
-                    <ion-icon name="logo-whatsapp"></ion-icon>
-                    <span>Avisame por WhatsApp</span>
-                </a>
             </div>
+
+            <!-- 3. Frase corta -->
+            <p class="preview-description">
+                Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa.
+            </p>
+
+            <!-- 4. Cartel de fecha única + cuenta regresiva -->
+            <div class="preview-date-box">
+                <div class="preview-badge">
+                    <span class="preview-badge-dot"></span>
+                    <span>Abrimos el lunes 21 de diciembre</span>
+                </div>
+                <p id="preview-countdown" class="preview-countdown" aria-live="polite"></p>
+            </div>
+
+            <!-- 5. Botón de WhatsApp -->
+            <a href="https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF" 
+               target="_blank" 
+               rel="noopener noreferrer" 
+               class="preview-whatsapp-btn">
+                <ion-icon name="logo-whatsapp"></ion-icon>
+                <span>Avisame por WhatsApp</span>
+            </a>
 
             <footer class="preview-footer">
                 <p>&copy; 2026 Huerta Urbana Market.</p>
@@ -904,8 +918,35 @@
     </div>
 
     <script>
-      // Gestión de modo vista previa (?vista=huerta2026 guardado en sessionStorage)
+      // Gestión de modo vista previa (?vista=huerta2026 guardado en sessionStorage) y cuenta regresiva
       document.addEventListener('DOMContentLoaded', function() {
+        // Cuenta regresiva hasta el lunes 21 de diciembre de 2026 (hora Argentina)
+        var countdownEl = document.getElementById('preview-countdown');
+        if (countdownEl) {
+          try {
+            var partes = new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'America/Argentina/Buenos_Aires',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit'
+            }).format(new Date()).split('-');
+            var hoyUtc = Date.UTC(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+            var aperturaUtc = Date.UTC(2026, 11, 21);
+            var dias = Math.round((aperturaUtc - hoyUtc) / 86400000);
+            if (dias > 1) {
+              countdownEl.textContent = 'Faltan ' + dias + ' días';
+            } else if (dias === 1) {
+              countdownEl.textContent = 'Falta 1 día';
+            } else if (dias === 0) {
+              countdownEl.textContent = '¡Abrimos hoy!';
+            } else {
+              countdownEl.style.display = 'none';
+            }
+          } catch (e) {
+            countdownEl.style.display = 'none';
+          }
+        }
+
         var isUnlocked = false;
         try {
           isUnlocked = sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026';

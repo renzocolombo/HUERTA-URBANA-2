@@ -85,17 +85,23 @@ test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desb
   assert.strictEqual(evalSwitch('?prueba=online', 'huerta2026'), true, "?prueba=online con sesión desbloqueada debe ser true");
 });
 
-test("index.html tiene pantalla Próximamente con textos, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
+test("index.html tiene pantalla Próximamente con textos, orden, fecha única, cuenta regresiva, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
   assert(htmlCode.includes("HUERTA URBANA MARKET"), "Debe mostrar logo/título Huerta Urbana Market");
-  assert(htmlCode.includes("Abrimos el lunes 21 de diciembre"), "Debe indicar fecha de apertura");
-  assert(
-    htmlCode.includes("Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa. Te devolvemos tu tiempo."),
-    "Debe incluir la frase solicitada"
-  );
-  assert(
-    htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF"),
-    "Debe incluir botón de WhatsApp al 5491178865740 con el mensaje esperado"
-  );
+  const idxMarca = htmlCode.indexOf("HUERTA URBANA MARKET");
+  const idxEslogan = htmlCode.indexOf("Te devolvemos tu tiempo.");
+  const idxFrase = htmlCode.indexOf("Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa.");
+  const idxFecha = htmlCode.indexOf("Abrimos el lunes 21 de diciembre");
+  const idxCountdown = htmlCode.indexOf('id="preview-countdown"');
+  const idxWhatsapp = htmlCode.indexOf("https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF");
+
+  assert(idxMarca > 0 && idxEslogan > idxMarca, "Eslogan debe ir después del logo/nombre");
+  assert(idxFrase > idxEslogan, "Frase corta debe ir después del eslogan");
+  assert(idxFecha > idxFrase, "Fecha debe ir después de la frase corta");
+  assert(idxCountdown > idxFecha, "Cuenta regresiva debe ir debajo de la fecha");
+  assert(idxWhatsapp > idxCountdown, "Botón WhatsApp debe ir después de la fecha/cuenta regresiva");
+
+  const ocurrenciasFecha = htmlCode.split("Abrimos el lunes 21 de diciembre").length - 1;
+  assert.strictEqual(ocurrenciasFecha, 1, "La fecha debe aparecer una sola vez");
   assert(!htmlCode.includes('id="preview-code-form"'), "No debe mostrar formulario de contraseña en pantalla Próximamente");
   assert(htmlCode.includes("sessionStorage.setItem('huerta_vista_sesion', 'huerta2026')"), "Debe guardar ?vista=huerta2026 en sessionStorage");
 });
@@ -408,19 +414,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v90 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v90"), "sw.js debe tener cache v90");
-  assert(swCode.includes("style.css?v=65.0"), "sw.js debe cachear style.css?v=65.0");
+test("sw.js tiene versión huerta-urbana-static-v91 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v91"), "sw.js debe tener cache v91");
+  assert(swCode.includes("style.css?v=66.0"), "sw.js debe cachear style.css?v=66.0");
   assert(swCode.includes("script.js?v=65.0"), "sw.js debe cachear script.js?v=65.0");
   assert(swCode.includes("auth.js?v=54.0"), "sw.js debe cachear auth.js?v=54.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=65.0"), "index.html debe usar style.css?v=65.0");
+  assert(htmlCode.includes("style.css?v=66.0"), "index.html debe usar style.css?v=66.0");
   assert(htmlCode.includes("script.js?v=65.0"), "index.html debe usar script.js?v=65.0");
   assert(htmlCode.includes("auth.js?v=54.0"), "index.html debe usar auth.js?v=54.0");
-  assert(terminosCode.includes("style.css?v=65.0"), "terminos.html debe usar style.css?v=65.0");
-  assert(privacidadCode.includes("style.css?v=65.0"), "privacidad.html debe usar style.css?v=65.0");
+  assert(terminosCode.includes("style.css?v=66.0"), "terminos.html debe usar style.css?v=66.0");
+  assert(privacidadCode.includes("style.css?v=66.0"), "privacidad.html debe usar style.css?v=66.0");
 });
 
 console.log("\n==================================================================");
