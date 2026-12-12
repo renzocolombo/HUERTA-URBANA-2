@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=106');
+  navigator.serviceWorker.register('sw.js?v=107');
 }
 
 // Constantes y estado de método de pago
@@ -1213,6 +1213,9 @@ function sincronizarAlturaHeader() {
 
 // Inicialización (render instantáneo desde caché + carga en segundo plano sin bloquear por Firebase/red)
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.js-current-year').forEach(el => {
+        el.textContent = String(new Date().getFullYear());
+    });
     sincronizarAlturaHeader();
     window.addEventListener('resize', sincronizarAlturaHeader);
     if (typeof ResizeObserver !== 'undefined') {

@@ -6544,7 +6544,24 @@ header#header.app-topbar .grid-item-shipping {
     color: var(--hu-primary-dark);
 }
 
+.site-legal-footer {
+    border-top: 1px solid var(--hu-border, #e5e7eb);
+    background: var(--hu-surface-cream, #fafaf7);
+    padding: 16px 20px;
+    text-align: center;
+}
+
+.site-legal-footer p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--hu-text-muted, #64748b);
+    line-height: 1.4;
+}
+
 @media (max-width: 900px) {
+    .site-legal-footer {
+        padding: 14px 16px 96px;
+    }
     .how-steps-grid,
     .custom-order-cards {
         grid-template-columns: 1fr;
