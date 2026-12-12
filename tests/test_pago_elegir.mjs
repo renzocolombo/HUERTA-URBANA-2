@@ -36,7 +36,9 @@ async function asyncTest(name, fn) {
   }
 }
 
-const EXPECTED_27_FIELDS = [
+const EXPECTED_29_FIELDS = [
+  "accion",
+  "id_token",
   "numero_pedido",
   "fecha",
   "nombre",
@@ -49,6 +51,7 @@ const EXPECTED_27_FIELDS = [
   "metodo_pago",
   "producto",
   "cantidad",
+  "costo_envio",
   "total",
   "cupon",
   "cupon_codigo",
@@ -57,13 +60,12 @@ const EXPECTED_27_FIELDS = [
   "credito_usado",
   "codigo_referido_usado",
   "descuento",
-  "acepto_tc_publicidad",
-  "estado",
+  "acepto_tyc",
+  "acepto_publicidad",
   "observaciones",
   "fecha_entrega",
   "ficha_entrega",
-  "external_reference",
-  "notification_url"
+  "detalle_json"
 ];
 
 const scriptCode = fs.readFileSync(path.resolve("script.js"), "utf8");
@@ -79,7 +81,7 @@ test("script.js define METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_RECIB
   assert(scriptCode.includes("const METODO_PAGO_AL_RECIBIR = 'efectivo'"), "Debe definir METODO_PAGO_AL_RECIBIR = 'efectivo'");
 });
 
-test("orderData en script.js mantiene exactamente 27 campos en orden", () => {
+test("orderData en script.js mantiene exactamente 29 campos en orden para crearPedidoWeb", () => {
   const match = scriptCode.match(/const orderData = \{([\s\S]*?)\n\s*\};/);
   assert(match !== null, "Debe existir orderData");
   const lines = match[1].split("\n").map(l => l.trim()).filter(l => l.startsWith('"') || l.startsWith("'"));
@@ -88,13 +90,15 @@ test("orderData en script.js mantiene exactamente 27 campos en orden", () => {
     return m ? m[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(keys.length, 27, "Debe tener 27 campos");
-  assert.deepStrictEqual(keys, EXPECTED_27_FIELDS, "Los campos deben coincidir en orden");
+  assert.strictEqual(keys.length, 29, "Debe tener 29 campos");
+  assert.deepStrictEqual(keys, EXPECTED_29_FIELDS, "Los campos deben coincidir en orden");
 });
 
 test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
   function makePayload(metodo) {
     return {
+      "accion": "crearPedidoWeb",
+      "id_token": "tok_123",
       "numero_pedido": "HU-123456",
       "fecha": "2026-10-29 12:00:00",
       "nombre": "Cliente Test",
@@ -107,7 +111,8 @@ test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_R
       "metodo_pago": metodo,
       "producto": "1 KILO TOMATE",
       "cantidad": 1,
-      "total": 35000,
+      "costo_envio": 1800,
+      "total": 36800,
       "cupon": "",
       "cupon_codigo": "",
       "cupon_descuento": 0,
@@ -115,23 +120,22 @@ test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_R
       "credito_usado": 0,
       "codigo_referido_usado": "",
       "descuento": 0,
-      "acepto_tc_publicidad": "SI",
-      "estado": "Pendiente",
+      "acepto_tyc": "SI",
+      "acepto_publicidad": "SI",
       "observaciones": "Sin observaciones",
       "fecha_entrega": "Miércoles 04/11/2026 Tarde (14 a 17 hs)",
       "ficha_entrega": "https://www.huertaurbana.com.ar/pedido/HU-123456",
-      "external_reference": "HU-123456",
-      "notification_url": "https://hook.us2.make.com/uwcvtbynbitqnxvm5ekx75by8jyuljxr"
+      "detalle_json": []
     };
   }
 
   const pOnline = makePayload("mercadopago");
   assert.strictEqual(pOnline.metodo_pago, "mercadopago");
-  assert.deepStrictEqual(Object.keys(pOnline), EXPECTED_27_FIELDS);
+  assert.deepStrictEqual(Object.keys(pOnline), EXPECTED_29_FIELDS);
 
   const pRecibir = makePayload("efectivo");
   assert.strictEqual(pRecibir.metodo_pago, "efectivo");
-  assert.deepStrictEqual(Object.keys(pRecibir), EXPECTED_27_FIELDS);
+  assert.deepStrictEqual(Object.keys(pRecibir), EXPECTED_29_FIELDS);
 });
 
 // -----------------------------------------------------------------------------

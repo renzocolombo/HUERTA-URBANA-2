@@ -223,6 +223,8 @@ assert(avisoEl.style.display === 'none', "Aviso de error se oculta tras éxito")
 console.log("\n4. Verificación de Payload del Pedido (27 campos exactos y orden)");
 
 const EXPECTED_FIELDS = [
+  "accion",
+  "id_token",
   "numero_pedido",
   "fecha",
   "nombre",
@@ -235,6 +237,7 @@ const EXPECTED_FIELDS = [
   "metodo_pago",
   "producto",
   "cantidad",
+  "costo_envio",
   "total",
   "cupon",
   "cupon_codigo",
@@ -243,13 +246,12 @@ const EXPECTED_FIELDS = [
   "credito_usado",
   "codigo_referido_usado",
   "descuento",
-  "acepto_tc_publicidad",
-  "estado",
+  "acepto_tyc",
+  "acepto_publicidad",
   "observaciones",
   "fecha_entrega",
   "ficha_entrega",
-  "external_reference",
-  "notification_url"
+  "detalle_json"
 ];
 
 // Extraer definición de orderData en script.js
@@ -265,7 +267,7 @@ const extractedKeys = lines.map(l => {
   return m ? m[1] : null;
 }).filter(Boolean);
 
-assert(extractedKeys.length === 27, `Payload tiene exactamente 27 campos (obtenidos: ${extractedKeys.length})`);
+assert(extractedKeys.length === 29, `Payload tiene exactamente 29 campos (obtenidos: ${extractedKeys.length})`);
 
 let orderMatches = true;
 for (let i = 0; i < EXPECTED_FIELDS.length; i++) {
@@ -274,7 +276,7 @@ for (let i = 0; i < EXPECTED_FIELDS.length; i++) {
     orderMatches = false;
   }
 }
-assert(orderMatches, "El orden y nombre de los 27 campos del payload es 100% idéntico al original");
+assert(orderMatches, "El orden y nombre de los 29 campos del payload coincide");
 
 // -----------------------------------------------------------------------------
 // Resumen

@@ -172,6 +172,8 @@ test("Usa reloj del dispositivo con feriados vacíos y genera entrega automátic
 console.log("\n4. Verificación estricta de estructura y orden de Payload (27 campos):");
 
 const EXPECTED_FIELDS = [
+  "accion",
+  "id_token",
   "numero_pedido",
   "fecha",
   "nombre",
@@ -184,6 +186,7 @@ const EXPECTED_FIELDS = [
   "metodo_pago",
   "producto",
   "cantidad",
+  "costo_envio",
   "total",
   "cupon",
   "cupon_codigo",
@@ -192,23 +195,15 @@ const EXPECTED_FIELDS = [
   "credito_usado",
   "codigo_referido_usado",
   "descuento",
-  "acepto_tc_publicidad",
-  "estado",
+  "acepto_tyc",
+  "acepto_publicidad",
   "observaciones",
   "fecha_entrega",
   "ficha_entrega",
-  "external_reference",
-  "notification_url"
+  "detalle_json"
 ];
 
-test("Payload simulado contiene exactamente los 27 campos en orden", () => {
-  const p = construirPayloadSimulado({ diaEntrega: "Martes 28/10/2026 Tarde", horarioEntrega: "14 a 17 hs" });
-  const keys = Object.keys(p);
-  assert.strictEqual(keys.length, 27, `Debe tener 27 campos (tiene ${keys.length})`);
-  assert.deepStrictEqual(keys, EXPECTED_FIELDS, "El orden y nombre de los campos debe coincidir");
-});
-
-test("script.js define orderData con exactamente los 27 campos en orden", () => {
+test("script.js define orderData con exactamente los 29 campos en orden para crearPedidoWeb", () => {
   const scriptContent = fs.readFileSync(path.resolve("script.js"), "utf8");
   const orderDataMatch = scriptContent.match(/const orderData = \{([\s\S]*?)\n\s*\};/);
   assert(orderDataMatch !== null, "Se encontró la estructura orderData en script.js");
@@ -222,8 +217,8 @@ test("script.js define orderData con exactamente los 27 campos en orden", () => 
     return m ? m[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(extractedKeys.length, 27, `script.js orderData debe tener 27 campos (tiene ${extractedKeys.length})`);
-  assert.deepStrictEqual(extractedKeys, EXPECTED_FIELDS, "El orden y nombres en script.js coincide con los 27 campos");
+  assert.strictEqual(extractedKeys.length, 29, `script.js orderData debe tener 29 campos (tiene ${extractedKeys.length})`);
+  assert.deepStrictEqual(extractedKeys, EXPECTED_FIELDS, "El orden y nombres en script.js coincide con los 29 campos");
 });
 
 // -----------------------------------------------------------------------------

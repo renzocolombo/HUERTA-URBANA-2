@@ -196,15 +196,14 @@ test("Con switch en false: banner arriba del formulario tiene texto fijo y ocult
   assert.strictEqual(elements['btn-change-payment'].style.display, 'none', "El botón 'Cambiar forma de pago' debe estar oculto");
 });
 
-test("Payload de Make (orderData) tiene exactamente 27 campos en orden y metodo_pago 'efectivo'", () => {
+test("Payload de crearPedidoWeb (orderData) tiene exactamente 29 campos en orden y envia detalle_json", () => {
   const CAMPOS_ESPERADOS = [
-    "numero_pedido", "fecha", "nombre", "telefono", "email",
+    "accion", "id_token", "numero_pedido", "fecha", "nombre", "telefono", "email",
     "direccion", "localidad", "dia_entrega", "horario_entrega",
-    "metodo_pago", "producto", "cantidad", "total", "cupon",
+    "metodo_pago", "producto", "cantidad", "costo_envio", "total", "cupon",
     "cupon_codigo", "cupon_descuento", "uid", "credito_usado",
-    "codigo_referido_usado", "descuento", "acepto_tc_publicidad",
-    "estado", "observaciones", "fecha_entrega", "ficha_entrega",
-    "external_reference", "notification_url"
+    "codigo_referido_usado", "descuento", "acepto_tyc", "acepto_publicidad",
+    "observaciones", "fecha_entrega", "ficha_entrega", "detalle_json"
   ];
 
   const regexOrderData = /const\s+orderData\s*=\s*\{([\s\S]*?)\};/;
@@ -220,10 +219,16 @@ test("Payload de Make (orderData) tiene exactamente 27 campos en orden y metodo_
     return keyMatch ? keyMatch[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(camposEncontrados.length, 27, `Debe contener 27 campos (obtenidos: ${camposEncontrados.length})`);
+  assert.strictEqual(camposEncontrados.length, 29, `Debe contener 29 campos (obtenidos: ${camposEncontrados.length})`);
   camposEncontrados.forEach((campo, i) => {
     assert.strictEqual(campo, CAMPOS_ESPERADOS[i], `Campo en índice ${i} debe ser '${CAMPOS_ESPERADOS[i]}', obtenido '${campo}'`);
   });
+
+  assert(!scriptCode.includes("hook.us2.make.com/elknbrsvv3n54pb2cm25loxuokw3j4ca"), "No debe enviar pedidos a Make");
+  assert(scriptCode.includes("out.codigo_ean = item.codigo_ean"), "Ítems de Market deben enviar codigo_ean");
+  assert(scriptCode.includes("accion: 'validarCupon'"), "Debe validar cupones contra el servidor");
+  assert(scriptCode.includes("const COSTO_ENVIO = 1800"), "Debe definir envío $1.800");
+  assert(scriptCode.includes("const ENVIO_GRATIS_DESDE = 60000"), "Debe definir envío gratis desde $60.000");
 });
 
 // -----------------------------------------------------------------------------
@@ -351,35 +356,36 @@ test("index.html contiene el aviso 'Abrí esta página en Chrome o Safari para i
 });
 
 // -----------------------------------------------------------------------------
-// 4. Clientes en Google Sheets (guardarCliente y Reintento)
+// 4. Mi Cuenta y Login Firebase (getMiCuenta desde Google Sheets, sin Firestore)
 // -----------------------------------------------------------------------------
-console.log("\n4. Verificación de Sincronización de Clientes (guardarCliente):");
+console.log("\n4. Verificación de Mi Cuenta (getMiCuenta) y Firebase solo login:");
 
-test("auth.js contiene función guardarClienteEnSheets idempotente y con reintento", () => {
-  assert(authCode.includes("function guardarClienteEnSheets"), "Debe definir guardarClienteEnSheets");
-  assert(authCode.includes("guardarCliente"), "Debe llamar accion guardarCliente");
+test("auth.js NO usa Firestore y obtiene cuenta desde getMiCuenta en Apps Script", () => {
+  assert(!authCode.includes("firebase-firestore.js"), "Firebase debe usarse solo para login, sin Firestore");
+  assert(authCode.includes("async function cargarMiCuenta"), "Debe definir cargarMiCuenta");
+  assert(authCode.includes("accion: 'getMiCuenta'"), "Debe llamar accion getMiCuenta");
   assert(authCode.includes("intento <= 2"), "Debe contemplar hasta 2 intentos (1 reintento)");
 });
 
-test("onAuthStateChanged llama siempre a guardarClienteEnSheets para clientes nuevos y existentes", () => {
-  assert(authCode.includes("guardarClienteEnSheets(user.uid, user.email, user.displayName, codigoReferido)"), 
-    "Debe llamar a guardarClienteEnSheets siempre con los 4 parámetros");
+test("onAuthStateChanged llama a cargarMiCuenta y guarda ?ref= en sessionStorage", () => {
+  assert(authCode.includes("await cargarMiCuenta(user)"), "Debe llamar a cargarMiCuenta(user)");
+  assert(scriptCode.includes("huerta_ref_pendiente"), "Debe capturar ?ref=CODIGO en sessionStorage");
 });
 
-asyncTest("guardarClienteEnSheets reintenta una vez si la primera llamada falla y devuelve el resultado exitoso", async () => {
+asyncTest("cargarMiCuenta reintenta una vez si la primera llamada falla y devuelve el resultado exitoso", async () => {
   let callCount = 0;
-  async function mockFetch(url) {
+  async function mockFetch() {
     callCount++;
     if (callCount === 1) {
       throw new Error("Conexión perdida temporalmente");
     }
     return {
       ok: true,
-      json: async () => ({ success: true, mensaje: "Cliente guardado en intento 2" })
+      json: async () => ({ ok: true, saldo_credito: 5000, codigo_referido: "HU-1234", tope_credito_pct: 70 })
     };
   }
 
-  async function testGuardar(fetchFn) {
+  async function testCargar(fetchFn) {
     for (let intento = 1; intento <= 2; intento++) {
       try {
         const res = await fetchFn("https://script.google.com/test");
@@ -394,10 +400,10 @@ asyncTest("guardarClienteEnSheets reintenta una vez si la primera llamada falla 
     return null;
   }
 
-  const res = await testGuardar(mockFetch);
+  const res = await testCargar(mockFetch);
   assert.strictEqual(callCount, 2, "Debe haber llamado exactamente 2 veces (1 fallo + 1 reintento)");
-  assert.strictEqual(res.success, true);
-  assert.strictEqual(res.mensaje, "Cliente guardado en intento 2");
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.codigo_referido, "HU-1234");
 });
 
 // -----------------------------------------------------------------------------
@@ -414,17 +420,17 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v91 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v91"), "sw.js debe tener cache v91");
+test("sw.js tiene versión huerta-urbana-static-v92 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v92"), "sw.js debe tener cache v92");
   assert(swCode.includes("style.css?v=66.0"), "sw.js debe cachear style.css?v=66.0");
-  assert(swCode.includes("script.js?v=65.0"), "sw.js debe cachear script.js?v=65.0");
-  assert(swCode.includes("auth.js?v=54.0"), "sw.js debe cachear auth.js?v=54.0");
+  assert(swCode.includes("script.js?v=66.0"), "sw.js debe cachear script.js?v=66.0");
+  assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=66.0"), "index.html debe usar style.css?v=66.0");
-  assert(htmlCode.includes("script.js?v=65.0"), "index.html debe usar script.js?v=65.0");
-  assert(htmlCode.includes("auth.js?v=54.0"), "index.html debe usar auth.js?v=54.0");
+  assert(htmlCode.includes("script.js?v=66.0"), "index.html debe usar script.js?v=66.0");
+  assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=66.0"), "terminos.html debe usar style.css?v=66.0");
   assert(privacidadCode.includes("style.css?v=66.0"), "privacidad.html debe usar style.css?v=66.0");
 });

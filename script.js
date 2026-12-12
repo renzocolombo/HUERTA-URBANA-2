@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=91');
+  navigator.serviceWorker.register('sw.js?v=92');
 }
 
 // Constantes y estado de método de pago
@@ -218,6 +218,8 @@ if (!PRODUCTS.individual.extras) {
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
 
 let MIN_PURCHASE = 35000;
+const COSTO_ENVIO = 1800;
+const ENVIO_GRATIS_DESDE = 60000;
 let cart = {};
 try {
     const savedCart = sessionStorage.getItem('huerta_cart');
@@ -229,14 +231,38 @@ try {
 }
 let activeCategory = 'verduras';
 
-const CUPONES_VALIDOS = {
-  'BIENVENIDO10': { tipo: 'porcentaje', valor: 10, descripcion: '10% de descuento de bienvenida' }
-}
 let cuponAplicado = null;
-let cupon_codigo = '';         // cupón de bienvenida → campo U del webhook
-let codigo_referido_usado = ''; // código de referido  → campo V del webhook
+let cupon_codigo = '';         // cupón de bienvenida (ej: BIENVENIDO10)
+let codigo_referido_usado = ''; // código de referido (HU-XXXX)
 let creditoAplicado = 0; // v5.5
 let credito_usado = 0;   // v5.6 - monto real aplicado al pedido
+
+// Capturar ?ref=CODIGO de la URL y guardarlo en sessionStorage
+try {
+    const refUrl = new URLSearchParams(window.location.search).get('ref');
+    if (refUrl && refUrl.trim()) {
+        sessionStorage.setItem('huerta_ref_pendiente', refUrl.trim().toUpperCase());
+    }
+} catch (e) {}
+
+function calcularTotalesCarrito(baseTotal) {
+    let descuentoCupon = 0;
+    if (cuponAplicado) {
+        if (cuponAplicado.tipo === 'monto') {
+            descuentoCupon = Math.min(baseTotal, Math.round(Number(cuponAplicado.valor) || 0));
+        } else if (cuponAplicado.tipo === 'porcentaje') {
+            descuentoCupon = Math.floor(baseTotal * cuponAplicado.valor / 100);
+        }
+    }
+    const subtotalPostCupon = Math.max(0, baseTotal - descuentoCupon);
+    let actualDescuentoCredito = 0;
+    if (creditoAplicado > 0) {
+        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
+    }
+    const costoEnvio = (baseTotal > 0 && baseTotal < ENVIO_GRATIS_DESDE) ? COSTO_ENVIO : 0;
+    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito + costoEnvio);
+    return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, costoEnvio, totalFinal };
+}
 
 // ==================== CALENDARIO Y ENTREGAS (v2) ====================
 let serverTimeOffset = 0;
@@ -644,14 +670,16 @@ async function cargarPrecios(force = false) {
 
 function actualizarTextos() {
   const monto = '$' + MIN_PURCHASE.toLocaleString('es-AR')
+  const montoEnvioGratis = '$' + ENVIO_GRATIS_DESDE.toLocaleString('es-AR')
   console.log(`[TEXTOS] Sincronizando con MIN_PURCHASE: ${MIN_PURCHASE}`);
-  console.log('monto_minimo:', MIN_PURCHASE, 'elemento:', document.getElementById('header-minima-monto'));
   
-  const ids = ['envio-gratis-monto', 'compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto']
+  const ids = ['compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto']
   ids.forEach(id => {
     const el = document.getElementById(id)
     if (el) el.textContent = monto
   })
+  const elEnvioGratis = document.getElementById('envio-gratis-monto')
+  if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
 }
 
 function pluralizar(cantidad, palabra) {
@@ -745,6 +773,12 @@ function actualizarProductos(productosData) {
     
     PRODUCTS.individual[categoria].push({
       id: normalizarIdProducto(p.nombre),
+      rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
+      rawName: p.nombre,
+      codigo_ean: String(p.codigo_ean || p.ean || '').trim(),
+      seccion: p.seccion || '',
+      foto: p.foto || '',
+      disponible: (p.disponible !== undefined && p.disponible !== null) ? Number(p.disponible) : null,
       name: nombreCapitalizado,
       price: p.precio,
       unit, step, min,
@@ -845,46 +879,122 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, 100); // Mucho más rápido para que sea casi imperceptible
     }
 
-    // Lógica de Cupón
-    document.getElementById('btn-aplicar-cupon')?.addEventListener('click', () => {
-      const codigo = document.getElementById('cupon-input').value.trim().toUpperCase()
-      const mensaje = document.getElementById('cupon-mensaje')
-      
+    // Validar cupón o referido contra el servidor (validarCupon en Apps Script)
+    async function validarCuponEnServidor(codigoRaw) {
+      const codigo = String(codigoRaw || '').trim().toUpperCase();
+      const mensaje = document.getElementById('cupon-mensaje');
+      const btnAplicar = document.getElementById('btn-aplicar-cupon');
+
       if (!codigo) {
-        mensaje.textContent = 'Ingresá un código de cupón'
-        mensaje.className = 'cupon-mensaje error'
-        return
+        if (mensaje) {
+          mensaje.textContent = 'Ingresá un código de cupón';
+          mensaje.className = 'cupon-mensaje error';
+        }
+        return;
       }
-      
-      // Caso 1: Cupón de bienvenida BIENVENIDO10 → campo U (cupon_codigo)
-      if (CUPONES_VALIDOS[codigo]) {
-        cuponAplicado = { codigo, ...CUPONES_VALIDOS[codigo] }
-        cupon_codigo = codigo          // solo en campo U
-        codigo_referido_usado = ''     // campo V vacío
-        mensaje.textContent = `✅ Cupón aplicado — ${cuponAplicado.descripcion}`
-        mensaje.className = 'cupon-mensaje exito'
-        updateSummary()
-        return
+
+      const idToken = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb() : '';
+      if (!window.userUID || !idToken) {
+        if (mensaje) {
+          mensaje.textContent = 'Iniciá sesión con Google para validar tu cupón o código de referido.';
+          mensaje.className = 'cupon-mensaje error';
+        }
+        if (typeof window.solicitarLoginGoogle === 'function') {
+          window.solicitarLoginGoogle('Ingresá con Google para validar y aplicar tu cupón o código de referido.');
+        }
+        return;
       }
-      
-      // Caso 2: Código de referido HU-XXXX → campo V (codigo_referido_usado)
-      if (/^HU-.{4}$/.test(codigo)) {
-        cuponAplicado = { codigo, tipo: 'porcentaje', valor: 10, descripcion: '10% de descuento por referido' }
-        codigo_referido_usado = codigo // solo en campo V
-        cupon_codigo = ''              // campo U vacío
-        mensaje.textContent = `Código de referido aplicado ✅`
-        mensaje.className = 'cupon-mensaje exito'
-        updateSummary()
-        return
+
+      const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+      if (btnAplicar) {
+        btnAplicar.disabled = true;
+        btnAplicar.textContent = 'Validando...';
       }
-      
-      cuponAplicado = null
-      cupon_codigo = ''
-      codigo_referido_usado = ''
-      mensaje.textContent = '❌ Cupón inválido o expirado'
-      mensaje.className = 'cupon-mensaje error'
-      updateSummary()
-    })
+
+      try {
+        const resp = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({
+            accion: 'validarCupon',
+            id_token: idToken,
+            codigo,
+            telefono: document.querySelector('[name="telefono"]')?.value?.trim() || '',
+            direccion: document.querySelector('[name="direccion"]')?.value?.trim() || '',
+            localidad: document.querySelector('[name="localidad"]')?.value || '',
+            subtotal: baseTotal
+          })
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+
+        if (res && res.ok) {
+          if (res.tipo === 'referido') {
+            cuponAplicado = { codigo, tipo: 'monto', valor: Number(res.descuento) || 0, descripcion: res.motivo || 'Descuento por referido' };
+            codigo_referido_usado = codigo;
+            cupon_codigo = '';
+          } else {
+            cuponAplicado = { codigo, tipo: 'monto', valor: Number(res.descuento) || 0, descripcion: res.motivo || 'Cupón aplicado' };
+            cupon_codigo = codigo;
+            codigo_referido_usado = '';
+          }
+          try { sessionStorage.removeItem('huerta_ref_pendiente'); } catch (e) {}
+          if (mensaje) {
+            mensaje.textContent = `✅ ${cuponAplicado.descripcion} (-$${Math.round(cuponAplicado.valor).toLocaleString('es-AR')})`;
+            mensaje.className = 'cupon-mensaje exito';
+          }
+        } else {
+          cuponAplicado = null;
+          cupon_codigo = '';
+          codigo_referido_usado = '';
+          if (mensaje) {
+            mensaje.textContent = `❌ ${(res && res.motivo) || 'Cupón inválido o no aplicable'}`;
+            mensaje.className = 'cupon-mensaje error';
+          }
+        }
+      } catch (err) {
+        console.error('[CUPON] Error al validar cupón:', err);
+        if (mensaje) {
+          mensaje.textContent = 'No pudimos validar el cupón ahora. Reintentá en unos segundos.';
+          mensaje.className = 'cupon-mensaje error';
+        }
+      } finally {
+        if (btnAplicar) {
+          btnAplicar.disabled = false;
+          btnAplicar.textContent = 'Aplicar';
+        }
+        updateSummary();
+      }
+    }
+
+    window.aplicarReferidoPendiente = function() {
+      try {
+        const refPend = sessionStorage.getItem('huerta_ref_pendiente');
+        const inputCupon = document.getElementById('cupon-input');
+        if (refPend && inputCupon) {
+          inputCupon.value = refPend;
+          const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+          if (window.userUID && baseTotal > 0 && !cuponAplicado) {
+            validarCuponEnServidor(refPend);
+          }
+        }
+      } catch (e) {}
+    };
+
+    // Precargar ?ref=CODIGO si existe en sessionStorage
+    try {
+      const refPend = sessionStorage.getItem('huerta_ref_pendiente');
+      const inputCupon = document.getElementById('cupon-input');
+      if (refPend && inputCupon && !inputCupon.value) {
+        inputCupon.value = refPend;
+      }
+    } catch (e) {}
+
+    // Lógica de Cupón (validado en servidor con validarCupon)
+    document.getElementById('btn-aplicar-cupon')?.addEventListener('click', () => {
+      const codigo = document.getElementById('cupon-input')?.value?.trim().toUpperCase() || '';
+      validarCuponEnServidor(codigo);
+    });
 
     // Lógica de Crédito Referido v5.7
     const creditConfirmModal = document.getElementById('credit-confirm-modal');
@@ -936,27 +1046,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      // Calcular 90% del total actual (después de cupones)
+      // Calcular tope de crédito desde el servidor (por defecto 70% del total post-cupón)
       const subtotalBase = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
-      let descuentoCupon = 0;
-      if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-          descuentoCupon = Math.floor(subtotalBase * cuponAplicado.valor / 100);
-      }
-      const totalCarrito = Math.round(subtotalBase - descuentoCupon);
-      const threshold = Math.floor(totalCarrito * 0.9); // Redondeo v6.0 (a favor del cliente)
+      const { subtotalPostCupon } = calcularTotalesCarrito(subtotalBase);
+      const topePct = Number(window.userTopeCreditoPct) > 0 ? Number(window.userTopeCreditoPct) : 70;
+      const threshold = Math.floor(subtotalPostCupon * topePct / 100);
 
       if (window.userCredits <= threshold) {
-        // El crédito es menor o igual al 90% del total -> se aplica todo
+        // El crédito es menor o igual al tope permitido -> se aplica todo
         finalizeCreditApplication(window.userCredits);
       } else {
-        // El crédito supera el 90% -> mostrar popup de confirmación personalizado
-        const aplicar90 = threshold;
-        const aPagar = Math.ceil(totalCarrito - aplicar90);
-        const restante = Math.ceil(window.userCredits - aplicar90);
+        // El crédito supera el tope -> mostrar popup de confirmación personalizado
+        const aplicarMax = threshold;
+        const aPagar = Math.ceil(subtotalPostCupon - aplicarMax);
+        const restante = Math.ceil(window.userCredits - aplicarMax);
         
-        pendingCreditAmount = aplicar90;
+        pendingCreditAmount = aplicarMax;
         if (creditModalText) {
-            creditModalText.innerHTML = `Tu crédito cubre más del 90% de tu compra<br><br>Se aplicarán <strong>$${formatPesos(aplicar90)}</strong> de crédito<br>Pagarás <strong>$${formatPesos(aPagar)}</strong><br>Te quedarán <strong>$${formatPesos(restante)}</strong> de crédito`;
+            creditModalText.innerHTML = `Tu crédito cubre más del ${topePct}% de tu compra<br><br>Se aplicarán <strong>$${formatPesos(aplicarMax)}</strong> de crédito<br>Pagarás <strong>$${formatPesos(aPagar)}</strong><br>Te quedarán <strong>$${formatPesos(restante)}</strong> de crédito`;
         }
         if (creditConfirmModal) creditConfirmModal.style.display = 'flex';
       }
@@ -1358,10 +1465,9 @@ function updateSummary() {
         });
     }
 
-    // Calcular descuento por cupón
-    let descuentoCupon = 0;
-    if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-        descuentoCupon = Math.floor(total * cuponAplicado.valor / 100);
+    const { descuentoCupon, actualDescuentoCredito, costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+
+    if (descuentoCupon > 0 && cuponAplicado) {
         itemsHtml += `
             <div class="summary-item discount-item" style="color: #22c55e; font-weight: 600;">
                 <span>Descuento (${cuponAplicado.codigo})</span>
@@ -1370,12 +1476,7 @@ function updateSummary() {
         `;
     }
 
-    // Calcular descuento por crédito v5.5 (sobre el subtotal después de cupón)
-    const subtotalPostCupon = total - descuentoCupon;
-    let actualDescuentoCredito = 0;
-    
-    if (creditoAplicado > 0) {
-        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
+    if (actualDescuentoCredito > 0) {
         itemsHtml += `
             <div class="summary-item discount-item" style="color: #22c55e; font-weight: 600;">
                 <span>Créditos aplicados</span>
@@ -1384,9 +1485,17 @@ function updateSummary() {
         `;
     }
 
+    if (total > 0) {
+        itemsHtml += `
+            <div class="summary-item">
+                <span>Envío</span>
+                <span>${costoEnvio === 0 ? '<strong style="color:#27ae60">GRATIS</strong>' : '$' + costoEnvio.toLocaleString('es-AR')}</span>
+            </div>
+        `;
+    }
+
     summaryItems.innerHTML = itemsHtml;
 
-    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito);
     summaryTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
     headerTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
 
@@ -1441,15 +1550,24 @@ function updateSummary() {
     const headerMsg = document.getElementById('shipping-header-msg');
 
     const montoStr = `$${MIN_PURCHASE.toLocaleString('es-AR')}`;
+    const montoEnvioGratisStr = `$${ENVIO_GRATIS_DESDE.toLocaleString('es-AR')}`;
+
+    if (total >= ENVIO_GRATIS_DESDE) {
+        if (headerMsg) {
+            headerMsg.textContent = '¡Envío GRATIS!';
+            headerMsg.className = 'shipping-header-msg status-green';
+        }
+    } else {
+        if (headerMsg) {
+            headerMsg.textContent = `Envío $${COSTO_ENVIO.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
+            headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
+        }
+    }
 
     if (total >= MIN_PURCHASE) {
-        // Estado: Éxito con monto
-        if (headerMsg) headerMsg.textContent = '¡Envío GRATIS!';
-        
         const spanMinima = document.getElementById('compra-minima-monto');
         if (spanMinima) spanMinima.textContent = 'ALCANZADO';
 
-        if (headerMsg) headerMsg.className = 'shipping-header-msg status-green';
         if (minMsg) {
             minMsg.style.color = '#27ae60';
             minMsg.innerHTML = 'Compra mínima: <span id="compra-minima-monto">ALCANZADO</span>';
@@ -1464,13 +1582,9 @@ function updateSummary() {
             submitBtn.classList.add('btn-disabled');
         }
     } else {
-        // Estado: Pendiente de monto
-        if (headerMsg) headerMsg.textContent = 'Envío gratis a partir de ' + montoStr;
-        
         const spanMinima = document.getElementById('compra-minima-monto');
         if (spanMinima) spanMinima.textContent = montoStr;
 
-        if (headerMsg) headerMsg.className = 'shipping-header-msg status-red';
         if (minMsg) {
             minMsg.style.color = '#e74c3c';
             const faltante = Math.ceil(MIN_PURCHASE - total);
@@ -1641,12 +1755,30 @@ async function processOrder(form) {
     console.log("Método de pago detectado:", metodoPago);
 
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
-    const totalNum = parseFloat(formData.get("total"));
-    const cuponDescuentoMonto = (cuponAplicado && cuponAplicado.tipo === 'porcentaje') 
-        ? Math.floor(baseTotal * cuponAplicado.valor / 100) 
-        : 0;
+    const { descuentoCupon, costoEnvio, totalFinal } = calcularTotalesCarrito(baseTotal);
+    const idToken = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb() : '';
+
+    // Armar detalle_json: Market incluye EAN + nombre completo + cantidad + precio; Huerta igual que hoy
+    const detalleJson = Object.values(cart).map(item => {
+        const esMarket = item.categoria === 'market' || item.seccion === 'market' || !!item.codigo_ean;
+        const nombreCompleto = item.rawName || item.name;
+        const out = {
+            id: esMarket ? (item.codigo_ean || item.rawId || item.id) : (item.rawId || item.id),
+            producto: nombreCompleto,
+            nombre: nombreCompleto,
+            cantidad: item.qty,
+            precio: item.price,
+            unidad: item.unit || 'kg'
+        };
+        if (esMarket && item.codigo_ean) {
+            out.codigo_ean = item.codigo_ean;
+        }
+        return out;
+    });
 
     const orderData = {
+        "accion": "crearPedidoWeb",
+        "id_token": idToken,
         "numero_pedido": formData.get("numero_pedido"),
         "fecha": formData.get("fecha"),
         "nombre": nombre,
@@ -1659,43 +1791,60 @@ async function processOrder(form) {
         "metodo_pago": metodoPago,
         "producto": formData.get("producto"),
         "cantidad": formData.get("cantidad"),
-        "total": totalNum,
+        "costo_envio": costoEnvio,
+        "total": totalFinal,
         "cupon": cuponAplicado ? cuponAplicado.codigo : '',
-        "cupon_codigo": cupon_codigo,           // campo U: solo cupones de bienvenida (ej: BIENVENIDO10)
-        "cupon_descuento": cuponDescuentoMonto,
+        "cupon_codigo": cupon_codigo,
+        "cupon_descuento": descuentoCupon,
         "uid": window.userUID || '',
-        "credito_usado": credito_usado, // v5.6
-        "codigo_referido_usado": codigo_referido_usado, // campo V: solo códigos HU-XXXX
-        "descuento": cuponDescuentoMonto,
-        "acepto_tc_publicidad": 'SI', // columna AA - siempre SI al confirmar pedido
-        "estado": formData.get("estado"),
+        "credito_usado": credito_usado,
+        "codigo_referido_usado": codigo_referido_usado,
+        "descuento": descuentoCupon,
+        "acepto_tyc": "SI",
+        "acepto_publicidad": "SI",
         "observaciones": formData.get("observaciones") || 'Sin observaciones',
         "fecha_entrega": formData.get("fecha_entrega"),
         "ficha_entrega": formData.get("ficha_entrega"),
-        "external_reference": formData.get("numero_pedido"),
-        "notification_url": "https://hook.us2.make.com/uwcvtbynbitqnxvm5ekx75by8jyuljxr"
+        "detalle_json": detalleJson
     };
 
-    console.log("Enviando pedido a Make:", orderData);
+    console.log("Enviando pedido a crearPedidoWeb:", orderData);
 
     try {
-        const WEBHOOK_MAKE_URL = "https://hook.us2.make.com/elknbrsvv3n54pb2cm25loxuokw3j4ca";
-
-        const response = await fetch(WEBHOOK_MAKE_URL, {
+        const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify(orderData)
         });
 
         if (!response.ok) {
-            throw new Error(`Error en el servidor de Make (HTTP ${response.status})`);
+            throw new Error(`Error en el servidor (HTTP ${response.status})`);
         }
 
-        // Si es pago al recibir: muestra cartel de confirmación sin buscar link ni depender del body
+        const resData = await response.json();
+
+        if (!resData || !resData.ok) {
+            if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
+                const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
+                alert(`No hay stock suficiente para:\n${detalleFalt}`);
+                await cargarPrecios(true);
+                return;
+            }
+            throw new Error((resData && resData.error) || 'No se pudo registrar el pedido.');
+        }
+
+        const totalConfirmado = (resData.total !== undefined && resData.total !== null) ? Number(resData.total) + costoEnvio : totalFinal;
+        const numeroConfirmado = resData.numero_pedido || numeroPedido;
+
+        // Si es pago al recibir: muestra cartel de confirmación
         if (metodoPago === METODO_PAGO_AL_RECIBIR) {
+            if (typeof window.cargarMiCuenta === 'function' && window.obtenerIdTokenWeb) {
+                // Refrescar saldo/referidos en segundo plano
+                window.cargarMiCuenta({ displayName: nombre, email: formData.get("email") || '' }).catch(() => {});
+            }
             mostrarConfirmacionAlRecibir({
-                numeroPedido,
-                totalNum,
+                numeroPedido: numeroConfirmado,
+                totalNum: totalConfirmado,
                 diaSeleccionado,
                 horarioSeleccionado,
                 direccion,
@@ -1705,21 +1854,8 @@ async function processOrder(form) {
             return;
         }
 
-        // Flujo ONLINE (Mercado Pago): queda EXACTAMENTE como hoy
-        const textResponse = await response.text();
-        console.log("Respuesta de Make:", textResponse);
-
-        let data = {};
-        try {
-            data = JSON.parse(textResponse) || {};
-        } catch (e) {
-            console.warn("Respuesta de webhook no es JSON válido. Intentando parsear como texto.");
-            if (textResponse && textResponse.trim().startsWith('http')) {
-                data = { url: textResponse.trim() };
-            }
-        }
-
-        const mpUrl = data.url || data.init_point;
+        // Flujo ONLINE (Mercado Pago) en modo ?prueba=online
+        const mpUrl = resData.url || resData.init_point;
         const esMpValido = mpUrl && typeof mpUrl === 'string' && (
             mpUrl.startsWith('https://www.mercadopago.com') ||
             mpUrl.startsWith('https://mercadopago.com') ||
@@ -1731,13 +1867,13 @@ async function processOrder(form) {
             window.location.href = mpUrl;
             return;
         } else {
-            console.error("Error: URL de pago no encontrada o inválida en la respuesta", data);
-            alert("Hubo un error al generar el link de pago. Por favor intentá de nuevo o contactanos por WhatsApp al 11 6177-1376");
+            console.warn("crearPedidoWeb registró el pedido pero no devolvió init_point de Mercado Pago:", resData);
+            alert("El pedido se registró, pero crearPedidoWeb no devolvió un link de Mercado Pago. Contactanos por WhatsApp al 11 6177-1376.");
             return;
         }
     } catch (error) {
         console.error('Error al enviar el pedido:', error);
-        alert('Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+        alert(error?.message || 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
     } finally {
         orderSubmitting = false;
         if (submitBtn) {
@@ -1920,17 +2056,8 @@ function abrirEleccionPago(origen) {
         return;
     }
 
-    // Si PAGO_ONLINE_HABILITADO = true, comportamiento idéntico al original
-    let descuentoCupon = 0;
-    if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-        descuentoCupon = Math.floor(baseTotal * cuponAplicado.valor / 100);
-    }
-    const subtotalPostCupon = baseTotal - descuentoCupon;
-    let actualDescuentoCredito = 0;
-    if (creditoAplicado > 0) {
-        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
-    }
-    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito);
+    // Si PAGO_ONLINE_HABILITADO = true
+    const { totalFinal } = calcularTotalesCarrito(baseTotal);
 
     const fmtTotal = `${totalFinal.toLocaleString('es-AR')}`;
     const choiceOnlineEl = document.getElementById('choice-online-amount');
