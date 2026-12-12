@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v112 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v112"), "sw.js debe tener cache v112");
-  assert(swCode.includes("style.css?v=84.0"), "sw.js debe cachear style.css?v=84.0");
-  assert(swCode.includes("script.js?v=82.0"), "sw.js debe cachear script.js?v=82.0");
+test("sw.js tiene versión huerta-urbana-static-v113 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v113"), "sw.js debe tener cache v113");
+  assert(swCode.includes("style.css?v=85.0"), "sw.js debe cachear style.css?v=85.0");
+  assert(swCode.includes("script.js?v=83.0"), "sw.js debe cachear script.js?v=83.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=84.0"), "index.html debe usar style.css?v=84.0");
-  assert(htmlCode.includes("script.js?v=82.0"), "index.html debe usar script.js?v=82.0");
+  assert(htmlCode.includes("style.css?v=85.0"), "index.html debe usar style.css?v=85.0");
+  assert(htmlCode.includes("script.js?v=83.0"), "index.html debe usar script.js?v=83.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=84.0"), "terminos.html debe usar style.css?v=84.0");
-  assert(privacidadCode.includes("style.css?v=84.0"), "privacidad.html debe usar style.css?v=84.0");
+  assert(terminosCode.includes("style.css?v=85.0"), "terminos.html debe usar style.css?v=85.0");
+  assert(privacidadCode.includes("style.css?v=85.0"), "privacidad.html debe usar style.css?v=85.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -579,6 +579,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('id="home-delivery-strip"') && htmlCode.includes('id="strip-minima-monto"') && htmlCode.includes('id="strip-envio-monto"') && htmlCode.includes('id="strip-envio-gratis-monto"'), "Debe incluir la franja Entregas con montos dinámicos de getPreciosWeb");
   assert(styleCode.includes("width: 44px;\n    height: 44px;") || styleCode.includes("width: 44px;\r\n    height: 44px;"), "Botón + de tarjetas debe medir 44px para el dedo");
   assert(htmlCode.includes('class="logo-market-tag">MARKET') && htmlCode.includes('id="catalog-search-btn"') && styleCode.includes("font-style: normal") && styleCode.includes("border-bottom: 2.5px solid var(--hu-lime"), "Header debe tener logo grande con MARKET en lima, eslogan Montserrat normal, buscador con botón verde y borde lima");
+  assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="summary-shipping-info"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
 });
 
 test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {

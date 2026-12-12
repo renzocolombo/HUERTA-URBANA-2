@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=112');
+  navigator.serviceWorker.register('sw.js?v=113');
 }
 
 // Constantes y estado de método de pago
@@ -2575,7 +2575,7 @@ function updateSummary() {
         itemsHtml += `
             <div class="summary-item">
                 <span>Envío</span>
-                <span>${costoEnvio === 0 ? '<strong style="color:#27ae60">GRATIS</strong>' : '$' + costoEnvio.toLocaleString('es-AR')}</span>
+                <span>${costoEnvio === 0 ? '<strong class="shipping-free-green">$0 · Envío GRATIS</strong>' : '$' + costoEnvio.toLocaleString('es-AR')}</span>
             </div>
         `;
     }
@@ -2640,13 +2640,22 @@ function updateSummary() {
 
     if (total >= envioGratisDesdeConfig) {
         if (headerMsg) {
-            headerMsg.textContent = '¡Envío GRATIS!';
-            headerMsg.className = 'shipping-header-msg status-green';
+            headerMsg.textContent = 'Envío GRATIS';
+            headerMsg.className = 'shipping-header-msg status-green shipping-free-green';
         }
     } else {
         if (headerMsg) {
             headerMsg.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
             headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
+        }
+    }
+
+    const summaryShippingInfo = document.getElementById('summary-shipping-info');
+    if (summaryShippingInfo) {
+        if (total >= envioGratisDesdeConfig) {
+            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> <strong class="shipping-free-green">Envío GRATIS</strong>`;
+        } else {
+            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde <span id="envio-gratis-monto">${montoEnvioGratisStr}</span>)`;
         }
     }
 
@@ -2672,6 +2681,19 @@ function updateSummary() {
 
     if (floatingBadge) floatingBadge.textContent = String(cartEntries.length);
     if (floatingTotalEl) floatingTotalEl.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+    const floatingShippingEl = document.getElementById('floating-cart-shipping-val');
+    if (floatingShippingEl) {
+        if (total === 0) {
+            floatingShippingEl.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
+            floatingShippingEl.classList.remove('shipping-free-green');
+        } else if (costoEnvio === 0) {
+            floatingShippingEl.textContent = 'Envío GRATIS';
+            floatingShippingEl.classList.add('shipping-free-green');
+        } else {
+            floatingShippingEl.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            floatingShippingEl.classList.remove('shipping-free-green');
+        }
+    }
 
     if (floatingItemsEl) {
         if (cartEntries.length === 0) {
@@ -2708,9 +2730,11 @@ function updateSummary() {
     const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
     if (progressFreeFill) progressFreeFill.style.width = `${pctFree}%`;
     if (progressFreeText) {
-        progressFreeText.textContent = total >= envioGratisDesdeConfig
-            ? '¡Envío GRATIS alcanzado! ✓'
-            : `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+        if (total >= envioGratisDesdeConfig) {
+            progressFreeText.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        } else {
+            progressFreeText.textContent = `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+        }
     }
 
     if (floatingBtn) {
@@ -2721,6 +2745,7 @@ function updateSummary() {
     const mobileBubble = document.getElementById('mobile-cart-bubble');
     const mobileBubbleCount = document.getElementById('mobile-bubble-count');
     const mobileBubbleTotal = document.getElementById('mobile-bubble-total');
+    const mobileBubbleShipping = document.getElementById('mobile-bubble-shipping');
     if (mobileBubble) {
         if (estaTiendaBloqueada() || activeView === 'checkout') {
             mobileBubble.style.display = 'none';
@@ -2728,6 +2753,21 @@ function updateSummary() {
             mobileBubble.style.display = 'inline-flex';
             if (mobileBubbleCount) mobileBubbleCount.textContent = String(cartEntries.length);
             if (mobileBubbleTotal) mobileBubbleTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+            if (mobileBubbleShipping) {
+                if (total === 0) {
+                    mobileBubbleShipping.style.display = 'none';
+                    mobileBubbleShipping.textContent = '';
+                    mobileBubbleShipping.classList.remove('is-free');
+                } else if (total >= envioGratisDesdeConfig) {
+                    mobileBubbleShipping.style.display = 'inline-flex';
+                    mobileBubbleShipping.textContent = 'Envío GRATIS';
+                    mobileBubbleShipping.classList.add('is-free');
+                } else {
+                    mobileBubbleShipping.style.display = 'inline-flex';
+                    mobileBubbleShipping.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')}`;
+                    mobileBubbleShipping.classList.remove('is-free');
+                }
+            }
         }
     }
 
@@ -3227,10 +3267,10 @@ function actualizarResumenUpsell() {
 
     if (msgEl) {
         if (baseTotal >= envioGratisDesde) {
-            msgEl.textContent = '¡Ya tenés envío gratis!';
+            msgEl.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
         } else {
             const falta = Math.ceil(envioGratisDesde - baseTotal);
-            msgEl.textContent = `Te faltan $${falta.toLocaleString('es-AR')} para envío gratis`;
+            msgEl.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} · Te faltan $${falta.toLocaleString('es-AR')} para envío gratis`;
         }
     }
 }

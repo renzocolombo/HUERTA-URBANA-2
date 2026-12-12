@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=84.0">
+    <link rel="stylesheet" href="style.css?v=85.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -467,6 +467,10 @@
                     </div>
 
                     <div class="floating-cart-footer">
+                        <div class="floating-cart-shipping-row">
+                            <span>Envío</span>
+                            <span id="floating-cart-shipping-val">$1.800</span>
+                        </div>
                         <div class="floating-cart-total-row">
                             <span>Total estimado</span>
                             <strong id="floating-cart-total">$0</strong>
@@ -512,7 +516,7 @@
                                 </div>
 
                                 <button type="button" id="btn-summary-checkout" onclick="abrirEleccionPago('summary')" class="btn btn-primary btn-full btn-summary-checkout">Finalizar compra</button>
-                                <p class="shipping-info"><ion-icon name="bicycle-outline"></ion-icon> Envíos gratis a partir de <span id="envio-gratis-monto">$60.000</span></p>
+                                <p id="summary-shipping-info" class="shipping-info"><ion-icon name="bicycle-outline"></ion-icon> Envío $1.800 (gratis desde <span id="envio-gratis-monto">$60.000</span>)</p>
                                 <p id="min-purchase-msg" class="warning-text">Compra mínima: <span id="compra-minima-monto">$35.000</span></p>
                                 <div class="payment-policy-box" id="summary-payment-policy">
                                     <ion-icon name="wallet-outline" class="payment-policy-icon" id="payment-policy-icon"></ion-icon>
@@ -1186,10 +1190,11 @@
             <span id="mobile-bubble-count" class="mobile-bubble-count">0</span>
         </span>
         <strong id="mobile-bubble-total">$0</strong>
+        <span id="mobile-bubble-shipping" class="mobile-bubble-shipping" style="display: none;"></span>
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=82.0"></script>
+    <script src="script.js?v=83.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
