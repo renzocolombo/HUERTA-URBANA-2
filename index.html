@@ -49,6 +49,10 @@
           localStorage.removeItem('huerta_preview_unlocked_v2');
 
           var params = new URLSearchParams(window.location.search);
+          var temaParam = params.get('tema');
+          if (temaParam && temaParam.trim()) {
+            document.documentElement.setAttribute('data-tema', temaParam.trim().toLowerCase());
+          }
           var vistaParam = params.get('vista');
           if (vistaParam !== null) {
             var val = vistaParam.trim().toLowerCase();
@@ -101,7 +105,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=66.0">
+    <link rel="stylesheet" href="style.css?v=67.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -220,7 +224,7 @@
                 <a href="#hero" class="logo">
                     <ion-icon name="leaf" class="logo-icon"></ion-icon>
                     <div class="logo-text-wrapper">
-                        <span class="logo-main-text">HUERTA URBANA</span>
+                        <span class="logo-main-text">HUERTA URBANA MARKET</span>
                         <small class="logo-subtitle">Un compromiso familiar en cada entrega</small>
                     </div>
                 </a>
@@ -229,8 +233,7 @@
             <!-- Centro: Menú de navegación (Desktop) -->
             <nav class="header-nav-desktop">
                 <a href="#hero" class="nav-link">Inicio</a>
-                <a href="#combos-estandar" class="nav-link">Combos</a>
-                <a href="#personalizado" class="nav-link">Armar Pedido</a>
+                <a href="#personalizado" class="nav-link">Catálogo</a>
                 <a href="#formulario" class="nav-link">Finalizar</a>
             </nav>
 
@@ -267,65 +270,60 @@
         </div>
     </header>
 
-    <main>
-        <!-- Hero Section -->
-        <section id="hero" class="hero">
-            <div class="container hero-content">
-                <h1 class="fade-in">Frescura del campo <br><span>en tu mesa</span></h1>
-                <p class="fade-in delay-1">Seleccionamos las mejores frutas y verduras para vos. Pedidos personalizados
-                    y combos diseñados para tu hogar.</p>
-                <div class="hero-actions fade-in delay-2">
-                    <a href="#combos-estandar" class="btn btn-primary">Ver Combos</a>
-                    <a href="#personalizado" class="btn btn-secondary">Armar mi Pedido</a>
+    <main class="market-app-main">
+        <!-- Hero Compacto + Buscador -->
+        <section id="hero" class="market-hero">
+            <div class="container market-hero-inner">
+                <div class="market-hero-copy">
+                    <span class="market-hero-pill">Mercado fresco · Pilar</span>
+                    <h1 class="market-hero-title">Te devolvemos tu tiempo</h1>
+                    <p class="market-hero-subtitle">Compromiso familiar en cada entrega</p>
+                </div>
+
+                <!-- Buscador -->
+                <div class="market-search-wrap" role="search">
+                    <ion-icon name="search-outline" class="market-search-icon"></ion-icon>
+                    <input
+                        type="search"
+                        id="catalog-search-input"
+                        class="market-search-input"
+                        placeholder="Buscá frutas, verduras, bebidas, almacén..."
+                        autocomplete="off"
+                        aria-label="Buscar productos"
+                    >
+                    <button type="button" id="catalog-search-clear" class="market-search-clear" aria-label="Limpiar búsqueda" style="display: none;">
+                        <ion-icon name="close-circle"></ion-icon>
+                    </button>
                 </div>
             </div>
-            <div class="hero-overlay"></div>
         </section>
 
-        <!-- Combos Estándar -->
-        <section id="combos-estandar" class="section">
+        <!-- Carrusel de Banners -->
+        <section class="market-banners-section" aria-label="Novedades y promociones">
             <div class="container">
-                <div class="section-header">
-                    <h2>Combos Premium</h2>
-                    <p>Elegí la opción que mejor se adapte a tu necesidad.</p>
-                </div>
-                <div class="combos-grid" id="combos-container">
-                    <!-- Cards will be injected by JS -->
-                </div>
+                <div id="banners-carousel" class="market-banners-carousel"></div>
+                <div id="banners-dots" class="market-banners-dots"></div>
             </div>
         </section>
 
-        <!-- Pedido Personalizado -->
-        <section id="personalizado" class="section section-alt">
+        <!-- Combos Estándar (oculto en catálogo Market nuevo, conservado por compatibilidad) -->
+        <section id="combos-estandar" class="section" style="display: none;">
             <div class="container">
-                <div class="section-header">
-                    <h2>Armá tu Pedido</h2>
-                    <p>Seleccioná tus productos individuales con pesajes específicos.</p>
+                <div class="combos-grid" id="combos-container"></div>
+            </div>
+        </section>
+
+        <!-- Catálogo por Familias -->
+        <section id="personalizado" class="market-catalog-section">
+            <div class="container">
+                <!-- Chips horizontales de familias -->
+                <div class="family-chips-sticky">
+                    <div id="family-chips-container" class="family-chips-scroll" role="tablist" aria-label="Familias de productos"></div>
                 </div>
 
-                <!-- Sistema de Pestañas (Tabs) -->
-                <div class="tabs-container">
-                    <div class="tabs-header">
-                        <button class="tab-btn active" onclick="switchCategory('verduras')">Verduras</button>
-                        <button class="tab-btn" onclick="switchCategory('frutas')">Frutas</button>
-                        <button class="tab-btn" id="tab-market" onclick="switchCategory('market')">Market</button>
-                    </div>
-
-                    <!-- Selector de Subcategorías de Market (visible en pestaña Market) -->
-                    <div class="subtabs-container" id="market-subtabs" style="display: none;">
-                        <div class="subtabs-header">
-                            <button type="button" class="subtab-btn" data-subcat="Almacén" onclick="switchMarketSubcategory('Almacén')">Almacén</button>
-                            <button type="button" class="subtab-btn" data-subcat="Bebidas" onclick="switchMarketSubcategory('Bebidas')">Bebidas</button>
-                            <button type="button" class="subtab-btn" data-subcat="Enlatados" onclick="switchMarketSubcategory('Enlatados')">Enlatados</button>
-                            <button type="button" class="subtab-btn" data-subcat="Lácteos" onclick="switchMarketSubcategory('Lácteos')">Lácteos</button>
-                            <button type="button" class="subtab-btn" data-subcat="Otros" onclick="switchMarketSubcategory('Otros')">Otros</button>
-                            <button type="button" class="subtab-btn active" data-subcat="Todos" onclick="switchMarketSubcategory('Todos')">Todos</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="custom-grid" id="custom-products-container">
-                    <!-- Products will be injected by JS based on selected category -->
+                <!-- Grid / Secciones de productos por familia -->
+                <div id="custom-products-container" class="market-catalog-body">
+                    <p class="empty-msg" style="padding:30px 20px;text-align:center;">Cargando productos...</p>
                 </div>
             </div>
         </section>
@@ -978,8 +976,33 @@
         }
       });
     </script>
+    <!-- Barra Fija Inferior de Carrito -->
+    <div id="sticky-cart-bar" class="sticky-cart-bar" style="display: none;" role="region" aria-label="Resumen rápido del carrito">
+        <div class="sticky-cart-progress-wrap">
+            <div class="sticky-cart-progress-head">
+                <span id="sticky-progress-text">Te faltan $35.000 para el mínimo</span>
+            </div>
+            <div class="sticky-cart-progress-track">
+                <div id="sticky-progress-fill" class="sticky-cart-progress-fill" style="width: 0%;"></div>
+            </div>
+        </div>
+        <div class="sticky-cart-main-row">
+            <button type="button" class="sticky-cart-info-btn" onclick="showCartModal()">
+                <span id="sticky-cart-count" class="sticky-cart-count-pill">0</span>
+                <div class="sticky-cart-totals">
+                    <span class="sticky-cart-label">Tu pedido</span>
+                    <strong id="sticky-cart-total" class="sticky-cart-total">$0</strong>
+                </div>
+            </button>
+            <button type="button" id="sticky-cart-checkout-btn" class="sticky-cart-cta" onclick="abrirEleccionPago('sticky')">
+                <span>Finalizar</span>
+                <ion-icon name="arrow-forward-outline"></ion-icon>
+            </button>
+        </div>
+    </div>
+
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=66.0"></script>
+    <script src="script.js?v=67.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

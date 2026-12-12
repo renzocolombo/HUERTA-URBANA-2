@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=92');
+  navigator.serviceWorker.register('sw.js?v=93');
 }
 
 // Constantes y estado de método de pago
@@ -220,6 +220,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj
 let MIN_PURCHASE = 35000;
 const COSTO_ENVIO = 1800;
 const ENVIO_GRATIS_DESDE = 60000;
+let costoEnvioConfig = COSTO_ENVIO;
+let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
+let bannersCatalogo = [];
+let activeFamily = 'Todas';
+let catalogSearchTerm = '';
 let cart = {};
 try {
     const savedCart = sessionStorage.getItem('huerta_cart');
@@ -259,7 +264,7 @@ function calcularTotalesCarrito(baseTotal) {
     if (creditoAplicado > 0) {
         actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
     }
-    const costoEnvio = (baseTotal > 0 && baseTotal < ENVIO_GRATIS_DESDE) ? COSTO_ENVIO : 0;
+    const costoEnvio = (baseTotal > 0 && baseTotal < envioGratisDesdeConfig) ? costoEnvioConfig : 0;
     const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito + costoEnvio);
     return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, costoEnvio, totalFinal };
 }
@@ -637,12 +642,23 @@ async function cargarPrecios(force = false) {
     }
 
     if (data && data.success) {
-      if (data.monto_minimo !== undefined && data.monto_minimo !== null && !isNaN(Number(data.monto_minimo))) {
-        MIN_PURCHASE = Number(data.monto_minimo);
+      const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
+      if (minRaw !== undefined && minRaw !== null && !isNaN(Number(minRaw))) {
+        MIN_PURCHASE = Number(minRaw);
+      }
+      if (data.costo_envio !== undefined && data.costo_envio !== null && !isNaN(Number(data.costo_envio))) {
+        costoEnvioConfig = Number(data.costo_envio);
+      }
+      if (data.envio_gratis_desde !== undefined && data.envio_gratis_desde !== null && !isNaN(Number(data.envio_gratis_desde))) {
+        envioGratisDesdeConfig = Number(data.envio_gratis_desde);
+      }
+      if (Array.isArray(data.banners)) {
+        bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
       }
       if (data.productos) actualizarProductos(data.productos);
       if (data.combos) actualizarCombos(data.combos);
       actualizarTextos();
+      renderBanners();
       renderCombos();
       cargoExitoso = true;
       preciosCargadosOk = true;
@@ -670,7 +686,7 @@ async function cargarPrecios(force = false) {
 
 function actualizarTextos() {
   const monto = '$' + MIN_PURCHASE.toLocaleString('es-AR')
-  const montoEnvioGratis = '$' + ENVIO_GRATIS_DESDE.toLocaleString('es-AR')
+  const montoEnvioGratis = '$' + envioGratisDesdeConfig.toLocaleString('es-AR')
   console.log(`[TEXTOS] Sincronizando con MIN_PURCHASE: ${MIN_PURCHASE}`);
   
   const ids = ['compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto']
@@ -697,114 +713,161 @@ function pluralizar(cantidad, palabra) {
   return palabra + 'es';
 }
 
-// Subcategorías internas de Market
-const SUBCATEGORIAS_MARKET = ['Almacén', 'Bebidas', 'Enlatados', 'Lácteos', 'Otros'];
-let activeMarketSubcategory = 'Todos'; // Mostrar todos los productos de Market por defecto
+// Familias del catálogo Market (orden oficial, sin Enlatados/Lácteos/Otros)
+const FAMILIAS_CATALOGO = [
+  { id: 'Todas', label: 'Todo', icon: 'grid-outline' },
+  { id: 'Frutas', label: 'Frutas', icon: 'nutrition-outline' },
+  { id: 'Verduras', label: 'Verduras', icon: 'leaf-outline' },
+  { id: 'Almacén', label: 'Almacén', icon: 'basket-outline' },
+  { id: 'Bebidas', label: 'Bebidas', icon: 'wine-outline' },
+  { id: 'Galletitas', label: 'Galletitas', icon: 'cafe-outline' },
+  { id: 'Snacks', label: 'Snacks', icon: 'sparkles-outline' },
+  { id: 'Limpieza', label: 'Limpieza', icon: 'water-outline' },
+  { id: 'Higiene personal', label: 'Higiene personal', icon: 'heart-outline' }
+];
+const FAMILIAS_ORDEN = FAMILIAS_CATALOGO.filter(f => f.id !== 'Todas').map(f => f.id);
+let activeMarketSubcategory = 'Todos';
+
+function normalizarTextoCatalogo(txt) {
+  return String(txt || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 
 function determinarCategoria(p) {
-  // 1. Leer categoría real si viene asignada desde Google Sheet / Apps Script / Dashboard
-  const cat = (p.categoria || p.categoriaPrincipal || p.category || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const sec = normalizarTextoCatalogo(p.seccion);
+  if (sec.includes('fruta')) return 'frutas';
+  if (sec.includes('verdura')) return 'verduras';
+  if (sec.includes('market') || sec.includes('almacen')) return 'market';
+
+  const cat = normalizarTextoCatalogo(p.categoria || p.categoriaPrincipal || p.category || '');
   if (cat.includes('verdura')) return 'verduras';
   if (cat.includes('fruta')) return 'frutas';
   if (cat.includes('almacen') || cat.includes('market') || cat.includes('extra')) return 'market';
 
-  // Si tiene subcategoría asignada de almacén/market
-  if (p.subcategoria || p.subCategory) return 'market';
+  if (p.subcategoria || p.subCategory || p.familia || p.codigo_ean || p.ean) return 'market';
 
-  // 2. Fallback de contingencia (por si la API aún no tiene el campo categoria poblado)
-  const n = (p.nombre || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const n = normalizarTextoCatalogo(p.nombre || '');
   if (n.includes('miel') || n.includes('huevo') || n.includes('maple')) return 'market';
 
-  // Frutas naturales (no procesadas / no latas)
-  const frutasConocidas = ['palta', 'manzana', 'banana', 'naranja', 'limon', 'durazno', 'pomelo', 'uva', 'arandano'];
+  const frutasConocidas = ['palta', 'manzana', 'banana', 'naranja', 'limon', 'durazno', 'pomelo', 'uva', 'arandano', 'pera', 'frutilla', 'mandarina', 'kiwi', 'ciruela', 'melon', 'sandia'];
   if (frutasConocidas.some(f => n.includes(f))) return 'frutas';
-  // Verduras naturales (Choclo es verdura, no fruta)
   if (n === 'choclo' || n.startsWith('choclo ')) return 'verduras';
 
-  // Productos de almacén/market comunes
   const marketKeywords = [
-    'fideos', 'arroz', 'aceite', 'azucar', 'harina', 'yerba', 'atun', 
-    'pure de tomate', 'arveja', 'mayonesa', 'lata', 'coca', 'agua mineral', 
-    'soda', 'jugo', 'leche', 'yogur', 'queso', 'manteca', 'dulce de leche', 
-    'galletita', 'alfajor', 'snack', 'detergente', 'lavandina', 'jabon', 'papel'
+    'fideos', 'arroz', 'aceite', 'azucar', 'harina', 'yerba', 'atun',
+    'pure de tomate', 'arveja', 'mayonesa', 'lata', 'coca', 'agua mineral',
+    'soda', 'jugo', 'leche', 'yogur', 'queso', 'manteca', 'dulce de leche',
+    'galletita', 'alfajor', 'snack', 'detergente', 'lavandina', 'jabon', 'papel',
+    'shampoo', 'desodorante'
   ];
   if (marketKeywords.some(k => n.includes(k))) return 'market';
 
   return 'verduras';
 }
 
-function determinarSubcategoriaMarket(p) {
-  // Leer subcategoría real del Google Sheet / Apps Script / Dashboard
-  const sub = (p.subcategoria || p.subCategory || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (sub.includes('bebida')) return 'Bebidas';
-  if (sub.includes('enlatado') || sub.includes('conserva')) return 'Enlatados';
-  if (sub.includes('lacteo')) return 'Lácteos';
-  if (sub.includes('otro')) return 'Otros';
-  if (sub.includes('almacen')) return 'Almacén';
+function determinarFamiliaProducto(p, categoriaBase) {
+  if (categoriaBase === 'frutas') return 'Frutas';
+  if (categoriaBase === 'verduras') return 'Verduras';
 
-  // Huevo y miel siempre en subcategoría Otros
-  const n = (p.nombre || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (n.includes('miel') || n.includes('huevo') || n.includes('maple')) return 'Otros';
+  const rawFam = normalizarTextoCatalogo(p.familia || p.subcategoria || p.subCategory || p.categoria || '');
+  const n = normalizarTextoCatalogo(p.nombre || '');
+  const fuente = rawFam + ' ' + n;
 
-  // Asignación por tipo de producto si la subcategoría viniese vacía
-  if (n.includes('lata') || n.includes('atun') || n.includes('arveja')) return 'Enlatados';
-  if (n.includes('coca') || n.includes('agua') || n.includes('soda') || n.includes('jugo')) return 'Bebidas';
-  if (n.includes('leche') || n.includes('yogur') || n.includes('queso') || n.includes('manteca') || n.includes('dulce de leche')) return 'Lácteos';
-
+  if (rawFam.includes('bebida') || /\b(coca|pepsi|sprite|fanta|agua|soda|jugo|gaseosa|cerveza|vino|fernet|levite|aquarius|cepita|baggio)\b/.test(fuente)) {
+    return 'Bebidas';
+  }
+  if (rawFam.includes('galletit') || /\b(galletit|oreo|chocolinas|pepitos|sonrisas|rumba|traviata|criollitas|bizcocho|vainilla|oblea)\b/.test(fuente)) {
+    return 'Galletitas';
+  }
+  if (rawFam.includes('snack') || /\b(snack|papas fritas|lays|doritos|cheetos|mani|nachos|palitos|tutuca|barrita|frutos secos|mix)\b/.test(fuente)) {
+    return 'Snacks';
+  }
+  if (rawFam.includes('limpieza') || /\b(limpieza|detergente|lavandina|desinfectante|suavizante|limpiador|esponja|cif|ayudin|ala|skip|ariel)\b/.test(fuente)) {
+    return 'Limpieza';
+  }
+  if (rawFam.includes('higiene') || /\b(higiene|shampoo|acondicionador|desodorante|pasta dental|cepillo|jabon de tocador|papel higienico|pañuelo|toallita|crema)\b/.test(fuente)) {
+    return 'Higiene personal';
+  }
+  // Cualquier otro producto (incluyendo antiguos Enlatados, Lácteos, Otros, Almacén) va a Almacén
   return 'Almacén';
 }
 
+function capitalizarTituloProducto(texto) {
+  const str = String(texto || '').trim();
+  if (!str) return '';
+  return str.replace(/\S+/g, (word) => {
+    if (/^\d+([.,]\d+)?$/.test(word) || /^(ml|cc|gr|g|kg|l|lt|lts|u|un)$/i.test(word)) {
+      return word.toUpperCase() === 'L' ? 'L' : word.toLowerCase();
+    }
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  });
+}
+
+function construirTituloYSubtitulo(p, familia) {
+  const marca = String(p.marca || '').trim();
+  const variedad = String(p.variedad || '').trim();
+  const contenido = String(p.contenido || (p.contenido_valor && p.contenido_medida ? `${p.contenido_valor} ${p.contenido_medida}` : '') || '').trim();
+  const nombreOriginal = String(p.nombre || '').trim();
+
+  let titulo = capitalizarTituloProducto(nombreOriginal);
+  if (marca && !normalizarTextoCatalogo(nombreOriginal).includes(normalizarTextoCatalogo(marca))) {
+    titulo = [marca, variedad || nombreOriginal, contenido].filter(Boolean).join(' ');
+  } else if (contenido && !normalizarTextoCatalogo(nombreOriginal).includes(normalizarTextoCatalogo(contenido))) {
+    titulo = `${titulo} ${contenido}`.trim();
+  }
+
+  const subRaw = String(p.subcategoria || p.subCategory || p.tipo || p.variedad || '').trim();
+  let subtitulo = subRaw;
+  if (!subtitulo || normalizarTextoCatalogo(subtitulo) === normalizarTextoCatalogo(titulo)) {
+    subtitulo = familia;
+  } else {
+    subtitulo = subtitulo.charAt(0).toUpperCase() + subtitulo.slice(1);
+  }
+  return { titulo, subtitulo };
+}
+
 function actualizarProductos(productosData) {
-  // Resetear las tres categorías: verduras, frutas y market
   PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'market': [] };
 
-  productosData.forEach((p, i) => {
+  productosData.forEach((p) => {
     if (p.activo === false) return;
     const categoria = determinarCategoria(p);
-    const subcategoria = (categoria === 'market') ? determinarSubcategoriaMarket(p) : '';
+    const familia = determinarFamiliaProducto(p, categoria);
+    const { titulo, subtitulo } = construirTituloYSubtitulo(p, familia);
 
-    // Detectar unidad dinámica v4.1
-    let unit = p.unit || p.unidad || 'kg';
-    let step = (unit === 'kg') ? 0.5 : 1;
-    let min = (unit === 'kg') ? 0.5 : 1;
+    let unit = String(p.unit || p.unidad || 'kg').trim() || 'kg';
+    const esPorKilo = unit.toLowerCase() === 'kg' || unit.toLowerCase() === 'kilo';
+    let step = esPorKilo ? 0.5 : 1;
+    let min = esPorKilo ? 0.5 : 1;
 
-    const nombreCrudo = p.nombre.toLowerCase();
-    const nombreCapitalizado = nombreCrudo.charAt(0).toUpperCase() + nombreCrudo.slice(1);
-    
+    const dispRaw = p.disponible !== undefined && p.disponible !== null ? p.disponible : p.stock;
+    const disponible = (dispRaw !== undefined && dispRaw !== null && dispRaw !== '' && !isNaN(Number(dispRaw)))
+      ? Math.max(0, Number(dispRaw))
+      : null;
+
     PRODUCTS.individual[categoria].push({
       id: normalizarIdProducto(p.nombre),
       rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
       rawName: p.nombre,
       codigo_ean: String(p.codigo_ean || p.ean || '').trim(),
       seccion: p.seccion || '',
-      foto: p.foto || '',
-      disponible: (p.disponible !== undefined && p.disponible !== null) ? Number(p.disponible) : null,
-      name: nombreCapitalizado,
-      price: p.precio,
-      unit, step, min,
+      marca: String(p.marca || '').trim(),
+      variedad: String(p.variedad || '').trim(),
+      contenido: String(p.contenido || '').trim(),
+      foto: String(p.foto || p.imagen || p.img || '').trim(),
+      disponible,
+      name: titulo,
+      subtituloTipo: subtitulo,
+      price: Number(p.precio) || 0,
+      unit,
+      step,
+      min,
       categoria,
-      subcategoria
+      familia,
+      subcategoria: familia
     });
   });
 
-  console.log('[PRODUCTOS] Clasificados:', {
-    verduras: PRODUCTS.individual.verduras.length,
-    frutas: PRODUCTS.individual.frutas.length,
-    market: PRODUCTS.individual.market.length
-  });
-
-  // Ocultar pestaña Market si no hay productos
-  const tabMarket = document.getElementById('tab-market') || document.getElementById('tab-extras');
-  if (tabMarket) {
-    if (PRODUCTS.individual.market.length === 0) {
-      tabMarket.style.display = 'none';
-      if (activeCategory === 'market' || activeCategory === 'extras') switchCategory('verduras');
-    } else {
-      tabMarket.style.display = 'inline-block';
-    }
-  }
-
-  // Refrescar lista de productos en pantalla
+  renderFamilyChips();
   renderCustomProducts();
 }
 
@@ -868,6 +931,29 @@ document.addEventListener('DOMContentLoaded', async () => {
             actualizarSelectorEntregas();
         }
     });
+
+    // Buscador del catálogo en vivo
+    const searchInput = document.getElementById('catalog-search-input');
+    const searchClear = document.getElementById('catalog-search-clear');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            catalogSearchTerm = e.target.value || '';
+            if (searchClear) searchClear.style.display = catalogSearchTerm.trim() ? 'flex' : 'none';
+            renderCustomProducts();
+        });
+    }
+    if (searchClear && searchInput) {
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            catalogSearchTerm = '';
+            searchClear.style.display = 'none';
+            renderCustomProducts();
+            searchInput.focus();
+        });
+    }
+
+    renderBanners();
+    renderFamilyChips();
 
     // Corrección automática de desfasaje de scroll en carga inicial (v50.0)
     if (!estaTiendaBloqueada() && window.location.hash === '#formulario') {
@@ -1328,52 +1414,225 @@ function renderCombos() {
     }).join('');
 }
 
+function obtenerTodosLosProductos() {
+    return [
+        ...(PRODUCTS.individual.frutas || []),
+        ...(PRODUCTS.individual.verduras || []),
+        ...(PRODUCTS.individual.market || [])
+    ];
+}
+
+function renderBanners() {
+    const container = document.getElementById('banners-carousel');
+    const dotsContainer = document.getElementById('banners-dots');
+    if (!container) return;
+
+    const fallbackBanners = [
+        {
+            id: 'b-frescura',
+            titulo: 'Selección diaria del mercado',
+            subtitulo: 'Frutas y verduras elegidas a mano cada mañana.',
+            badge: 'Huerta Urbana',
+            familia: 'Verduras',
+            tema: 'verde'
+        },
+        {
+            id: 'b-envio',
+            titulo: 'Envío gratis desde $60.000',
+            subtitulo: 'Entregas programadas en Pilar en 2 turnos.',
+            badge: 'Beneficio',
+            familia: 'Frutas',
+            tema: 'dorado'
+        },
+        {
+            id: 'b-market',
+            titulo: 'Sumá almacén, bebidas y limpieza',
+            subtitulo: 'Todo tu súper fresco en un mismo pedido.',
+            badge: 'Market',
+            familia: 'Almacén',
+            tema: 'crema'
+        }
+    ];
+
+    const lista = (bannersCatalogo && bannersCatalogo.length > 0) ? bannersCatalogo : fallbackBanners;
+
+    container.innerHTML = lista.map((b) => {
+        if (b.imagen) {
+            const inner = `<img src="${b.imagen}" alt="${b.alt || 'Promoción Huerta Urbana'}" loading="lazy" class="market-banner-img">`;
+            return b.enlace
+                ? `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide">${inner}</a>`
+                : `<div class="market-banner-slide">${inner}</div>`;
+        }
+        return `
+            <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="switchFamily('${b.familia || 'Todas'}')">
+                <span class="market-banner-badge">${b.badge || 'Destacado'}</span>
+                <strong class="market-banner-title">${b.titulo}</strong>
+                <span class="market-banner-sub">${b.subtitulo}</span>
+            </button>
+        `;
+    }).join('');
+
+    if (dotsContainer) {
+        dotsContainer.innerHTML = lista.length > 1
+            ? lista.map((_, idx) => `<span class="market-banner-dot ${idx === 0 ? 'active' : ''}"></span>`).join('')
+            : '';
+    }
+}
+
+function renderFamilyChips() {
+    const container = document.getElementById('family-chips-container');
+    if (!container) return;
+
+    const all = obtenerTodosLosProductos();
+    const counts = {};
+    all.forEach(p => {
+        const fam = p.familia || 'Almacén';
+        counts[fam] = (counts[fam] || 0) + 1;
+    });
+
+    const visibles = FAMILIAS_CATALOGO.filter(f => f.id === 'Todas' || (counts[f.id] || 0) > 0);
+    if (activeFamily !== 'Todas' && !(counts[activeFamily] > 0)) {
+        activeFamily = 'Todas';
+    }
+
+    container.innerHTML = visibles.map(f => `
+        <button
+            type="button"
+            class="family-chip ${activeFamily === f.id ? 'active' : ''}"
+            data-family="${f.id}"
+            onclick="switchFamily('${f.id}')"
+            role="tab"
+            aria-selected="${activeFamily === f.id}"
+        >
+            <ion-icon name="${f.icon}"></ion-icon>
+            <span>${f.label}</span>
+        </button>
+    `).join('');
+}
+
+function switchFamily(fam) {
+    activeFamily = fam || 'Todas';
+    renderFamilyChips();
+    renderCustomProducts();
+}
+
+function renderCardProducto(prod) {
+    const cartItem = cart[prod.id] || { qty: 0 };
+    const qty = cartItem.qty || 0;
+    const sinStock = prod.disponible !== null && prod.disponible <= 0;
+    const unitLower = (prod.unit || 'kg').toLowerCase();
+    const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
+        ? '/kg'
+        : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+
+    const famIconObj = FAMILIAS_CATALOGO.find(f => f.id === prod.familia);
+    const placeholderIcon = famIconObj ? famIconObj.icon : 'leaf-outline';
+
+    const mediaHtml = prod.foto
+        ? `<img src="${prod.foto}" alt="${prod.name}" loading="lazy" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+           <div class="market-card-placeholder" style="display:none;"><ion-icon name="${placeholderIcon}"></ion-icon></div>`
+        : `<div class="market-card-placeholder"><ion-icon name="${placeholderIcon}"></ion-icon></div>`;
+
+    const qtyDisplay = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
+    const stockBadge = sinStock
+        ? '<span class="market-stock-badge market-stock-badge--out">Sin stock</span>'
+        : (prod.disponible !== null && prod.disponible > 0 && prod.disponible <= 3
+            ? `<span class="market-stock-badge market-stock-badge--low">Últimos ${String(prod.disponible).replace('.', ',')}</span>`
+            : '');
+
+    const controlHtml = sinStock
+        ? `<button type="button" class="market-add-btn market-add-btn--disabled" disabled aria-label="Sin stock">Sin stock</button>`
+        : (qty > 0
+            ? `<div class="market-qty-pill">
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="Quitar">−</button>
+                    <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Sumar">+</button>
+               </div>`
+            : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+</button>`);
+
+    return `
+        <article class="market-product-card ${sinStock ? 'product-card--agotado' : ''}" data-product-id="${prod.id}">
+            <div class="market-card-media">
+                ${mediaHtml}
+                ${stockBadge}
+            </div>
+            <div class="market-card-body">
+                <h4 class="market-card-title">${prod.name}</h4>
+                <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
+                <div class="market-card-footer">
+                    <div class="market-card-price">
+                        <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
+                    </div>
+                    <div class="market-card-action">
+                        ${controlHtml}
+                    </div>
+                </div>
+            </div>
+        </article>
+    `;
+}
+
 function renderCustomProducts() {
     const container = document.getElementById('custom-products-container');
-    let prods = PRODUCTS.individual[activeCategory];
+    if (!container) return;
 
-    // Verificación defensiva: la categoría puede estar vacía si el fetch aún no terminó
-    if (!prods || prods.length === 0) {
-        if (activeCategory === 'market') {
-            container.innerHTML = '<p class="empty-msg" style="padding:30px 20px;text-align:center;grid-column: 1 / -1;">No hay productos de Market disponibles en este momento.</p>';
-        } else {
-            container.innerHTML = '<p class="empty-msg" style="padding:20px;text-align:center;grid-column: 1 / -1;">Cargando productos...</p>';
-        }
+    const all = obtenerTodosLosProductos();
+    if (all.length === 0) {
+        container.innerHTML = '<p class="empty-msg" style="padding:30px 20px;text-align:center;">Cargando productos...</p>';
         return;
     }
 
-    // Filtrar subcategoría dentro de Market si aplica
-    if (activeCategory === 'market') {
-        if (activeMarketSubcategory && activeMarketSubcategory !== 'Todos') {
-            prods = prods.filter(p => (p.subcategoria || 'Almacén') === activeMarketSubcategory);
-        }
-        if (prods.length === 0) {
-            container.innerHTML = `<p class="empty-msg" style="padding:30px 20px;text-align:center;grid-column: 1 / -1;">No hay productos disponibles en <strong>${activeMarketSubcategory}</strong> por el momento.</p>`;
-            return;
-        }
+    const q = normalizarTextoCatalogo(catalogSearchTerm);
+    let filtrados = all;
+
+    if (activeFamily && activeFamily !== 'Todas') {
+        filtrados = filtrados.filter(p => p.familia === activeFamily);
     }
 
-    container.innerHTML = prods.map(prod => {
-        const cartItem = cart[prod.id] || { qty: 0 };
-        return `
-            <div class="product-item">
-                <div class="product-details">
-                    <h4>${prod.name}</h4>
-                    <span>$${Math.floor(prod.price).toLocaleString('es-AR')} / ${ (prod.unit || prod.unidad || 'kg').toLowerCase() === 'unidad' ? '' : (prod.unit || prod.unidad || 'kg') }</span>
+    if (q) {
+        filtrados = filtrados.filter(p => {
+            const hay = normalizarTextoCatalogo([p.name, p.rawName, p.marca, p.variedad, p.familia, p.subtituloTipo, p.codigo_ean].join(' '));
+            return hay.includes(q);
+        });
+    }
+
+    if (filtrados.length === 0) {
+        container.innerHTML = `<p class="empty-msg" style="padding:36px 20px;text-align:center;">No encontramos productos${q ? ` para "<strong>${catalogSearchTerm}</strong>"` : ''}.</p>`;
+        return;
+    }
+
+    if (activeFamily === 'Todas' && !q) {
+        // Mostrar agrupado por familia (ocultando familias vacías)
+        const htmlPorFamilia = FAMILIAS_ORDEN.map(fam => {
+            const items = filtrados.filter(p => p.familia === fam);
+            if (items.length === 0) return '';
+            const famObj = FAMILIAS_CATALOGO.find(f => f.id === fam);
+            return `
+                <div class="family-section" id="familia-${normalizarIdProducto(fam)}">
+                    <div class="family-section-header">
+                        <h3><ion-icon name="${famObj ? famObj.icon : 'leaf-outline'}"></ion-icon> ${fam}</h3>
+                        <span class="family-section-count">${items.length}</span>
+                    </div>
+                    <div class="market-products-grid">
+                        ${items.map(renderCardProducto).join('')}
+                    </div>
                 </div>
-                <div class="qty-control">
-                    <button type="button" class="qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${activeCategory}')"><ion-icon name="remove-outline"></ion-icon></button>
-                    <span class="qty-val" id="qty-prod-${prod.id}">${cartItem.qty}</span>
-                    <button type="button" class="qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${activeCategory}')"><ion-icon name="add-outline"></ion-icon></button>
-                </div>
+            `;
+        }).join('');
+        container.innerHTML = htmlPorFamilia;
+    } else {
+        container.innerHTML = `
+            <div class="market-products-grid">
+                ${filtrados.map(renderCardProducto).join('')}
             </div>
         `;
-    }).join('');
+    }
 }
 
 function updateComboQty(id, delta) {
     if (estaTiendaBloqueada()) return;
     const combo = PRODUCTS.combos.find(c => c.id === id);
+    if (!combo) return;
     if (!cart[id]) {
         cart[id] = { ...combo, qty: 0, type: 'combo' };
     }
@@ -1381,7 +1640,8 @@ function updateComboQty(id, delta) {
     cart[id].qty += delta;
     if (cart[id].qty < 0) cart[id].qty = 0;
 
-    document.getElementById(`qty-combo-${id}`).innerText = cart[id].qty;
+    const elCombo = document.getElementById(`qty-combo-${id}`);
+    if (elCombo) elCombo.innerText = cart[id].qty;
     if (cart[id].qty === 0) delete cart[id];
 
     updateSummary();
@@ -1390,33 +1650,43 @@ function updateComboQty(id, delta) {
 function updateCustomQty(id, delta, category) {
     if (estaTiendaBloqueada()) return;
     if (category === 'extras') category = 'market';
-    const prod = PRODUCTS.individual[category]?.find(p => p.id === id);
+    const prod = buscarProductoCatalogo(id, 'custom');
     if (!prod) return;
+
+    if (prod.disponible !== null && prod.disponible <= 0 && delta > 0) {
+        mostrarAviso('Producto sin stock por el momento');
+        return;
+    }
+
     if (!cart[id]) {
         cart[id] = { ...prod, qty: 0, type: 'custom' };
     }
 
-    const currentQty = cart[id].qty;
+    const currentQty = cart[id].qty || 0;
     const step = prod.step;
     const min = prod.min;
 
     if (delta > 0) {
-        if (currentQty === 0) {
-            cart[id].qty = min;
-        } else {
-            cart[id].qty += step;
+        let nextQty = (currentQty === 0) ? min : Math.round((currentQty + step) * 100) / 100;
+        if (prod.disponible !== null && nextQty > prod.disponible) {
+            if (currentQty >= prod.disponible) {
+                mostrarAviso(`Stock máximo disponible: ${String(prod.disponible).replace('.', ',')}`);
+                return;
+            }
+            nextQty = prod.disponible;
         }
+        cart[id].qty = nextQty;
     } else {
         if (currentQty <= min) {
             cart[id].qty = 0;
         } else {
-            cart[id].qty -= step;
+            cart[id].qty = Math.max(0, Math.round((currentQty - step) * 100) / 100);
         }
     }
 
-    document.getElementById(`qty-prod-${id}`).innerText = cart[id].qty;
-    if (cart[id].qty === 0) delete cart[id];
+    if (cart[id].qty <= 0) delete cart[id];
 
+    renderCustomProducts();
     updateSummary();
 }
 
@@ -1550,17 +1820,64 @@ function updateSummary() {
     const headerMsg = document.getElementById('shipping-header-msg');
 
     const montoStr = `$${MIN_PURCHASE.toLocaleString('es-AR')}`;
-    const montoEnvioGratisStr = `$${ENVIO_GRATIS_DESDE.toLocaleString('es-AR')}`;
+    const montoEnvioGratisStr = `$${envioGratisDesdeConfig.toLocaleString('es-AR')}`;
 
-    if (total >= ENVIO_GRATIS_DESDE) {
+    if (total >= envioGratisDesdeConfig) {
         if (headerMsg) {
             headerMsg.textContent = '¡Envío GRATIS!';
             headerMsg.className = 'shipping-header-msg status-green';
         }
     } else {
         if (headerMsg) {
-            headerMsg.textContent = `Envío $${COSTO_ENVIO.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
+            headerMsg.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
             headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
+        }
+    }
+
+    // Actualizar barra fija inferior del carrito
+    const stickyBar = document.getElementById('sticky-cart-bar');
+    const stickyCount = document.getElementById('sticky-cart-count');
+    const stickyTotal = document.getElementById('sticky-cart-total');
+    const stickyProgressText = document.getElementById('sticky-progress-text');
+    const stickyProgressFill = document.getElementById('sticky-progress-fill');
+    const stickyCheckoutBtn = document.getElementById('sticky-cart-checkout-btn');
+
+    if (stickyBar) {
+        if (cartEntries.length === 0 || estaTiendaBloqueada()) {
+            stickyBar.style.display = 'none';
+            document.body.classList.remove('has-sticky-cart');
+        } else {
+            stickyBar.style.display = 'flex';
+            document.body.classList.add('has-sticky-cart');
+            if (stickyCount) stickyCount.textContent = String(cartEntries.length);
+            if (stickyTotal) stickyTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+
+            if (total < MIN_PURCHASE) {
+                const faltMin = Math.ceil(MIN_PURCHASE - total);
+                const pct = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
+                if (stickyProgressText) stickyProgressText.textContent = `Te faltan $${faltMin.toLocaleString('es-AR')} para el mínimo`;
+                if (stickyProgressFill) {
+                    stickyProgressFill.style.width = `${pct}%`;
+                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--min';
+                }
+                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = true;
+            } else if (total < envioGratisDesdeConfig) {
+                const faltEnvio = Math.ceil(envioGratisDesdeConfig - total);
+                const pct = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
+                if (stickyProgressText) stickyProgressText.textContent = `Mínimo OK ✓ · Te faltan $${faltEnvio.toLocaleString('es-AR')} para envío gratis`;
+                if (stickyProgressFill) {
+                    stickyProgressFill.style.width = `${pct}%`;
+                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--shipping';
+                }
+                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = false;
+            } else {
+                if (stickyProgressText) stickyProgressText.textContent = '¡Tenés envío GRATIS! ✓';
+                if (stickyProgressFill) {
+                    stickyProgressFill.style.width = '100%';
+                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--free';
+                }
+                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = false;
+            }
         }
     }
 

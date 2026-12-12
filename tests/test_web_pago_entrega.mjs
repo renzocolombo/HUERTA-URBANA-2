@@ -420,19 +420,33 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v92 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v92"), "sw.js debe tener cache v92");
-  assert(swCode.includes("style.css?v=66.0"), "sw.js debe cachear style.css?v=66.0");
-  assert(swCode.includes("script.js?v=66.0"), "sw.js debe cachear script.js?v=66.0");
+test("sw.js tiene versión huerta-urbana-static-v93 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v93"), "sw.js debe tener cache v93");
+  assert(swCode.includes("style.css?v=67.0"), "sw.js debe cachear style.css?v=67.0");
+  assert(swCode.includes("script.js?v=67.0"), "sw.js debe cachear script.js?v=67.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=66.0"), "index.html debe usar style.css?v=66.0");
-  assert(htmlCode.includes("script.js?v=66.0"), "index.html debe usar script.js?v=66.0");
+  assert(htmlCode.includes("style.css?v=67.0"), "index.html debe usar style.css?v=67.0");
+  assert(htmlCode.includes("script.js?v=67.0"), "index.html debe usar script.js?v=67.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=66.0"), "terminos.html debe usar style.css?v=66.0");
-  assert(privacidadCode.includes("style.css?v=66.0"), "privacidad.html debe usar style.css?v=66.0");
+  assert(terminosCode.includes("style.css?v=67.0"), "terminos.html debe usar style.css?v=67.0");
+  assert(privacidadCode.includes("style.css?v=67.0"), "privacidad.html debe usar style.css?v=67.0");
+});
+
+test("Catálogo nuevo Market: 8 familias oficiales, sin Enlatados/Lácteos/Otros, control de stock y barra fija", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  ['Frutas', 'Verduras', 'Almacén', 'Bebidas', 'Galletitas', 'Snacks', 'Limpieza', 'Higiene personal'].forEach(f => {
+    assert(scriptCode.includes(`id: '${f}'`), `Debe incluir familia ${f}`);
+  });
+  assert(!scriptCode.includes("SUBCATEGORIAS_MARKET = ['Almacén', 'Bebidas', 'Enlatados'"), "No deben existir categorías viejas Enlatados/Lácteos/Otros");
+  assert(htmlCode.includes('id="catalog-search-input"'), "Debe incluir buscador");
+  assert(htmlCode.includes('id="banners-carousel"'), "Debe incluir carrusel de banners");
+  assert(htmlCode.includes('id="family-chips-container"'), "Debe incluir chips de familias");
+  assert(htmlCode.includes('id="sticky-cart-bar"'), "Debe incluir barra fija inferior de carrito");
+  assert(scriptCode.includes("nextQty > prod.disponible"), "No debe permitir agregar más que el stock disponible");
+  assert(styleCode.includes("--hu-primary") && styleCode.includes("--hu-gold") && styleCode.includes("--hu-bg"), "Debe definir variables CSS para temas");
 });
 
 console.log("\n==================================================================");
