@@ -4598,12 +4598,12 @@ header#header.app-topbar .logo-market-tag {
 }
 
 header#header.app-topbar .logo-subtitle {
-    font-family: var(--hu-font-display, 'Playfair Display', serif);
-    font-style: italic;
-    font-size: 0.94rem;
-    color: var(--hu-primary);
+    font-family: var(--hu-font-heading, 'Montserrat', sans-serif);
+    font-style: normal;
+    font-size: 0.98rem;
+    color: var(--hu-primary-dark);
     font-weight: 600;
-    margin-top: 1px;
+    margin-top: 2px;
 }
 
 .topbar-search-wrap {
@@ -6056,7 +6056,7 @@ header#header.app-topbar .grid-item-shipping {
     }
 
     header#header.app-topbar .logo-subtitle {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         display: block;
     }
 
