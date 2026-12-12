@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=102');
+  navigator.serviceWorker.register('sw.js?v=103');
 }
 
 // Constantes y estado de método de pago
@@ -31,6 +31,17 @@ function estaTiendaBloqueada() {
     return true;
   }
 }
+function esModoVistaPrevia() {
+  try {
+    return (
+      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') ||
+      (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026')
+    );
+  } catch (e) {
+    return false;
+  }
+}
+
 const METODO_PAGO_ONLINE = 'mercadopago';
 const METODO_PAGO_AL_RECIBIR = 'efectivo'; // TODO: cambiar si en Make se define otro valor
 let metodoPagoSeleccionado = PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR;
@@ -1087,6 +1098,10 @@ function actualizarProductos(productosData) {
       ? Math.max(0, Number(dispRaw))
       : null;
 
+    if (disponible !== null && disponible <= 0 && !esModoVistaPrevia()) {
+      return;
+    }
+
     PRODUCTS.individual[categoria].push({
       id: normalizarIdProducto(p.nombre),
       rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
@@ -1116,7 +1131,6 @@ function actualizarProductos(productosData) {
   renderSidebarDynamic();
   renderCategoryCards();
   renderOffersRow();
-  renderHomeCategoryRows();
   renderFamilyChips();
   renderCustomProducts();
 }
@@ -1154,7 +1168,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCombos();
         renderCategoryCards();
         renderOffersRow();
-        renderHomeCategoryRows();
         renderCustomProducts();
     } else {
         renderBanners();
@@ -1223,7 +1236,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tuvoCache || preciosCargadosOk || obtenerTodosLosProductos().length > 0) {
         renderCategoryCards();
         renderOffersRow();
-        renderHomeCategoryRows();
     }
     renderFamilyChips();
 
@@ -1767,7 +1779,6 @@ function volverAInicio() {
     renderSidebarDynamic();
     renderCategoryCards();
     renderOffersRow();
-    renderHomeCategoryRows();
     updateSummary();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1807,7 +1818,6 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
     renderSidebarDynamic();
     renderFamilyChips();
     renderOffersRow();
-    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
 }
@@ -2152,32 +2162,6 @@ function renderOffersRow() {
     iniciarAutoplayOfertas();
 }
 
-function renderHomeCategoryRows() {
-    const container = document.getElementById('home-category-rows');
-    if (!container) return;
-
-    const secciones = obtenerSeccionesPrincipales().filter(s => s.items.length > 0);
-    if (secciones.length === 0) {
-        container.innerHTML = '';
-        return;
-    }
-
-    container.innerHTML = secciones.map(s => {
-        const items = s.items.slice(0, 8);
-        return `
-            <section class="home-cat-row-section" aria-label="${s.label}">
-                <div class="section-title-row">
-                    <h2><ion-icon name="${s.icon}"></ion-icon> ${s.label}</h2>
-                    <button type="button" class="link-ver-todo" onclick="entrarSeccion('${s.id}')">Ver todo (${s.items.length}) →</button>
-                </div>
-                <div class="home-products-scroll-row">
-                    ${items.map(renderCardProducto).join('')}
-                </div>
-            </section>
-        `;
-    }).join('');
-}
-
 function renderFamilyChips() {
     const container = document.getElementById('family-chips-container');
     if (!container) return;
@@ -2232,14 +2216,12 @@ function renderCardProducto(prod) {
         : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`;
 
     const qtyDisplay = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
-    const stockBadge = sinStock
-        ? '<span class="market-stock-badge market-stock-badge--out">Sin stock</span>'
-        : (prod.disponible !== null && prod.disponible > 0 && prod.disponible <= 3
-            ? `<span class="market-stock-badge market-stock-badge--low">Últimos ${String(prod.disponible).replace('.', ',')}</span>`
-            : '');
+    const stockBadge = (!sinStock && prod.disponible !== null && prod.disponible > 0 && prod.disponible <= 3)
+        ? `<span class="market-stock-badge market-stock-badge--low">Últimos ${String(prod.disponible).replace('.', ',')}</span>`
+        : '';
 
     const controlHtml = sinStock
-        ? `<button type="button" class="market-add-btn market-add-btn--disabled" disabled aria-label="Sin stock">Sin stock</button>`
+        ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
         : (qty > 0
             ? `<div class="market-qty-pill">
                     <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="Quitar">−</button>
@@ -2258,7 +2240,7 @@ function renderCardProducto(prod) {
         : '';
 
     return `
-        <article class="market-product-card ${sinStock ? 'product-card--agotado' : ''}" data-product-id="${prod.id}">
+        <article class="market-product-card" data-product-id="${prod.id}">
             <div class="market-card-media">
                 ${mediaHtml}
                 ${offerBadge}
@@ -2434,7 +2416,6 @@ function updateCustomQty(id, delta, category) {
     if (cart[id].qty <= 0) delete cart[id];
 
     renderOffersRow();
-    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
 }
@@ -3430,7 +3411,6 @@ function closeModal() {
     if (orderForm) orderForm.reset();
     renderCombos();
     renderOffersRow();
-    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
     window.location.hash = '';

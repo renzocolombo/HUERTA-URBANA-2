@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v102 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v102"), "sw.js debe tener cache v102");
-  assert(swCode.includes("style.css?v=75.0"), "sw.js debe cachear style.css?v=75.0");
-  assert(swCode.includes("script.js?v=75.0"), "sw.js debe cachear script.js?v=75.0");
+test("sw.js tiene versión huerta-urbana-static-v103 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v103"), "sw.js debe tener cache v103");
+  assert(swCode.includes("style.css?v=76.0"), "sw.js debe cachear style.css?v=76.0");
+  assert(swCode.includes("script.js?v=76.0"), "sw.js debe cachear script.js?v=76.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=75.0"), "index.html debe usar style.css?v=75.0");
-  assert(htmlCode.includes("script.js?v=75.0"), "index.html debe usar script.js?v=75.0");
+  assert(htmlCode.includes("style.css?v=76.0"), "index.html debe usar style.css?v=76.0");
+  assert(htmlCode.includes("script.js?v=76.0"), "index.html debe usar script.js?v=76.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=75.0"), "terminos.html debe usar style.css?v=75.0");
-  assert(privacidadCode.includes("style.css?v=75.0"), "privacidad.html debe usar style.css?v=75.0");
+  assert(terminosCode.includes("style.css?v=76.0"), "terminos.html debe usar style.css?v=76.0");
+  assert(privacidadCode.includes("style.css?v=76.0"), "privacidad.html debe usar style.css?v=76.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -476,10 +476,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(styleCode.includes(".app-shell section"), "style.css debe resetear padding y min-height de <section> dentro de .app-shell");
   assert(styleCode.includes("min-height: 148px") && styleCode.includes("padding: 18px 56px"), "Banner debe dejar ver banner + 4 categorías + ofertas en la primera pantalla");
   assert(styleCode.includes("width: 28px;") && styleCode.includes("height: 28px;"), "Flechas del banner deben ser más chicas (28px)");
-  assert(htmlCode.includes('id="home-category-rows"'), "index.html debe tener el contenedor #home-category-rows");
   assert(htmlCode.indexOf('id="category-cards-grid"') < htmlCode.indexOf('id="home-offers-section"'), "Ofertas/Destacados debe ir debajo de las 4 categorías");
+  assert(!htmlCode.includes('id="home-category-rows"'), "No debe mostrar filas de productos por categoría en el inicio");
   assert(scriptCode.includes("iniciarAutoplayOfertas") && scriptCode.includes("Destacados"), "Debe deslizarse sola y mostrar Destacados si no hay rebajas");
   assert(scriptCode.includes("fotoLocalDeProducto") && scriptCode.includes("emojiYColorProducto"), "Debe usar prioridad: dashboard -> foto local -> emoji con color");
+  assert(htmlCode.includes("Cómo funciona") && htmlCode.includes("¿No encontrás lo que buscás? Armá tu lista y te la compramos") && htmlCode.includes("Invitá a un amigo: 10% en su primera compra y $5.000 de crédito para vos") && htmlCode.includes("Compromiso familiar en cada entrega"), "Debe incluir las 4 nuevas secciones del inicio en orden");
+  assert(htmlCode.includes("https://wa.me/5491161771376?text=Hola!%20Quiero%20armar%20mi%20lista") && htmlCode.includes("https://wa.me/5491161771376?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan") && htmlCode.includes("https://www.instagram.com/huertaurbana.market"), "Debe usar los enlaces reales de WhatsApp e Instagram");
 
   const catGridEl = { innerHTML: '', querySelector: () => null };
   const offersSecEl = { style: { display: 'none' } };
@@ -568,11 +570,9 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(catGridEl.innerHTML.includes('Frutas') && catGridEl.innerHTML.includes('Verduras') && catGridEl.innerHTML.includes('Huevos') && catGridEl.innerHTML.includes('Market'), "Debe mostrar las 4 categorías: Frutas, Verduras, Huevos y Market");
   assert(!catGridEl.innerHTML.includes('Huevos blancos'), "Huevos blancos NO debe aparecer como categoría");
   assert(offersSecEl.style.display === 'block' && offersGridEl.innerHTML.includes('offer-badge-pct'), "Debe mostrar sección Ofertas con descuento cuando hay rebajas");
-  assert(catRowsEl.innerHTML.includes('Ver todo (11)') && catRowsEl.innerHTML.includes('home-products-scroll-row'), "Debe renderizar filas por sección con botón Ver todo");
-  const cardsEnMarket = (catRowsEl.innerHTML.split('Ver todo (11)')[1].match(/class="market-product-card/g) || []).length;
-  assert.strictEqual(cardsEnMarket, 8, "Cada fila del inicio debe mostrar hasta 8 productos");
   assert(htmlCode.includes('<span>Volver</span>'), "La vista de categoría debe tener el botón Volver");
   assert(!/\.category-cards-grid\s*\{[^}]*repeat\(2/.test(styleCode) && styleCode.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'), "Las 4 categorías deben entrar en una fila también en celular");
+  assert(scriptCode.includes("esModoVistaPrevia") && scriptCode.includes("market-proximamente-pill"), "Sin stock debe ocultarse al público y mostrarse como Próximamente en vista previa");
 });
 
 test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {
