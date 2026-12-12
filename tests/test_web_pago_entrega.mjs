@@ -420,19 +420,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v96 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v96"), "sw.js debe tener cache v96");
-  assert(swCode.includes("style.css?v=69.0"), "sw.js debe cachear style.css?v=69.0");
-  assert(swCode.includes("script.js?v=70.0"), "sw.js debe cachear script.js?v=70.0");
+test("sw.js tiene versión huerta-urbana-static-v97 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v97"), "sw.js debe tener cache v97");
+  assert(swCode.includes("style.css?v=70.0"), "sw.js debe cachear style.css?v=70.0");
+  assert(swCode.includes("script.js?v=71.0"), "sw.js debe cachear script.js?v=71.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=69.0"), "index.html debe usar style.css?v=69.0");
-  assert(htmlCode.includes("script.js?v=70.0"), "index.html debe usar script.js?v=70.0");
+  assert(htmlCode.includes("style.css?v=70.0"), "index.html debe usar style.css?v=70.0");
+  assert(htmlCode.includes("script.js?v=71.0"), "index.html debe usar script.js?v=71.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=69.0"), "terminos.html debe usar style.css?v=69.0");
-  assert(privacidadCode.includes("style.css?v=69.0"), "privacidad.html debe usar style.css?v=69.0");
+  assert(terminosCode.includes("style.css?v=70.0"), "terminos.html debe usar style.css?v=70.0");
+  assert(privacidadCode.includes("style.css?v=70.0"), "privacidad.html debe usar style.css?v=70.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -457,6 +457,17 @@ test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, co
   assert(scriptCode.includes("mostrarEsqueletosCatalogo"), "Debe mostrar esqueletos en primera visita sin caché");
   assert(styleCode.includes("grid-template-columns: 240px minmax(0, 1fr) 320px"), "Columnas fijas 240px / flexible / 320px");
   assert(styleCode.includes("@media (max-width: 1279px)"), "Por debajo de 1280px el carrito pasa a flotante");
+});
+
+test("Banners rotativos cada 5 s, 4 banners de respaldo y fila de Ofertas", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(scriptCode.includes("iniciarAutoplayBanners") && scriptCode.includes("5000"), "Banners deben rotar automáticamente cada 5 s");
+  assert(scriptCode.includes("Envío gratis desde $60.000"), "Debe incluir banner de envío gratis desde $60.000");
+  assert(scriptCode.includes("Invitá a un amigo: 10% para él y $5.000 para vos"), "Debe incluir banner de referidos");
+  assert(scriptCode.includes("Entregas en Pilar y barrios cerrados: elegí día y horario"), "Debe incluir banner de entregas");
+  assert(htmlCode.includes('id="home-offers-section"') && htmlCode.includes('id="home-offers-grid"'), "index.html debe tener la sección de Ofertas");
+  assert(scriptCode.includes("renderOffersRow") && scriptCode.includes("offer-badge-pct") && scriptCode.includes("offer-old-price"), "script.js debe renderizar ofertas con descuento y precio anterior tachado");
+  assert(styleCode.includes(".home-offers-grid") && styleCode.includes(".offer-badge-pct"), "style.css debe estilizar la fila de ofertas y la etiqueta -X%");
 });
 
 console.log("\n==================================================================");

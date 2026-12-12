@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=96');
+  navigator.serviceWorker.register('sw.js?v=97');
 }
 
 // Constantes y estado de método de pago
@@ -1032,6 +1032,8 @@ function actualizarProductos(productosData) {
       name: titulo,
       subtituloTipo: subtitulo,
       price: Number(p.precio) || 0,
+      precio_anterior: Number(p.precio_anterior) || 0,
+      rebaja: Boolean(p.rebaja),
       unit,
       step,
       min,
@@ -1044,6 +1046,7 @@ function actualizarProductos(productosData) {
   precargarPrimerasFotos(obtenerTodosLosProductos(), 6);
   renderSidebarDynamic();
   renderCategoryCards();
+  renderOffersRow();
   renderFamilyChips();
   renderCustomProducts();
 }
@@ -1700,6 +1703,7 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true) {
     closeSidebarMobile();
     renderSidebarDynamic();
     renderFamilyChips();
+    renderOffersRow();
     renderCustomProducts();
     updateSummary();
 }
@@ -1828,8 +1832,26 @@ function renderCategoryCards() {
 }
 
 let activeBannerIdx = 0;
+let bannerAutoplayTimer = null;
 
-function irABanner(idx) {
+function iniciarAutoplayBanners() {
+    if (bannerAutoplayTimer) {
+        clearInterval(bannerAutoplayTimer);
+        bannerAutoplayTimer = null;
+    }
+    const container = document.getElementById('banners-carousel');
+    if (!container) return;
+    const slides = container.querySelectorAll('.market-banner-slide');
+    if (slides.length <= 1) return;
+
+    bannerAutoplayTimer = setInterval(() => {
+        if (typeof estaTiendaBloqueada === 'function' && estaTiendaBloqueada()) return;
+        if (typeof activeView !== 'undefined' && activeView !== 'home') return;
+        moverBanner(1, true);
+    }, 5000);
+}
+
+function irABanner(idx, desdeAutoplay = false) {
     const container = document.getElementById('banners-carousel');
     if (!container) return;
     const slides = container.querySelectorAll('.market-banner-slide');
@@ -1837,10 +1859,11 @@ function irABanner(idx) {
     activeBannerIdx = ((idx % slides.length) + slides.length) % slides.length;
     container.scrollTo({ left: slides[activeBannerIdx].offsetLeft, behavior: 'smooth' });
     actualizarDotsBanner();
+    if (!desdeAutoplay) iniciarAutoplayBanners();
 }
 
-function moverBanner(delta) {
-    irABanner(activeBannerIdx + delta);
+function moverBanner(delta, desdeAutoplay = false) {
+    irABanner(activeBannerIdx + delta, desdeAutoplay);
 }
 
 function actualizarDotsBanner() {
@@ -1855,28 +1878,40 @@ function renderBanners() {
 
     const fallbackBanners = [
         {
-            id: 'b-frescura',
+            id: 'b-tiempo',
             titulo: 'Te devolvemos tu tiempo',
-            subtitulo: 'Frutas, verduras y almacén elegidos cada mañana en tu puerta.',
+            subtitulo: 'Frutas, verduras y almacén elegidos cada mañana, directo en tu casa.',
             badge: 'Huerta Urbana Market',
-            familia: 'Verduras',
-            tema: 'verde'
+            imagen: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Frutas, verduras y almacén frescos en Huerta Urbana',
+            familia: 'Verduras'
         },
         {
             id: 'b-envio',
-            titulo: 'Te devolvemos tu tiempo',
-            subtitulo: 'Envío gratis desde $60.000 · Entregas programadas en Pilar.',
+            titulo: 'Envío gratis desde $60.000',
+            subtitulo: 'Armá tu compra semanal de huerta y market sin pagar envío.',
             badge: 'Beneficio',
-            familia: 'Frutas',
-            tema: 'lima'
+            imagen: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Frutas frescas seleccionadas para envío gratis',
+            familia: 'Frutas'
         },
         {
-            id: 'b-market',
-            titulo: 'Te devolvemos tu tiempo',
-            subtitulo: 'Sumá almacén, bebidas y limpieza con stock en vivo.',
-            badge: 'Market',
-            familia: 'Todas',
-            tema: 'crema'
+            id: 'b-referidos',
+            titulo: 'Invitá a un amigo: 10% para él y $5.000 para vos',
+            subtitulo: 'Compartí tu código personal desde Mi cuenta y sumá crédito.',
+            badge: 'Referidos',
+            imagen: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Verduras frescas y productos de almacén',
+            familia: 'Todas'
+        },
+        {
+            id: 'b-entregas',
+            titulo: 'Entregas en Pilar y barrios cerrados: elegí día y horario',
+            subtitulo: 'Seleccioná el turno que mejor se adapte a tu rutina al finalizar.',
+            badge: 'Entregas',
+            imagen: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Cajón de frutas y verduras listo para entregar',
+            familia: 'Todas'
         }
     ];
 
@@ -1886,19 +1921,24 @@ function renderBanners() {
     container.innerHTML = lista.map((b, idx) => {
         if (b.imagen) {
             const imgUrl = optimizarUrlFoto(b.imagen, 1200);
-            const tituloBanner = idx === 0 ? 'Te devolvemos tu tiempo' : (b.titulo || 'Te devolvemos tu tiempo');
+            const tituloBanner = b.titulo || 'Te devolvemos tu tiempo';
             const subBanner = b.subtitulo || 'Frutas, verduras y almacén elegidos para vos.';
+            const badgeBanner = b.badge || 'Huerta Urbana Market';
             const inner = `
-                <img src="${imgUrl}" alt="${b.alt || 'Promoción Huerta Urbana'}" width="1200" height="400" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
+                <img src="${imgUrl}" alt="${b.alt || tituloBanner}" width="1200" height="320" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
                 <div class="market-banner-overlay">
-                    <span class="market-banner-badge">Huerta Urbana Market</span>
-                    <h1 class="market-banner-hero-title">${tituloBanner}</h1>
+                    <span class="market-banner-badge">${badgeBanner}</span>
+                    ${idx === 0 ? `<h1 class="market-banner-hero-title">${tituloBanner}</h1>` : `<strong class="market-banner-hero-title">${tituloBanner}</strong>`}
                     <p class="market-banner-sub">${subBanner}</p>
                 </div>
             `;
-            return b.enlace
-                ? `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide market-banner-slide--photo">${inner}</a>`
-                : `<div class="market-banner-slide market-banner-slide--photo">${inner}</div>`;
+            if (b.enlace) {
+                return `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide market-banner-slide--photo">${inner}</a>`;
+            }
+            if (b.familia) {
+                return `<button type="button" class="market-banner-slide market-banner-slide--photo" onclick="entrarCategoria('${b.familia}')">${inner}</button>`;
+            }
+            return `<div class="market-banner-slide market-banner-slide--photo">${inner}</div>`;
         }
         return `
             <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="entrarCategoria('${b.familia || 'Todas'}')">
@@ -1925,6 +1965,28 @@ function renderBanners() {
             actualizarDotsBanner();
         }
     };
+
+    iniciarAutoplayBanners();
+}
+
+function renderOffersRow() {
+    const section = document.getElementById('home-offers-section');
+    const grid = document.getElementById('home-offers-grid');
+    if (!section || !grid) return;
+
+    const ofertas = obtenerTodosLosProductos().filter(p => {
+        const tieneRebaja = Boolean(p.rebaja) || (p.precio_anterior > p.price && p.price > 0);
+        return tieneRebaja && (p.disponible === null || p.disponible > 0);
+    });
+
+    if (ofertas.length === 0) {
+        section.style.display = 'none';
+        grid.innerHTML = '';
+        return;
+    }
+
+    section.style.display = 'block';
+    grid.innerHTML = ofertas.map(renderCardProducto).join('');
 }
 
 function renderFamilyChips() {
@@ -1989,10 +2051,20 @@ function renderCardProducto(prod) {
                </div>`
             : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+</button>`);
 
+    const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
+    const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
+    const offerBadge = (tieneRebaja && pctRebaja > 0)
+        ? `<span class="offer-badge-pct">-${pctRebaja}%</span>`
+        : '';
+    const oldPriceHtml = tieneRebaja
+        ? `<del class="offer-old-price">$${Math.floor(prod.precio_anterior).toLocaleString('es-AR')}</del>`
+        : '';
+
     return `
         <article class="market-product-card ${sinStock ? 'product-card--agotado' : ''}" data-product-id="${prod.id}">
             <div class="market-card-media">
                 ${mediaHtml}
+                ${offerBadge}
                 ${stockBadge}
             </div>
             <div class="market-card-body">
@@ -2000,6 +2072,7 @@ function renderCardProducto(prod) {
                 <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
+                        ${oldPriceHtml}
                         <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
                     </div>
                     <div class="market-card-action">
@@ -2135,6 +2208,7 @@ function updateCustomQty(id, delta, category) {
 
     if (cart[id].qty <= 0) delete cart[id];
 
+    renderOffersRow();
     renderCustomProducts();
     updateSummary();
 }
@@ -2973,6 +3047,7 @@ function closeModal() {
     const orderForm = document.getElementById('order-form');
     if (orderForm) orderForm.reset();
     renderCombos();
+    renderOffersRow();
     renderCustomProducts();
     updateSummary();
     window.location.hash = '';
