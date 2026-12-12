@@ -5224,13 +5224,27 @@ header#header.app-topbar .grid-item-shipping {
 
 /* Fila de confianza */
 .trust-strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     background: var(--hu-surface-cream);
     border: 1px solid var(--hu-border);
     border-radius: var(--hu-radius-card);
     padding: 16px;
+}
+
+.trust-strip-title {
+    margin: 0;
+    font-family: var(--hu-font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--hu-primary-dark);
+}
+
+.trust-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
 }
 
 .trust-item {
@@ -6068,7 +6082,7 @@ header#header.app-topbar .grid-item-shipping {
         font-size: 0.76rem;
     }
 
-    .trust-strip {
+    .trust-strip-grid {
         grid-template-columns: 1fr;
     }
 

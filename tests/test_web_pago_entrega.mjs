@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v101 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v101"), "sw.js debe tener cache v101");
-  assert(swCode.includes("style.css?v=74.0"), "sw.js debe cachear style.css?v=74.0");
+test("sw.js tiene versión huerta-urbana-static-v102 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v102"), "sw.js debe tener cache v102");
+  assert(swCode.includes("style.css?v=75.0"), "sw.js debe cachear style.css?v=75.0");
   assert(swCode.includes("script.js?v=75.0"), "sw.js debe cachear script.js?v=75.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=74.0"), "index.html debe usar style.css?v=74.0");
+  assert(htmlCode.includes("style.css?v=75.0"), "index.html debe usar style.css?v=75.0");
   assert(htmlCode.includes("script.js?v=75.0"), "index.html debe usar script.js?v=75.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=74.0"), "terminos.html debe usar style.css?v=74.0");
-  assert(privacidadCode.includes("style.css?v=74.0"), "privacidad.html debe usar style.css?v=74.0");
+  assert(terminosCode.includes("style.css?v=75.0"), "terminos.html debe usar style.css?v=75.0");
+  assert(privacidadCode.includes("style.css?v=75.0"), "privacidad.html debe usar style.css?v=75.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
