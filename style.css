@@ -5100,13 +5100,14 @@ header#header.app-topbar .grid-item-shipping {
     top: 8px;
     left: 8px;
     z-index: 3;
-    background: #dc2626;
+    background: rgba(220, 38, 38, 0.92);
     color: #ffffff;
     font-size: 0.72rem;
     font-weight: 800;
-    padding: 3px 8px;
+    letter-spacing: 0.2px;
+    padding: 3px 9px;
     border-radius: var(--hu-radius-pill);
-    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
 }
 
 .offer-old-price {
@@ -5410,33 +5411,39 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .market-product-card {
-    background: var(--hu-surface);
-    border: 1px solid var(--hu-border);
-    border-radius: var(--hu-radius-card);
+    background: #ffffff;
+    border: 1px solid #e7ece5;
+    border-radius: 16px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    box-shadow: var(--hu-shadow-sm);
-    transition: var(--transition);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .market-product-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--hu-shadow-md);
+    border-color: #cde3d3;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.07);
 }
 
 .market-card-media {
     position: relative;
     width: 100%;
     aspect-ratio: 1 / 1;
-    background: var(--hu-surface-cream);
+    background: #ffffff;
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .market-card-img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    object-position: center;
+    padding: 6px;
     display: block;
 }
 
@@ -5483,9 +5490,10 @@ header#header.app-topbar .grid-item-shipping {
 
 .market-card-title {
     font-family: var(--hu-font-heading);
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     font-weight: 700;
-    line-height: 1.25;
+    line-height: 1.28;
+    min-height: calc(1.28em * 2);
     color: var(--hu-text);
     margin: 0 0 3px;
     display: -webkit-box;
@@ -5510,30 +5518,37 @@ header#header.app-topbar .grid-item-shipping {
 
 .market-card-price strong {
     font-family: var(--hu-font-heading);
-    font-size: 0.98rem;
+    font-size: 1.08rem;
     font-weight: 800;
-    color: var(--hu-primary-dark);
+    color: var(--hu-text);
 }
 
 .market-card-price span {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 600;
     color: var(--hu-text-muted);
 }
 
 .market-add-btn {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     border: none;
     background: var(--hu-primary);
     color: #ffffff;
-    font-size: 1.25rem;
+    font-size: 1.35rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    box-shadow: 0 4px 10px rgba(27, 138, 62, 0.22);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.market-add-btn:hover {
+    background: var(--hu-primary-dark);
+    transform: scale(1.05);
 }
 
 .market-add-btn--disabled {
@@ -5603,9 +5618,10 @@ header#header.app-topbar .grid-item-shipping {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px;
-    background: var(--hu-primary);
-    color: #ffffff;
+    padding: 13px 16px;
+    background: var(--hu-surface-cream, #fafaf6);
+    border-bottom: 1px solid var(--hu-border);
+    color: var(--hu-text);
     flex-shrink: 0;
 }
 
@@ -5627,11 +5643,11 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .btn-toggle-floating-cart {
-    background: rgba(255, 255, 255, 0.16);
-    border: none;
-    color: #ffffff;
-    width: 28px;
-    height: 28px;
+    background: #eaf0e6;
+    border: 1px solid #d5e2cf;
+    color: var(--hu-text);
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
@@ -5905,17 +5921,23 @@ header#header.app-topbar .grid-item-shipping {
         right: 16px;
         bottom: calc(16px + env(safe-area-inset-bottom, 0px));
         z-index: 1040;
+        min-height: 48px;
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 11px 16px;
+        padding: 11px 18px;
         border-radius: var(--hu-radius-pill);
-        border: 2px solid var(--hu-lime);
+        border: 1.5px solid #bfe6ca;
         background: var(--hu-primary);
         color: #ffffff;
-        box-shadow: 0 10px 26px rgba(20, 108, 48, 0.38);
+        box-shadow: 0 8px 22px rgba(20, 108, 48, 0.28);
         cursor: pointer;
         font-family: var(--hu-font-heading);
+    }
+
+    .whatsapp-float {
+        bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+        right: 16px;
     }
 
     .mobile-cart-bubble-icon {
@@ -5945,6 +5967,10 @@ header#header.app-topbar .grid-item-shipping {
 @media (max-width: 900px) {
     .mobile-menu-btn {
         display: inline-flex;
+        min-width: 44px;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
     }
 
     header#header.app-topbar {
@@ -5966,15 +5992,33 @@ header#header.app-topbar .grid-item-shipping {
 
     header#header.app-topbar .logo-subtitle,
     header#header.app-topbar .grid-item-credits,
-    header#header.app-topbar .grid-item-shipping {
+    header#header.app-topbar .grid-item-shipping,
+    header#header.app-topbar .btn-ver-pedido {
         display: none !important;
     }
 
     header#header.app-topbar .logo-main-text {
-        font-size: 0.92rem;
+        font-size: 1rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    .sidebar-link,
+    .family-chip,
+    .btn-back-home,
+    .sidebar-close-btn,
+    .market-qty-btn,
+    .upsell-mini-add,
+    .checkout-form input,
+    .checkout-form select,
+    .checkout-form button {
+        min-height: 44px;
+    }
+
+    .market-qty-btn {
+        min-width: 34px;
+        min-height: 36px;
     }
 
     header#header.app-topbar .header-right-panel {
@@ -6396,6 +6440,37 @@ header#header.app-topbar .grid-item-shipping {
     font-size: 0.84rem;
     color: var(--hu-text-muted);
     line-height: 1.45;
+}
+
+/* Franja chica "Entregas" debajo de "Cómo funciona" */
+.home-delivery-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--hu-surface-cream, #fafaf6);
+    border: 1px solid var(--hu-border, #e5e7eb);
+    border-radius: 14px;
+    padding: 12px 18px;
+    text-align: center;
+}
+
+.home-delivery-strip ion-icon {
+    font-size: 1.25rem;
+    color: var(--hu-primary);
+    flex-shrink: 0;
+}
+
+.home-delivery-strip p {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--hu-text-muted);
+    line-height: 1.4;
+}
+
+.home-delivery-strip strong {
+    color: var(--hu-text);
+    font-weight: 700;
 }
 
 /* b) HACENOS TU PEDIDO (minimalista, blanco con borde verde suave) */

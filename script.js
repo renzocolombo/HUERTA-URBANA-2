@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=109');
+  navigator.serviceWorker.register('sw.js?v=110');
 }
 
 // Constantes y estado de método de pago
@@ -882,16 +882,21 @@ async function cargarPrecios(force = false) {
 
 function actualizarTextos() {
   const monto = '$' + MIN_PURCHASE.toLocaleString('es-AR')
+  const montoEnvio = '$' + costoEnvioConfig.toLocaleString('es-AR')
   const montoEnvioGratis = '$' + envioGratisDesdeConfig.toLocaleString('es-AR')
   console.log(`[TEXTOS] Sincronizando con MIN_PURCHASE: ${MIN_PURCHASE}`);
   
-  const ids = ['compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto']
+  const ids = ['compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto', 'strip-minima-monto']
   ids.forEach(id => {
     const el = document.getElementById(id)
     if (el) el.textContent = monto
   })
+  const elEnvioStrip = document.getElementById('strip-envio-monto')
+  if (elEnvioStrip) elEnvioStrip.textContent = montoEnvio
   const elEnvioGratis = document.getElementById('envio-gratis-monto')
   if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
+  const elEnvioGratisStrip = document.getElementById('strip-envio-gratis-monto')
+  if (elEnvioGratisStrip) elEnvioGratisStrip.textContent = montoEnvioGratis
   const step3Title = document.getElementById('how-step-3-title')
   if (step3Title) {
     step3Title.textContent = PAGO_ONLINE_HABILITADO ? 'Pagás al recibir u online' : 'Pagás al recibir'
