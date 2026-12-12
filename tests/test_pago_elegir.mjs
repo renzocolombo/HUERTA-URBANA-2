@@ -350,7 +350,7 @@ ${prodsTexto}
 
 Por favor confírmenme la recepción. ¡Muchas gracias!`;
 
-    elements['success-whatsapp-btn'].href = `https://wa.me/5491161771376?text=${encodeURIComponent(msgWa)}`;
+    elements['success-whatsapp-btn'].href = `https://wa.me/5491178865740?text=${encodeURIComponent(msgWa)}`;
     elements['success-modal'].style.display = 'flex';
     cart = {};
   }
@@ -374,7 +374,7 @@ Por favor confírmenme la recepción. ¡Muchas gracias!`;
   assert(elements['success-order-products'].innerHTML.includes("Banana Ecuador"));
 
   // Verificación de URL de WhatsApp y codificación
-  assert(elements['success-whatsapp-btn'].href.startsWith("https://wa.me/5491161771376?text="));
+  assert(elements['success-whatsapp-btn'].href.startsWith("https://wa.me/5491178865740?text="));
   const decodedWaText = decodeURIComponent(elements['success-whatsapp-btn'].href.split("?text=")[1]);
   assert(decodedWaText.includes("HU-654321"), "Debe incluir número de pedido");
   assert(decodedWaText.includes("Tomate Redondo"), "Debe incluir productos");
@@ -458,7 +458,7 @@ test("index.html contiene modal de confirmación contra entrega con todos los ca
   assert(htmlCode.includes('id="success-order-address"'), "Debe existir #success-order-address");
   assert(htmlCode.includes('id="success-order-delivery"'), "Debe existir #success-order-delivery");
   assert(htmlCode.includes('id="success-order-products"'), "Debe existir #success-order-products");
-  assert(htmlCode.includes("11 6177-1376"), "Debe contener contacto WhatsApp 11 6177-1376");
+  assert(htmlCode.includes("11 7886-5740"), "Debe contener contacto WhatsApp 11 7886-5740");
   assert(htmlCode.includes('id="success-whatsapp-btn"'), "Debe existir #success-whatsapp-btn");
   assert(htmlCode.includes("Enviar mi pedido por WhatsApp"), "Debe tener texto 'Enviar mi pedido por WhatsApp'");
   assert(htmlCode.includes("Volver a la tienda"), "Debe tener botón 'Volver a la tienda'");

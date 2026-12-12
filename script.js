@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=103');
+  navigator.serviceWorker.register('sw.js?v=104');
 }
 
 // Constantes y estado de método de pago
@@ -233,6 +233,38 @@ const COSTO_ENVIO = 1800;
 const ENVIO_GRATIS_DESDE = 60000;
 let costoEnvioConfig = COSTO_ENVIO;
 let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
+const WHATSAPP_NEGOCIO_DEFAULT = '5491178865740';
+let whatsappNegocioConfig = WHATSAPP_NEGOCIO_DEFAULT;
+
+function obtenerWhatsappNegocio() {
+    const limpio = String(whatsappNegocioConfig || WHATSAPP_NEGOCIO_DEFAULT).replace(/\D/g, '');
+    return limpio || WHATSAPP_NEGOCIO_DEFAULT;
+}
+
+function formatearTelefonoLegible(wa) {
+    const d = String(wa || '').replace(/\D/g, '');
+    if (d === '5491178865740') return '11 7886-5740';
+    if (d.startsWith('54911') && d.length === 13) {
+        return `11 ${d.slice(5, 9)}-${d.slice(9)}`;
+    }
+    return d || '11 7886-5740';
+}
+
+function actualizarLinksWhatsappNegocio() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const wa = obtenerWhatsappNegocio();
+    const legible = formatearTelefonoLegible(wa);
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(a => {
+        const href = a.getAttribute('href') || '';
+        const qIdx = href.indexOf('?');
+        const query = qIdx >= 0 ? href.slice(qIdx) : '';
+        a.setAttribute('href', `https://wa.me/${wa}${query}`);
+        const span = a.querySelector('span');
+        if (span && /11\s*\d{4}-\d{4}/.test(span.textContent || '')) {
+            span.textContent = span.textContent.replace(/11\s*\d{4}-\d{4}/, legible);
+        }
+    });
+}
 let bannersCatalogo = [];
 let seccionesDashboard = [];
 let subcategoriasDashboard = [];
@@ -730,6 +762,11 @@ function aplicarDatosCatalogo(data) {
   if (data.envio_gratis_desde !== undefined && data.envio_gratis_desde !== null && !isNaN(Number(data.envio_gratis_desde))) {
     envioGratisDesdeConfig = Number(data.envio_gratis_desde);
   }
+  const waRaw = data.whatsapp_negocio || data.telefono_negocio || '';
+  if (waRaw && String(waRaw).replace(/\D/g, '').length >= 8) {
+    whatsappNegocioConfig = String(waRaw).replace(/\D/g, '');
+    actualizarLinksWhatsappNegocio();
+  }
   if (Array.isArray(data.banners)) {
     bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
   }
@@ -807,6 +844,8 @@ async function cargarPrecios(force = false) {
           pedido_minimo: data.pedido_minimo,
           costo_envio: data.costo_envio,
           envio_gratis_desde: data.envio_gratis_desde,
+          telefono_negocio: data.telefono_negocio,
+          whatsapp_negocio: data.whatsapp_negocio,
           banners: data.banners,
           secciones: data.secciones,
           subcategorias: data.subcategorias,
@@ -2952,7 +2991,7 @@ async function processOrder(form) {
             return;
         } else {
             console.warn("crearPedidoWeb registró el pedido pero no devolvió init_point de Mercado Pago:", resData);
-            alert("El pedido se registró, pero crearPedidoWeb no devolvió un link de Mercado Pago. Contactanos por WhatsApp al 11 6177-1376.");
+            alert(`El pedido se registró, pero crearPedidoWeb no devolvió un link de Mercado Pago. Contactanos por WhatsApp al ${formatearTelefonoLegible(obtenerWhatsappNegocio())}.`);
             return;
         }
     } catch (error) {
@@ -3048,7 +3087,7 @@ ${textoProductos}
 
 Por favor confírmenme la recepción. ¡Muchas gracias!`;
 
-        waBtn.href = `https://wa.me/5491161771376?text=${encodeURIComponent(mensajeWa)}`;
+        waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(mensajeWa)}`;
     }
 
     const orderForm = document.getElementById('order-form');

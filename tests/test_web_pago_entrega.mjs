@@ -421,16 +421,16 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v103 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v103"), "sw.js debe tener cache v103");
+test("sw.js tiene versión huerta-urbana-static-v104 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v104"), "sw.js debe tener cache v104");
   assert(swCode.includes("style.css?v=76.0"), "sw.js debe cachear style.css?v=76.0");
-  assert(swCode.includes("script.js?v=76.0"), "sw.js debe cachear script.js?v=76.0");
+  assert(swCode.includes("script.js?v=77.0"), "sw.js debe cachear script.js?v=77.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=76.0"), "index.html debe usar style.css?v=76.0");
-  assert(htmlCode.includes("script.js?v=76.0"), "index.html debe usar script.js?v=76.0");
+  assert(htmlCode.includes("script.js?v=77.0"), "index.html debe usar script.js?v=77.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=76.0"), "terminos.html debe usar style.css?v=76.0");
   assert(privacidadCode.includes("style.css?v=76.0"), "privacidad.html debe usar style.css?v=76.0");
@@ -481,7 +481,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(scriptCode.includes("iniciarAutoplayOfertas") && scriptCode.includes("Destacados"), "Debe deslizarse sola y mostrar Destacados si no hay rebajas");
   assert(scriptCode.includes("fotoLocalDeProducto") && scriptCode.includes("emojiYColorProducto"), "Debe usar prioridad: dashboard -> foto local -> emoji con color");
   assert(htmlCode.includes("Cómo funciona") && htmlCode.includes("¿No encontrás lo que buscás? Armá tu lista y te la compramos") && htmlCode.includes("Invitá a un amigo: 10% en su primera compra y $5.000 de crédito para vos") && htmlCode.includes("Compromiso familiar en cada entrega"), "Debe incluir las 4 nuevas secciones del inicio en orden");
-  assert(htmlCode.includes("https://wa.me/5491161771376?text=Hola!%20Quiero%20armar%20mi%20lista") && htmlCode.includes("https://wa.me/5491161771376?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan") && htmlCode.includes("https://www.instagram.com/huertaurbana.market"), "Debe usar los enlaces reales de WhatsApp e Instagram");
+  assert(htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Quiero%20armar%20mi%20lista") && htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan") && htmlCode.includes("https://www.instagram.com/huertaurbana.market"), "Debe usar los enlaces reales de WhatsApp e Instagram");
 
   const catGridEl = { innerHTML: '', querySelector: () => null };
   const offersSecEl = { style: { display: 'none' } };
