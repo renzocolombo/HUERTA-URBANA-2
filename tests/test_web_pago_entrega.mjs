@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v100 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v100"), "sw.js debe tener cache v100");
-  assert(swCode.includes("style.css?v=73.0"), "sw.js debe cachear style.css?v=73.0");
-  assert(swCode.includes("script.js?v=74.0"), "sw.js debe cachear script.js?v=74.0");
+test("sw.js tiene versión huerta-urbana-static-v101 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v101"), "sw.js debe tener cache v101");
+  assert(swCode.includes("style.css?v=74.0"), "sw.js debe cachear style.css?v=74.0");
+  assert(swCode.includes("script.js?v=75.0"), "sw.js debe cachear script.js?v=75.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=73.0"), "index.html debe usar style.css?v=73.0");
-  assert(htmlCode.includes("script.js?v=74.0"), "index.html debe usar script.js?v=74.0");
+  assert(htmlCode.includes("style.css?v=74.0"), "index.html debe usar style.css?v=74.0");
+  assert(htmlCode.includes("script.js?v=75.0"), "index.html debe usar script.js?v=75.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=73.0"), "terminos.html debe usar style.css?v=73.0");
-  assert(privacidadCode.includes("style.css?v=73.0"), "privacidad.html debe usar style.css?v=73.0");
+  assert(terminosCode.includes("style.css?v=74.0"), "terminos.html debe usar style.css?v=74.0");
+  assert(privacidadCode.includes("style.css?v=74.0"), "privacidad.html debe usar style.css?v=74.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -489,6 +489,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
     style: {},
     classList: { toggle: () => {}, add: () => {}, remove: () => {} },
     addEventListener: () => {},
+    setAttribute: () => {},
     querySelectorAll: () => [],
     querySelector: () => null,
     innerHTML: '',
@@ -521,6 +522,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
     document: {
       addEventListener: () => {},
       querySelectorAll: () => [],
+      querySelector: () => null,
       getElementById: (id) => {
         if (id === 'category-cards-grid') return catGridEl;
         if (id === 'home-offers-section') return offersSecEl;
@@ -571,6 +573,91 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert.strictEqual(cardsEnMarket, 8, "Cada fila del inicio debe mostrar hasta 8 productos");
   assert(htmlCode.includes('<span>Volver</span>'), "La vista de categoría debe tener el botón Volver");
   assert(!/\.category-cards-grid\s*\{[^}]*repeat\(2/.test(styleCode) && styleCode.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'), "Las 4 categorías deben entrar en una fila también en celular");
+});
+
+test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(htmlCode.includes('id="upsell-modal"') && htmlCode.includes("¿Te olvidaste de algo?"), "index.html debe tener el modal ¿Te olvidaste de algo?");
+  assert(htmlCode.includes("Seguir al pago →"), "Debe incluir el botón Seguir al pago →");
+  assert(styleCode.includes(".upsell-modal-content") && styleCode.includes("height: 92vh"), "En celular debe ocupar casi toda la pantalla con scroll");
+  assert(scriptCode.includes("upsellMostradoEnCompra") && scriptCode.includes("obtenerProductosUpsell"), "Debe mostrarse una sola vez por compra");
+
+  const upsellModalEl = { style: { display: 'none' } };
+  const upsellGridEl = { innerHTML: '' };
+  const upsellSubEl = { textContent: '' };
+  const upsellMsgEl = { textContent: '' };
+  const upsellBarEl = { style: { width: '0%' } };
+  const formEl = { style: { display: 'none' } };
+  const dummyEl = {
+    style: {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+    addEventListener: () => {},
+    setAttribute: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    innerHTML: '',
+    innerText: '',
+    textContent: '',
+    value: '',
+    dataset: {}
+  };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+      body: { style: {} },
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => {
+        if (id === 'upsell-modal') return upsellModalEl;
+        if (id === 'upsell-products-grid') return upsellGridEl;
+        if (id === 'upsell-subtotal-val') return upsellSubEl;
+        if (id === 'upsell-shipping-msg') return upsellMsgEl;
+        if (id === 'upsell-progress-bar') return upsellBarEl;
+        if (id === 'formulario') return formEl;
+        return dummyEl;
+      }
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const prods = [
+    { id: 'base-1', nombre: 'Compra Base', seccion: 'market', familia: 'Almacén', precio: 40000, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'reb-1', nombre: 'Galletita Oferta', seccion: 'market', familia: 'Galletitas', precio: 900, precio_anterior: 1500, rebaja: true, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'snk-1', nombre: 'Maní Barato', seccion: 'market', familia: 'Snacks', precio: 600, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'out-1', nombre: 'Sin Stock', seccion: 'market', familia: 'Snacks', precio: 500, disponible: 0, unidad: 'unidad', activo: true }
+  ];
+  for (let i = 1; i <= 14; i++) {
+    prods.push({ id: `imp-${i}`, nombre: `Snack ${i}`, seccion: 'market', familia: 'Snacks', precio: 700 + i * 50, disponible: 5, unidad: 'unidad', activo: true });
+  }
+  vm.runInContext(`
+    aplicarDatosCatalogo(${JSON.stringify({ success: true, productos: prods })});
+    updateCustomQty('compra-base', 1, 'market');
+    abrirEleccionPago('floating');
+  `, ctx);
+
+  assert.strictEqual(upsellModalEl.style.display, 'flex', "Al tocar Finalizar debe abrir #upsell-modal");
+  assert(!upsellGridEl.innerHTML.includes('Compra Base') && !upsellGridEl.innerHTML.includes('Sin Stock'), "No debe mostrar productos ya en carrito ni sin stock");
+  assert(upsellGridEl.innerHTML.includes('Galletita Oferta'), "Debe priorizar productos con rebaja");
+
+  vm.runInContext(`agregarDesdeUpsell('galletita-oferta', 'market');`, ctx);
+  assert(upsellSubEl.textContent.includes('40.900'), "Debe actualizar el total en vivo al sumar desde el pop-up");
+  vm.runInContext(`continuarDesdeUpsell();`, ctx);
+  assert.strictEqual(upsellModalEl.style.display, 'none', "Seguir al pago debe cerrar el pop-up");
+  assert.strictEqual(formEl.style.display, 'block', "Seguir al pago debe abrir el checkout");
+
+  formEl.style.display = 'none';
+  vm.runInContext(`abrirEleccionPago('floating');`, ctx);
+  assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
+  assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
 });
 
 console.log("\n==================================================================");

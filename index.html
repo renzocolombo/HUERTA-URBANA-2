@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=73.0">
+    <link rel="stylesheet" href="style.css?v=74.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -822,6 +822,37 @@
         </div>
     </div>
 
+    <!-- Modal "¿Te olvidaste de algo?" (Upsell antes del checkout, 1 vez por compra) -->
+    <div id="upsell-modal" class="modal upsell-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="upsell-modal-title">
+        <div class="modal-content upsell-modal-content">
+            <div class="upsell-modal-header">
+                <div>
+                    <h2 id="upsell-modal-title">¿Te olvidaste de algo?</h2>
+                    <p class="upsell-modal-sub">Sumá un producto más con un toque antes de ir al pago</p>
+                </div>
+                <button type="button" class="upsell-close-btn" onclick="cerrarUpsellModal()" aria-label="Cerrar">
+                    <ion-icon name="close-outline"></ion-icon>
+                </button>
+            </div>
+            <div id="upsell-products-grid" class="upsell-products-grid"></div>
+            <div class="upsell-modal-footer">
+                <div class="upsell-progress-box">
+                    <div class="upsell-total-row">
+                        <span>Total parcial</span>
+                        <strong id="upsell-subtotal-val">$0</strong>
+                    </div>
+                    <p id="upsell-shipping-msg" class="upsell-shipping-msg"></p>
+                    <div class="upsell-progress-track">
+                        <div id="upsell-progress-bar" class="upsell-progress-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+                <button type="button" id="btn-upsell-continue" class="btn btn-primary upsell-continue-btn" onclick="continuarDesdeUpsell()">
+                    Seguir al pago →
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer con Ayuda (Mobile) -->
     <footer id="mobile-help" class="mobile-footer-help">
         <div class="container">
@@ -1116,7 +1147,7 @@
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=74.0"></script>
+    <script src="script.js?v=75.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

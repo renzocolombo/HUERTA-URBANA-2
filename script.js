@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=100');
+  navigator.serviceWorker.register('sw.js?v=101');
 }
 
 // Constantes y estado de método de pago
@@ -2440,6 +2440,9 @@ function updateCustomQty(id, delta, category) {
 }
 
 function updateSummary() {
+    if (Object.keys(cart).length === 0) {
+        upsellMostradoEnCompra = false;
+    }
     try {
         sessionStorage.setItem('huerta_cart', JSON.stringify(cart));
     } catch (e) {}
@@ -3105,6 +3108,147 @@ function formatearEntregaParaResumen(diaStr, horarioStr) {
     return diaStr + (horarioStr ? ` · ${horarioStr}` : '');
 }
 
+let upsellMostradoEnCompra = false;
+let pendingUpsellOrigen = 'floating';
+let upsellItemsActuales = [];
+
+function obtenerProductosUpsell() {
+    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0);
+    if (disponibles.length === 0) return [];
+
+    const mezclar = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    };
+
+    const rebajas = mezclar(disponibles.filter(p => Boolean(p.rebaja) || (p.precio_anterior > p.price)));
+    const esImpulso = (p) => {
+        const fam = normalizarTextoCatalogo(p.familia || '');
+        const cat = normalizarTextoCatalogo(p.categoria || '');
+        return fam === 'snacks' || fam === 'galletitas' || fam === 'bebidas' || cat === 'frutas' || fam === 'frutas';
+    };
+
+    const idsUsados = new Set(rebajas.map(p => p.id));
+    const impulso = disponibles
+        .filter(p => !idsUsados.has(p.id) && esImpulso(p))
+        .sort((a, b) => a.price - b.price);
+    const topImpulso = mezclar(impulso.slice(0, 24));
+    topImpulso.forEach(p => idsUsados.add(p.id));
+
+    const otros = mezclar(
+        disponibles
+            .filter(p => !idsUsados.has(p.id))
+            .sort((a, b) => a.price - b.price)
+            .slice(0, 20)
+    );
+
+    return [...rebajas, ...topImpulso, ...otros].slice(0, 20);
+}
+
+function actualizarResumenUpsell() {
+    const subtotalEl = document.getElementById('upsell-subtotal-val');
+    const msgEl = document.getElementById('upsell-shipping-msg');
+    const barEl = document.getElementById('upsell-progress-bar');
+    const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+
+    if (subtotalEl) subtotalEl.textContent = `$${Math.floor(baseTotal).toLocaleString('es-AR')}`;
+
+    const envioGratisDesde = typeof envioGratisDesdeConfig === 'number' ? envioGratisDesdeConfig : ENVIO_GRATIS_DESDE;
+    const pct = Math.min(100, Math.round((baseTotal / Math.max(1, envioGratisDesde)) * 100));
+    if (barEl) barEl.style.width = `${pct}%`;
+
+    if (msgEl) {
+        if (baseTotal >= envioGratisDesde) {
+            msgEl.textContent = '¡Ya tenés envío gratis!';
+        } else {
+            const falta = Math.ceil(envioGratisDesde - baseTotal);
+            msgEl.textContent = `Te faltan $${falta.toLocaleString('es-AR')} para envío gratis`;
+        }
+    }
+}
+
+function renderUpsellGrid() {
+    const grid = document.getElementById('upsell-products-grid');
+    if (!grid) return;
+
+    grid.innerHTML = upsellItemsActuales.map(prod => {
+        const qty = cart[prod.id]?.qty || 0;
+        const unitLower = (prod.unit || 'kg').toLowerCase();
+        const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : '';
+        const { emoji, bg } = emojiYColorProducto(prod);
+        const mediaHtml = prod.foto
+            ? `<img src="${prod.foto}" alt="${prod.name}" width="160" height="160" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="upsell-card-emoji" style="display:none; background:${bg};"><span>${emoji}</span></div>`
+            : `<div class="upsell-card-emoji" style="background:${bg};"><span>${emoji}</span></div>`;
+
+        const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
+        const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
+        const badgeHtml = (tieneRebaja && pctRebaja > 0) ? `<span class="offer-badge-pct">-${pctRebaja}%</span>` : '';
+
+        return `
+            <article class="upsell-mini-card ${qty > 0 ? 'upsell-mini-card--added' : ''}">
+                <div class="upsell-mini-media">
+                    ${mediaHtml}
+                    ${badgeHtml}
+                </div>
+                <div class="upsell-mini-body">
+                    <h4 class="upsell-mini-title">${prod.name}</h4>
+                    <div class="upsell-mini-footer">
+                        <strong class="upsell-mini-price">$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}</strong>
+                        <button type="button" class="upsell-mini-add ${qty > 0 ? 'added' : ''}" onclick="agregarDesdeUpsell('${prod.id}', '${prod.categoria}')" aria-label="Agregar ${prod.name}">
+                            ${qty > 0 ? `✓ ${qty === 0.5 ? '0,5' : qty}` : '+'}
+                        </button>
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function abrirModalUpsell(origen) {
+    const modal = document.getElementById('upsell-modal');
+    if (!modal) return false;
+
+    const candidatos = obtenerProductosUpsell();
+    if (candidatos.length === 0) return false;
+
+    upsellMostradoEnCompra = true;
+    pendingUpsellOrigen = origen || 'floating';
+    upsellItemsActuales = candidatos;
+
+    const cartModal = document.getElementById('cart-modal');
+    if (cartModal) cartModal.style.display = 'none';
+
+    renderUpsellGrid();
+    actualizarResumenUpsell();
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    return true;
+}
+
+function agregarDesdeUpsell(id, category) {
+    updateCustomQty(id, 1, category);
+    renderUpsellGrid();
+    actualizarResumenUpsell();
+}
+
+function cerrarUpsellModal() {
+    const modal = document.getElementById('upsell-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+function continuarDesdeUpsell() {
+    const modal = document.getElementById('upsell-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+    continuarAlCheckout(pendingUpsellOrigen);
+}
+
 function abrirEleccionPago(origen) {
     if (estaTiendaBloqueada()) return;
     const totalItems = Object.keys(cart).length;
@@ -3139,6 +3283,18 @@ function abrirEleccionPago(origen) {
         }
         return;
     }
+
+    if (origen !== 'form' && !upsellMostradoEnCompra) {
+        if (abrirModalUpsell(origen)) {
+            return;
+        }
+    }
+
+    continuarAlCheckout(origen);
+}
+
+function continuarAlCheckout(origen) {
+    const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
 
     // Con PAGO_ONLINE_HABILITADO = false: NO aparece la pantalla de elegir pago;
     // se abre directo la pantalla aparte del formulario con metodo_pago = METODO_PAGO_AL_RECIBIR
