@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=97');
+  navigator.serviceWorker.register('sw.js?v=98');
 }
 
 // Constantes y estado de método de pago
@@ -1047,6 +1047,7 @@ function actualizarProductos(productosData) {
   renderSidebarDynamic();
   renderCategoryCards();
   renderOffersRow();
+  renderHomeCategoryRows();
   renderFamilyChips();
   renderCustomProducts();
 }
@@ -1082,6 +1083,9 @@ document.addEventListener('DOMContentLoaded', () => {
     seleccionarMetodoPago(PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR);
     if (tuvoCache) {
         renderCombos();
+        renderCategoryCards();
+        renderOffersRow();
+        renderHomeCategoryRows();
         renderCustomProducts();
     } else {
         renderBanners();
@@ -1147,7 +1151,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderBanners();
     renderSidebarDynamic();
-    renderCategoryCards();
+    if (tuvoCache || preciosCargadosOk || obtenerTodosLosProductos().length > 0) {
+        renderCategoryCards();
+        renderOffersRow();
+        renderHomeCategoryRows();
+    }
     renderFamilyChips();
 
     // Corrección automática de desfasaje de scroll en carga inicial (v50.0)
@@ -1678,6 +1686,9 @@ function volverAInicio() {
     if (checkoutView) checkoutView.style.display = 'none';
     closeSidebarMobile();
     renderSidebarDynamic();
+    renderCategoryCards();
+    renderOffersRow();
+    renderHomeCategoryRows();
     updateSummary();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1704,6 +1715,7 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true) {
     renderSidebarDynamic();
     renderFamilyChips();
     renderOffersRow();
+    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
 }
@@ -1805,6 +1817,7 @@ function renderCategoryCards() {
 
     const familias = obtenerFamiliasDinamicas();
     if (familias.length === 0) {
+        if (!preciosCargadosOk && grid.querySelector('.skeleton-card')) return;
         grid.innerHTML = '<p class="empty-msg">Cargando categorías...</p>';
         return;
     }
@@ -1987,6 +2000,32 @@ function renderOffersRow() {
 
     section.style.display = 'block';
     grid.innerHTML = ofertas.map(renderCardProducto).join('');
+}
+
+function renderHomeCategoryRows() {
+    const container = document.getElementById('home-category-rows');
+    if (!container) return;
+
+    const familias = obtenerFamiliasDinamicas();
+    if (familias.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = familias.map(f => {
+        const items = f.items.slice(0, 8);
+        return `
+            <section class="home-cat-row-section" aria-label="${f.label}">
+                <div class="section-title-row">
+                    <h2><ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon> ${f.label}</h2>
+                    <button type="button" class="link-ver-todo" onclick="entrarCategoria('${f.id}')">Ver todo (${f.items.length}) →</button>
+                </div>
+                <div class="home-products-scroll-row">
+                    ${items.map(renderCardProducto).join('')}
+                </div>
+            </section>
+        `;
+    }).join('');
 }
 
 function renderFamilyChips() {
@@ -2209,6 +2248,7 @@ function updateCustomQty(id, delta, category) {
     if (cart[id].qty <= 0) delete cart[id];
 
     renderOffersRow();
+    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
 }
@@ -3048,6 +3088,7 @@ function closeModal() {
     if (orderForm) orderForm.reset();
     renderCombos();
     renderOffersRow();
+    renderHomeCategoryRows();
     renderCustomProducts();
     updateSummary();
     window.location.hash = '';

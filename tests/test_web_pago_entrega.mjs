@@ -6,6 +6,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 
 console.log("==================================================================");
 console.log("SUITE DE PRUEBAS: PAGO CONTRA ENTREGA Y LOGIN OBLIGATORIO");
@@ -420,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v97 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v97"), "sw.js debe tener cache v97");
-  assert(swCode.includes("style.css?v=70.0"), "sw.js debe cachear style.css?v=70.0");
-  assert(swCode.includes("script.js?v=71.0"), "sw.js debe cachear script.js?v=71.0");
+test("sw.js tiene versión huerta-urbana-static-v98 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v98"), "sw.js debe tener cache v98");
+  assert(swCode.includes("style.css?v=71.0"), "sw.js debe cachear style.css?v=71.0");
+  assert(swCode.includes("script.js?v=72.0"), "sw.js debe cachear script.js?v=72.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=70.0"), "index.html debe usar style.css?v=70.0");
-  assert(htmlCode.includes("script.js?v=71.0"), "index.html debe usar script.js?v=71.0");
+  assert(htmlCode.includes("style.css?v=71.0"), "index.html debe usar style.css?v=71.0");
+  assert(htmlCode.includes("script.js?v=72.0"), "index.html debe usar script.js?v=72.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=70.0"), "terminos.html debe usar style.css?v=70.0");
-  assert(privacidadCode.includes("style.css?v=70.0"), "privacidad.html debe usar style.css?v=70.0");
+  assert(terminosCode.includes("style.css?v=71.0"), "terminos.html debe usar style.css?v=71.0");
+  assert(privacidadCode.includes("style.css?v=71.0"), "privacidad.html debe usar style.css?v=71.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -468,6 +469,104 @@ test("Banners rotativos cada 5 s, 4 banners de respaldo y fila de Ofertas", () =
   assert(htmlCode.includes('id="home-offers-section"') && htmlCode.includes('id="home-offers-grid"'), "index.html debe tener la sección de Ofertas");
   assert(scriptCode.includes("renderOffersRow") && scriptCode.includes("offer-badge-pct") && scriptCode.includes("offer-old-price"), "script.js debe renderizar ofertas con descuento y precio anterior tachado");
   assert(styleCode.includes(".home-offers-grid") && styleCode.includes(".offer-badge-pct"), "style.css debe estilizar la fila de ofertas y la etiqueta -X%");
+});
+
+test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y banner ~200px sin pisar flechas", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(styleCode.includes(".app-shell section"), "style.css debe resetear padding y min-height de <section> dentro de .app-shell");
+  assert(styleCode.includes("min-height: 200px") && styleCode.includes("padding: 24px 64px"), "Banner debe medir ~200px en PC con 64px de margen lateral");
+  assert(styleCode.includes("width: 28px;") && styleCode.includes("height: 28px;"), "Flechas del banner deben ser más chicas (28px)");
+  assert(htmlCode.includes('id="home-category-rows"'), "index.html debe tener el contenedor #home-category-rows");
+
+  const catGridEl = { innerHTML: '', querySelector: () => null };
+  const offersSecEl = { style: { display: 'none' } };
+  const offersGridEl = { innerHTML: '' };
+  const catRowsEl = { innerHTML: '' };
+  const dummyEl = {
+    style: {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    innerHTML: '',
+    innerText: '',
+    value: ''
+  };
+  const ctx = vm.createContext({
+    console,
+    Math,
+    Date,
+    JSON,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Map,
+    Set,
+    URLSearchParams,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    performance: { now: () => 0 },
+    navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {} },
+    document: {
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      getElementById: (id) => {
+        if (id === 'category-cards-grid') return catGridEl;
+        if (id === 'home-offers-section') return offersSecEl;
+        if (id === 'home-offers-grid') return offersGridEl;
+        if (id === 'home-category-rows') return catRowsEl;
+        return dummyEl;
+      }
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const fakeProductos = [];
+  for (let i = 1; i <= 10; i++) {
+    fakeProductos.push({
+      id: `alm-${i}`,
+      nombre: `Producto Almacén ${i}`,
+      seccion: 'market',
+      familia: 'Almacén',
+      precio: 1000 + i * 100,
+      precio_anterior: i === 1 ? 1500 : 0,
+      rebaja: i === 1,
+      disponible: 5,
+      unidad: 'unidad',
+      activo: true
+    });
+  }
+  fakeProductos.push({
+    id: 'beb-1',
+    nombre: 'Agua Mineral 2L',
+    seccion: 'market',
+    familia: 'Bebidas',
+    precio: 1800,
+    disponible: 10,
+    unidad: 'unidad',
+    activo: true
+  });
+
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({
+    success: true,
+    subcategorias: ['Almacén', 'Bebidas'],
+    productos: fakeProductos
+  })})`, ctx);
+
+  assert(catGridEl.innerHTML.includes('category-photo-card'), "Debe renderizar tarjetas .category-photo-card en #category-cards-grid");
+  assert(catGridEl.innerHTML.includes('Almacén') && catGridEl.innerHTML.includes('Bebidas'), "Debe mostrar las categorías Almacén y Bebidas");
+  assert(offersSecEl.style.display === 'block' && offersGridEl.innerHTML.includes('offer-badge-pct'), "Debe mostrar sección Ofertas con descuento cuando hay rebajas");
+  assert(catRowsEl.innerHTML.includes('Ver todo (10)') && catRowsEl.innerHTML.includes('home-products-scroll-row'), "Debe renderizar filas por categoría con botón Ver todo");
+  const cardsEnAlmacen = (catRowsEl.innerHTML.split('Ver todo (10)')[1].split('Ver todo (1)')[0].match(/class="market-product-card/g) || []).length;
+  assert.strictEqual(cardsEnAlmacen, 8, "Cada fila del inicio debe mostrar hasta 8 productos");
 });
 
 console.log("\n==================================================================");
