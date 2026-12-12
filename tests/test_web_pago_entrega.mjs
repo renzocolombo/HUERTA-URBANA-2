@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v99 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v99"), "sw.js debe tener cache v99");
-  assert(swCode.includes("style.css?v=72.0"), "sw.js debe cachear style.css?v=72.0");
-  assert(swCode.includes("script.js?v=73.0"), "sw.js debe cachear script.js?v=73.0");
+test("sw.js tiene versión huerta-urbana-static-v100 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v100"), "sw.js debe tener cache v100");
+  assert(swCode.includes("style.css?v=73.0"), "sw.js debe cachear style.css?v=73.0");
+  assert(swCode.includes("script.js?v=74.0"), "sw.js debe cachear script.js?v=74.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=72.0"), "index.html debe usar style.css?v=72.0");
-  assert(htmlCode.includes("script.js?v=73.0"), "index.html debe usar script.js?v=73.0");
+  assert(htmlCode.includes("style.css?v=73.0"), "index.html debe usar style.css?v=73.0");
+  assert(htmlCode.includes("script.js?v=74.0"), "index.html debe usar script.js?v=74.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=72.0"), "terminos.html debe usar style.css?v=72.0");
-  assert(privacidadCode.includes("style.css?v=72.0"), "privacidad.html debe usar style.css?v=72.0");
+  assert(terminosCode.includes("style.css?v=73.0"), "terminos.html debe usar style.css?v=73.0");
+  assert(privacidadCode.includes("style.css?v=73.0"), "privacidad.html debe usar style.css?v=73.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -474,13 +474,16 @@ test("Banners rotativos cada 5 s, 4 banners de respaldo y fila de Ofertas", () =
 test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y banner ~200px sin pisar flechas", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(styleCode.includes(".app-shell section"), "style.css debe resetear padding y min-height de <section> dentro de .app-shell");
-  assert(styleCode.includes("min-height: 200px") && styleCode.includes("padding: 24px 64px"), "Banner debe medir ~200px en PC con 64px de margen lateral");
+  assert(styleCode.includes("min-height: 148px") && styleCode.includes("padding: 18px 56px"), "Banner debe dejar ver banner + 4 categorías + ofertas en la primera pantalla");
   assert(styleCode.includes("width: 28px;") && styleCode.includes("height: 28px;"), "Flechas del banner deben ser más chicas (28px)");
   assert(htmlCode.includes('id="home-category-rows"'), "index.html debe tener el contenedor #home-category-rows");
+  assert(htmlCode.indexOf('id="category-cards-grid"') < htmlCode.indexOf('id="home-offers-section"'), "Ofertas/Destacados debe ir debajo de las 4 categorías");
+  assert(scriptCode.includes("iniciarAutoplayOfertas") && scriptCode.includes("Destacados"), "Debe deslizarse sola y mostrar Destacados si no hay rebajas");
+  assert(scriptCode.includes("fotoLocalDeProducto") && scriptCode.includes("emojiYColorProducto"), "Debe usar prioridad: dashboard -> foto local -> emoji con color");
 
   const catGridEl = { innerHTML: '', querySelector: () => null };
   const offersSecEl = { style: { display: 'none' } };
-  const offersGridEl = { innerHTML: '' };
+  const offersGridEl = { innerHTML: '', dataset: {}, addEventListener: () => {} };
   const catRowsEl = { innerHTML: '' };
   const dummyEl = {
     style: {},

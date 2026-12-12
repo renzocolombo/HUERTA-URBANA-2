@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=99');
+  navigator.serviceWorker.register('sw.js?v=100');
 }
 
 // Constantes y estado de método de pago
@@ -1006,8 +1006,70 @@ function construirTituloYSubtitulo(p, familia) {
   return { titulo, subtitulo };
 }
 
+const FOTOS_LOCALES_PRODUCTOS = {
+  'banana': 'img/productos/banana.webp',
+  'manzana roja': 'img/productos/manzana-roja.webp',
+  'manzana verde': 'img/productos/manzana-verde.webp',
+  'pera': 'img/productos/pera.webp',
+  'naranja': 'img/productos/naranja.webp',
+  'limon': 'img/productos/limon.webp',
+  'frutilla': 'img/productos/frutilla.webp',
+  'durazno': 'img/productos/durazno.webp',
+  'ciruela': 'img/productos/ciruela.webp',
+  'uva': 'img/productos/uva.webp'
+};
+
+function fotoLocalDeProducto(nombre) {
+  const k = normalizarTextoCatalogo(nombre);
+  return FOTOS_LOCALES_PRODUCTOS[k] || '';
+}
+
+function emojiYColorProducto(prod) {
+  const n = normalizarTextoCatalogo(prod.rawName || prod.name || '');
+  const map = [
+    ['manzana verde', '🍏', '#ecfdf5'],
+    ['manzana', '🍎', '#fef2f2'],
+    ['banana', '🍌', '#fefce8'],
+    ['pera', '🍐', '#f7fee7'],
+    ['naranja', '🍊', '#fff7ed'],
+    ['limon', '🍋', '#fefce8'],
+    ['frutilla', '🍓', '#fef2f2'],
+    ['durazno', '🍑', '#fff7ed'],
+    ['ciruela', '🟣', '#faf5ff'],
+    ['uva', '🍇', '#faf5ff'],
+    ['cereza', '🍒', '#fef2f2'],
+    ['kiwi', '🥝', '#f0fdf4'],
+    ['palta', '🥑', '#ecfccb'],
+    ['sandia', '🍉', '#fef2f2'],
+    ['melon', '🍈', '#fefce8'],
+    ['papa', '🥔', '#fef3c7'],
+    ['batata', '🍠', '#fdf2f8'],
+    ['cebolla', '🧅', '#fffbeb'],
+    ['zanahoria', '🥕', '#fff7ed'],
+    ['tomate', '🍅', '#fef2f2'],
+    ['lechuga', '🥬', '#f0fdf4'],
+    ['rucula', '🥬', '#ecfdf5'],
+    ['espinaca', '🥬', '#ecfdf5'],
+    ['zapallito', '🥒', '#f0fdf4'],
+    ['zapallo', '🎃', '#fff7ed'],
+    ['morron', '🫑', '#fef2f2'],
+    ['pepino', '🥒', '#f0fdf4'],
+    ['choclo', '🌽', '#fefce8'],
+    ['ajo', '🧄', '#f8fafc'],
+    ['huevo', '🥚', '#fef9c3']
+  ];
+  for (const [key, emoji, bg] of map) {
+    if (n.includes(key)) return { emoji, bg };
+  }
+  if (prod.categoria === 'frutas') return { emoji: '🍎', bg: '#fef2f2' };
+  if (prod.categoria === 'verduras') return { emoji: '🥬', bg: '#f0fdf4' };
+  if (prod.categoria === 'huevos') return { emoji: '🥚', bg: '#fef9c3' };
+  return { emoji: '🛒', bg: '#f1f5f9' };
+}
+
 function actualizarProductos(productosData) {
   PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'huevos': [], 'market': [] };
+  destacadosIdsCache = [];
 
   productosData.forEach((p) => {
     if (p.activo === false) return;
@@ -1034,7 +1096,7 @@ function actualizarProductos(productosData) {
       marca: String(p.marca || '').trim(),
       variedad: String(p.variedad || '').trim(),
       contenido: String(p.contenido || '').trim(),
-      foto: optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400),
+      foto: optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400) || fotoLocalDeProducto(p.nombre) || '',
       disponible,
       name: titulo,
       subtituloTipo: subtitulo,
@@ -2012,24 +2074,82 @@ function renderBanners() {
     iniciarAutoplayBanners();
 }
 
+let offersAutoplayTimer = null;
+let offersAutoplayPaused = false;
+let destacadosIdsCache = [];
+
+function iniciarAutoplayOfertas() {
+    if (offersAutoplayTimer) {
+        clearInterval(offersAutoplayTimer);
+        offersAutoplayTimer = null;
+    }
+    const grid = document.getElementById('home-offers-grid');
+    if (!grid) return;
+
+    if (grid.dataset && !grid.dataset.hoverBound) {
+        grid.dataset.hoverBound = '1';
+        grid.addEventListener?.('mouseenter', () => { offersAutoplayPaused = true; });
+        grid.addEventListener?.('mouseleave', () => { offersAutoplayPaused = false; });
+        grid.addEventListener?.('touchstart', () => { offersAutoplayPaused = true; }, { passive: true });
+        grid.addEventListener?.('touchend', () => { offersAutoplayPaused = false; }, { passive: true });
+    }
+
+    offersAutoplayTimer = setInterval(() => {
+        if (offersAutoplayPaused) return;
+        if (typeof estaTiendaBloqueada === 'function' && estaTiendaBloqueada()) return;
+        if (typeof activeView !== 'undefined' && activeView !== 'home') return;
+        const maxScroll = (grid.scrollWidth || 0) - (grid.clientWidth || 0);
+        if (maxScroll <= 10) return;
+        if (grid.scrollLeft >= maxScroll - 8) {
+            grid.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+            grid.scrollBy({ left: 210, behavior: 'smooth' });
+        }
+    }, 3500);
+}
+
 function renderOffersRow() {
     const section = document.getElementById('home-offers-section');
     const grid = document.getElementById('home-offers-grid');
+    const titleEl = document.getElementById('home-offers-title');
     if (!section || !grid) return;
 
-    const ofertas = obtenerTodosLosProductos().filter(p => {
-        const tieneRebaja = Boolean(p.rebaja) || (p.precio_anterior > p.price && p.price > 0);
-        return tieneRebaja && (p.disponible === null || p.disponible > 0);
-    });
+    const conStock = obtenerTodosLosProductos().filter(p => p.disponible === null || p.disponible > 0);
+    const ofertas = conStock.filter(p => Boolean(p.rebaja) || (p.precio_anterior > p.price && p.price > 0));
 
-    if (ofertas.length === 0) {
+    let items = ofertas;
+    let esOfertas = true;
+
+    if (items.length === 0) {
+        esOfertas = false;
+        if (destacadosIdsCache.length === 0 && conStock.length > 0) {
+            const copia = [...conStock];
+            for (let i = copia.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copia[i], copia[j]] = [copia[j], copia[i]];
+            }
+            destacadosIdsCache = copia.slice(0, 10).map(p => p.id);
+        }
+        items = destacadosIdsCache
+            .map(id => conStock.find(p => p.id === id))
+            .filter(Boolean);
+    }
+
+    if (items.length === 0) {
         section.style.display = 'none';
         grid.innerHTML = '';
         return;
     }
 
+    if (titleEl) {
+        titleEl.innerHTML = esOfertas
+            ? '<ion-icon name="pricetag-outline"></ion-icon> Ofertas'
+            : '<ion-icon name="sparkles-outline"></ion-icon> Destacados';
+    }
+
     section.style.display = 'block';
-    grid.innerHTML = ofertas.map(renderCardProducto).join('');
+    grid.innerHTML = items.map(renderCardProducto).join('');
+    iniciarAutoplayOfertas();
 }
 
 function renderHomeCategoryRows() {
@@ -2104,12 +2224,12 @@ function renderCardProducto(prod) {
         ? '/kg'
         : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
 
-    const placeholderIcon = iconoDeFamilia(prod.familia);
+    const { emoji, bg } = emojiYColorProducto(prod);
 
     const mediaHtml = prod.foto
         ? `<img src="${prod.foto}" alt="${prod.name}" width="400" height="400" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-           <div class="market-card-placeholder" style="display:none;"><ion-icon name="${placeholderIcon}"></ion-icon></div>`
-        : `<div class="market-card-placeholder"><ion-icon name="${placeholderIcon}"></ion-icon></div>`;
+           <div class="market-card-placeholder market-card-placeholder--emoji" style="display:none; background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`
+        : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`;
 
     const qtyDisplay = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
     const stockBadge = sinStock
