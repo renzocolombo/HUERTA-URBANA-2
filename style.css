@@ -6425,8 +6425,9 @@ header#header.app-topbar .grid-item-shipping {
     letter-spacing: 0.9px;
     padding: 4px 12px;
     border-radius: 99px;
-    background: var(--hu-primary-soft, #dcfce7);
-    color: var(--hu-primary-dark);
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: var(--hu-text);
 }
 
 .custom-order-header h2 {
@@ -6435,7 +6436,7 @@ header#header.app-topbar .grid-item-shipping {
     font-size: clamp(1.45rem, 2.8vw, 1.95rem);
     font-weight: 700;
     line-height: 1.22;
-    color: var(--hu-primary-dark);
+    color: var(--hu-text);
     max-width: 680px;
 }
 
@@ -6471,8 +6472,8 @@ header#header.app-topbar .grid-item-shipping {
     width: 52px;
     height: 52px;
     border-radius: 16px;
-    background: var(--hu-primary-soft, #dcfce7);
-    color: var(--hu-primary-dark);
+    background: #f1f5f9;
+    color: var(--hu-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -6493,7 +6494,7 @@ header#header.app-topbar .grid-item-shipping {
     font-family: var(--hu-font-heading);
     font-size: 1.15rem;
     font-weight: 800;
-    color: var(--hu-primary-dark);
+    color: var(--hu-text);
 }
 
 .custom-order-card-body p {
