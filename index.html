@@ -105,7 +105,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=68.0">
+    <link rel="stylesheet" href="style.css?v=69.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -219,7 +219,7 @@
 
     <header id="header" class="app-topbar">
         <div class="container header-container">
-            <!-- Izquierda: Botón menú mobile + Logo -->
+            <!-- Izquierda: Botón menú mobile + Logo + Slogan -->
             <div class="header-left">
                 <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Abrir menú de categorías" onclick="toggleSidebarMobile()">
                     <ion-icon name="menu-outline"></ion-icon>
@@ -227,13 +227,13 @@
                 <a href="#hero" class="logo" onclick="volverAInicio(); return false;">
                     <ion-icon name="leaf" class="logo-icon"></ion-icon>
                     <div class="logo-text-wrapper">
-                        <span class="logo-main-text">HUERTA URBANA MARKET</span>
+                        <span class="logo-main-text">HUERTA URBANA</span>
                         <small class="logo-subtitle">Un compromiso familiar en cada entrega</small>
                     </div>
                 </a>
             </div>
 
-            <!-- Centro: Buscador en barra fija -->
+            <!-- Centro: Buscador -->
             <div class="topbar-search-wrap" role="search">
                 <ion-icon name="search-outline" class="market-search-icon"></ion-icon>
                 <input
@@ -249,17 +249,11 @@
                 </button>
             </div>
 
-            <!-- Accesos rápidos (Desktop) -->
-            <nav class="header-nav-desktop">
-                <a href="#hero" class="nav-link" onclick="volverAInicio(); return false;">Inicio</a>
-                <a href="#personalizado" class="nav-link" onclick="entrarCategoria('Todas'); return false;">Catálogo</a>
-            </nav>
-
-            <!-- Derecha: Créditos, Avatar Google y Mi pedido con globito -->
+            <!-- Derecha: Total, Avatar Google, Créditos y Mi pedido -->
             <div class="header-right-panel" id="open-cart">
                 <div class="header-status-stack">
                     <div class="total-avatar-wrapper">
-                        <span id="credito-referidos" class="credito-referidos grid-item-credits">$0 créditos</span>
+                        <span id="cart-total-header" class="grid-item-total">$0</span>
 
                         <div id="user-profile" class="user-profile grid-item-avatar auth-placeholder" title="Mi cuenta">
                             <img id="user-pic" src="" alt="Perfil" class="user-pic" style="display: none;">
@@ -271,18 +265,18 @@
                                 <path fill="none" d="M0 0h48v48H0z"></path>
                             </svg>
                         </div>
-
-                        <button type="button" class="btn-ver-pedido grid-item-button" id="open-cart-btn">
-                            <span class="btn-ver-pedido-icon-wrap">
-                                <ion-icon name="cart-outline"></ion-icon>
-                                <span id="header-cart-badge" class="header-cart-badge" style="display: none;">0</span>
-                            </span>
-                            <span class="btn-ver-pedido-texts">
-                                <small>Mi pedido</small>
-                                <strong id="cart-total-header" class="grid-item-total">$0</strong>
-                            </span>
-                        </button>
                     </div>
+
+                    <span id="credito-referidos" class="credito-referidos grid-item-credits">$0 créditos de referidos</span>
+
+                    <button type="button" class="btn-ver-pedido grid-item-button" id="open-cart-btn">
+                        <span>Mi pedido</span>
+                        <span class="btn-ver-pedido-icon-wrap">
+                            <ion-icon name="cart-outline"></ion-icon>
+                            <span id="header-cart-badge" class="header-cart-badge" style="display: none;">0</span>
+                        </span>
+                    </button>
+
                     <span id="shipping-header-msg" class="shipping-header-msg grid-item-shipping"><span id="header-minima-label"></span><span id="header-minima-monto">Actualizando...</span></span>
                 </div>
             </div>
@@ -306,13 +300,17 @@
             <div class="app-content-area">
                 <!-- Vista Inicio -->
                 <div id="home-view" class="home-view">
-                    <!-- Carrusel grande de banners -->
+                    <!-- Carrusel grande de banners (un banner por vez a todo el ancho, con "Te devolvemos tu tiempo" adentro) -->
                     <section id="hero" class="market-banners-section" aria-label="Novedades y promociones">
-                        <div class="hero-slogan-strip">
-                            <span class="hero-slogan-badge">Huerta Urbana Market</span>
-                            <h1 class="hero-slogan-title">Te devolvemos tu tiempo</h1>
+                        <div class="banners-carousel-outer">
+                            <div id="banners-carousel" class="market-banners-carousel"></div>
+                            <button type="button" class="banner-nav-btn banner-nav-btn--prev" onclick="moverBanner(-1)" aria-label="Banner anterior">
+                                <ion-icon name="chevron-back-outline"></ion-icon>
+                            </button>
+                            <button type="button" class="banner-nav-btn banner-nav-btn--next" onclick="moverBanner(1)" aria-label="Banner siguiente">
+                                <ion-icon name="chevron-forward-outline"></ion-icon>
+                            </button>
                         </div>
-                        <div id="banners-carousel" class="market-banners-carousel"></div>
                         <div id="banners-dots" class="market-banners-dots"></div>
                     </section>
 
@@ -1106,7 +1104,7 @@
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=68.0"></script>
+    <script src="script.js?v=69.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

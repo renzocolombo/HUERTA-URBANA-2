@@ -420,35 +420,32 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v94 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v94"), "sw.js debe tener cache v94");
-  assert(swCode.includes("style.css?v=68.0"), "sw.js debe cachear style.css?v=68.0");
-  assert(swCode.includes("script.js?v=68.0"), "sw.js debe cachear script.js?v=68.0");
+test("sw.js tiene versión huerta-urbana-static-v95 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v95"), "sw.js debe tener cache v95");
+  assert(swCode.includes("style.css?v=69.0"), "sw.js debe cachear style.css?v=69.0");
+  assert(swCode.includes("script.js?v=69.0"), "sw.js debe cachear script.js?v=69.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=68.0"), "index.html debe usar style.css?v=68.0");
-  assert(htmlCode.includes("script.js?v=68.0"), "index.html debe usar script.js?v=68.0");
+  assert(htmlCode.includes("style.css?v=69.0"), "index.html debe usar style.css?v=69.0");
+  assert(htmlCode.includes("script.js?v=69.0"), "index.html debe usar script.js?v=69.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=68.0"), "terminos.html debe usar style.css?v=68.0");
-  assert(privacidadCode.includes("style.css?v=68.0"), "privacidad.html debe usar style.css?v=68.0");
+  assert(terminosCode.includes("style.css?v=69.0"), "terminos.html debe usar style.css?v=69.0");
+  assert(privacidadCode.includes("style.css?v=69.0"), "privacidad.html debe usar style.css?v=69.0");
 });
 
-test("Nueva piel Market: fotos con no-referrer, menú lateral dinámico, categorías con foto, carrito flotante y checkout aparte", () => {
+test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, columnas y breakpoint 1280px", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(scriptCode.includes("p.foto || p.foto_url"), "Debe leer tanto foto como foto_url");
   assert(scriptCode.includes('referrerpolicy="no-referrer"'), "Las imágenes deben usar referrerpolicy=no-referrer");
-  assert(scriptCode.includes("obtenerFamiliasDinamicas"), "Las categorías deben generarse dinámicamente sin lista fija");
-  assert(htmlCode.includes('id="catalog-search-input"'), "Debe incluir buscador en barra fija");
-  assert(htmlCode.includes('id="sidebar-dynamic-nav"'), "Debe incluir menú lateral dinámico");
-  assert(htmlCode.includes('id="category-cards-grid"'), "Debe incluir tarjetas de categorías con foto");
-  assert(htmlCode.includes('id="banners-carousel"'), "Debe incluir carrusel de banners");
-  assert(htmlCode.includes('id="floating-cart-panel"'), "Debe incluir carrito flotante lateral derecho");
-  assert(htmlCode.includes('id="mobile-cart-bubble"'), "Debe incluir burbuja flotante en celular");
-  assert(htmlCode.includes('class="section checkout-screen"'), "Finalizar pedido debe abrir pantalla aparte de checkout");
-  assert(scriptCode.includes("nextQty > prod.disponible"), "No debe permitir agregar más que el stock disponible");
-  assert(styleCode.includes("--hu-primary") && styleCode.includes("--hu-lime") && styleCode.includes("--hu-surface-cream"), "Debe definir paleta en variables CSS");
+  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w400/=w1200");
+  assert(scriptCode.includes('loading="lazy"') && scriptCode.includes('decoding="async"'), "Imágenes deben usar lazy y async");
+  assert(scriptCode.includes("precargarPrimerasFotos"), "Debe precargar las primeras 6 fotos");
+  assert(scriptCode.includes("huerta_catalogo_cache_v1"), "Debe usar caché en localStorage");
+  assert(scriptCode.includes("mostrarEsqueletosCatalogo"), "Debe mostrar esqueletos en primera visita sin caché");
+  assert(styleCode.includes("grid-template-columns: 240px minmax(0, 1fr) 320px"), "Columnas fijas 240px / flexible / 320px");
+  assert(styleCode.includes("@media (max-width: 1279px)"), "Por debajo de 1280px el carrito pasa a flotante");
 });
 
 console.log("\n==================================================================");

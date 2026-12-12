@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=94');
+  navigator.serviceWorker.register('sw.js?v=95');
 }
 
 // Constantes y estado de método de pago
@@ -615,6 +615,126 @@ async function fetchPreciosWeb() {
   return data;
 }
 
+const CATALOGO_CACHE_KEY = 'huerta_catalogo_cache_v1';
+let ultimaFirmaCatalogo = '';
+const perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+
+function optimizarUrlFoto(url, ancho = 400) {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  if (u.includes('lh3.googleusercontent.com/d/') && !/[=?](w|s)\d+/i.test(u)) {
+    return `${u}=w${ancho}`;
+  }
+  return u;
+}
+
+function precargarPrimerasFotos(listaProductos, cantidad = 6) {
+  if (typeof document === 'undefined' || !Array.isArray(listaProductos)) return;
+  let cargadas = 0;
+  for (let i = 0; i < listaProductos.length && cargadas < cantidad; i++) {
+    const f = listaProductos[i]?.foto;
+    if (!f) continue;
+    cargadas++;
+    try {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.decoding = 'async';
+      img.src = f;
+    } catch (e) {}
+  }
+}
+
+function mostrarEsqueletosCatalogo() {
+  const catGrid = document.getElementById('category-cards-grid');
+  if (catGrid) {
+    catGrid.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="category-photo-card skeleton-card" aria-hidden="true">
+        <div class="cat-card-media skeleton-box"></div>
+        <div class="cat-card-info">
+          <div class="skeleton-line skeleton-line--md"></div>
+          <div class="skeleton-line skeleton-line--sm"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+  const prodCont = document.getElementById('custom-products-container');
+  if (prodCont) {
+    prodCont.innerHTML = `<div class="market-products-grid">${Array.from({ length: 6 }).map(() => `
+      <div class="market-product-card skeleton-card" aria-hidden="true">
+        <div class="market-card-media skeleton-box"></div>
+        <div class="market-card-body">
+          <div class="skeleton-line skeleton-line--lg"></div>
+          <div class="skeleton-line skeleton-line--sm"></div>
+          <div class="skeleton-line skeleton-line--md" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    `).join('')}</div>`;
+  }
+}
+
+function aplicarDatosCatalogo(data) {
+  if (!data || !data.success) return;
+  const firmaNueva = JSON.stringify({
+    m: data.pedido_minimo ?? data.monto_minimo ?? null,
+    ce: data.costo_envio ?? null,
+    eg: data.envio_gratis_desde ?? null,
+    b: data.banners || [],
+    s: data.secciones || [],
+    sc: data.subcategorias || [],
+    p: data.productos || [],
+    c: data.combos || []
+  });
+  if (firmaNueva === ultimaFirmaCatalogo) return;
+  ultimaFirmaCatalogo = firmaNueva;
+
+  const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
+  if (minRaw !== undefined && minRaw !== null && !isNaN(Number(minRaw))) {
+    MIN_PURCHASE = Number(minRaw);
+  }
+  if (data.costo_envio !== undefined && data.costo_envio !== null && !isNaN(Number(data.costo_envio))) {
+    costoEnvioConfig = Number(data.costo_envio);
+  }
+  if (data.envio_gratis_desde !== undefined && data.envio_gratis_desde !== null && !isNaN(Number(data.envio_gratis_desde))) {
+    envioGratisDesdeConfig = Number(data.envio_gratis_desde);
+  }
+  if (Array.isArray(data.banners)) {
+    bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
+  }
+  if (Array.isArray(data.secciones)) {
+    seccionesDashboard = data.secciones;
+  }
+  if (Array.isArray(data.subcategorias)) {
+    subcategoriasDashboard = data.subcategorias;
+  }
+  if (data.productos) actualizarProductos(data.productos);
+  if (data.combos) actualizarCombos(data.combos);
+  actualizarTextos();
+  renderBanners();
+  renderCombos();
+  preciosCargadosOk = true;
+  ocultarAvisoErrorPrecios();
+}
+
+function hidratarCatalogoDesdeCache() {
+  try {
+    const raw = localStorage.getItem(CATALOGO_CACHE_KEY);
+    if (!raw) {
+      mostrarEsqueletosCatalogo();
+      return false;
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.success && Array.isArray(parsed.productos) && parsed.productos.length > 0) {
+      aplicarDatosCatalogo(parsed);
+      recalcularCarrito();
+      const tMs = Math.round(((performance?.now ? performance.now() : Date.now()) - perfT0));
+      window.__huertaPerf = { ...(window.__huertaPerf || {}), renderConCacheMs: tMs };
+      return true;
+    }
+  } catch (e) {}
+  mostrarEsqueletosCatalogo();
+  return false;
+}
+
 async function cargarPrecios(force = false) {
   if (cargandoPreciosPromise) {
     return cargandoPreciosPromise;
@@ -646,38 +766,32 @@ async function cargarPrecios(force = false) {
     }
 
     if (data && data.success) {
-      const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
-      if (minRaw !== undefined && minRaw !== null && !isNaN(Number(minRaw))) {
-        MIN_PURCHASE = Number(minRaw);
-      }
-      if (data.costo_envio !== undefined && data.costo_envio !== null && !isNaN(Number(data.costo_envio))) {
-        costoEnvioConfig = Number(data.costo_envio);
-      }
-      if (data.envio_gratis_desde !== undefined && data.envio_gratis_desde !== null && !isNaN(Number(data.envio_gratis_desde))) {
-        envioGratisDesdeConfig = Number(data.envio_gratis_desde);
-      }
-      if (Array.isArray(data.banners)) {
-        bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
-      }
-      if (Array.isArray(data.secciones)) {
-        seccionesDashboard = data.secciones;
-      }
-      if (Array.isArray(data.subcategorias)) {
-        subcategoriasDashboard = data.subcategorias;
-      }
-      if (data.productos) actualizarProductos(data.productos);
-      if (data.combos) actualizarCombos(data.combos);
-      actualizarTextos();
-      renderBanners();
-      renderCombos();
+      aplicarDatosCatalogo(data);
+      try {
+        localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({
+          success: true,
+          monto_minimo: data.monto_minimo,
+          pedido_minimo: data.pedido_minimo,
+          costo_envio: data.costo_envio,
+          envio_gratis_desde: data.envio_gratis_desde,
+          banners: data.banners,
+          secciones: data.secciones,
+          subcategorias: data.subcategorias,
+          productos: data.productos,
+          combos: data.combos
+        }));
+      } catch (eCache) {}
+      const tNetMs = Math.round(((performance?.now ? performance.now() : Date.now()) - perfT0));
+      window.__huertaPerf = { ...(window.__huertaPerf || {}), renderRedMs: tNetMs };
       cargoExitoso = true;
-      preciosCargadosOk = true;
-      ocultarAvisoErrorPrecios();
     } else {
-      // Si vuelve a fallar tras el reintento: mostrar aviso claro y deshabilitar botón de finalizar
-      cargoExitoso = false;
-      preciosCargadosOk = false;
-      mostrarAvisoErrorPrecios();
+      // Si vuelve a fallar tras el reintento: solo mostrar error si tampoco teníamos caché cargado
+      if (!preciosCargadosOk) {
+        cargoExitoso = false;
+        mostrarAvisoErrorPrecios();
+      } else {
+        cargoExitoso = true;
+      }
     }
 
     const res = recalcularCarrito();
@@ -892,7 +1006,7 @@ function actualizarProductos(productosData) {
       marca: String(p.marca || '').trim(),
       variedad: String(p.variedad || '').trim(),
       contenido: String(p.contenido || '').trim(),
-      foto: String(p.foto || p.foto_url || p.imagen || p.img || '').trim(),
+      foto: optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400),
       disponible,
       name: titulo,
       subtituloTipo: subtitulo,
@@ -906,6 +1020,7 @@ function actualizarProductos(productosData) {
     });
   });
 
+  precargarPrimerasFotos(obtenerTodosLosProductos(), 6);
   renderSidebarDynamic();
   renderCategoryCards();
   renderFamilyChips();
@@ -933,22 +1048,29 @@ function actualizarCombos(combosData) {
     })
 }
 
-// Inicialización
-document.addEventListener('DOMContentLoaded', async () => {
-    // Sincronizar feriados, hora de servidor y catálogo en paralelo
-    await Promise.all([
-        sincronizarFeriadosYReloj(),
-        cargarPrecios()
-    ]);
+// Inicialización (render instantáneo desde caché + carga en segundo plano sin bloquear por Firebase/red)
+document.addEventListener('DOMContentLoaded', () => {
+    const tuvoCache = hidratarCatalogoDesdeCache();
     actualizarSelectorEntregas();
     loadCustomerData();
 
     initUI();
     seleccionarMetodoPago(PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR);
-    renderCombos();
-    renderCustomProducts();
+    if (tuvoCache) {
+        renderCombos();
+        renderCustomProducts();
+    } else {
+        renderBanners();
+        renderSidebarDynamic();
+    }
     actualizarTextos();
     updateSummary();
+
+    // Actualizar catálogo y reloj/feriados en segundo plano sin bloquear el primer render
+    cargarPrecios(true).catch(() => {});
+    sincronizarFeriadosYReloj().then(() => {
+        actualizarSelectorEntregas();
+    }).catch(() => {});
 
     const deliveryDaySelect = document.getElementById('delivery-day');
     if (deliveryDaySelect) {
@@ -1665,7 +1787,7 @@ function renderCategoryCards() {
     grid.innerHTML = familias.map(f => {
         const icon = iconoDeFamilia(f.id);
         const media = f.foto
-            ? `<img src="${f.foto}" alt="${f.label}" loading="lazy" referrerpolicy="no-referrer" class="cat-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            ? `<img src="${f.foto}" alt="${f.label}" width="400" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="cat-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                <div class="cat-card-placeholder" style="display:none;"><ion-icon name="${icon}"></ion-icon></div>`
             : `<div class="cat-card-placeholder"><ion-icon name="${icon}"></ion-icon></div>`;
 
@@ -1684,6 +1806,27 @@ function renderCategoryCards() {
     }).join('');
 }
 
+let activeBannerIdx = 0;
+
+function irABanner(idx) {
+    const container = document.getElementById('banners-carousel');
+    if (!container) return;
+    const slides = container.querySelectorAll('.market-banner-slide');
+    if (!slides.length) return;
+    activeBannerIdx = ((idx % slides.length) + slides.length) % slides.length;
+    container.scrollTo({ left: slides[activeBannerIdx].offsetLeft, behavior: 'smooth' });
+    actualizarDotsBanner();
+}
+
+function moverBanner(delta) {
+    irABanner(activeBannerIdx + delta);
+}
+
+function actualizarDotsBanner() {
+    const dots = document.querySelectorAll('#banners-dots .market-banner-dot');
+    dots.forEach((d, i) => d.classList.toggle('active', i === activeBannerIdx));
+}
+
 function renderBanners() {
     const container = document.getElementById('banners-carousel');
     const dotsContainer = document.getElementById('banners-dots');
@@ -1692,24 +1835,24 @@ function renderBanners() {
     const fallbackBanners = [
         {
             id: 'b-frescura',
-            titulo: 'Frutas y verduras elegidas cada mañana',
-            subtitulo: 'Calidad de huerta directo a tu casa en Pilar.',
-            badge: 'Huerta fresca',
+            titulo: 'Te devolvemos tu tiempo',
+            subtitulo: 'Frutas, verduras y almacén elegidos cada mañana en tu puerta.',
+            badge: 'Huerta Urbana Market',
             familia: 'Verduras',
             tema: 'verde'
         },
         {
             id: 'b-envio',
-            titulo: 'Envío gratis desde $60.000',
-            subtitulo: 'Entregas programadas en 2 bloques horarios.',
+            titulo: 'Te devolvemos tu tiempo',
+            subtitulo: 'Envío gratis desde $60.000 · Entregas programadas en Pilar.',
             badge: 'Beneficio',
             familia: 'Frutas',
             tema: 'lima'
         },
         {
             id: 'b-market',
-            titulo: 'Almacén, bebidas y más en un mismo pedido',
-            subtitulo: 'Sumá tus básicos de Market con stock en tiempo real.',
+            titulo: 'Te devolvemos tu tiempo',
+            subtitulo: 'Sumá almacén, bebidas y limpieza con stock en vivo.',
             badge: 'Market',
             familia: 'Todas',
             tema: 'crema'
@@ -1717,28 +1860,50 @@ function renderBanners() {
     ];
 
     const lista = (bannersCatalogo && bannersCatalogo.length > 0) ? bannersCatalogo : fallbackBanners;
+    activeBannerIdx = 0;
 
-    container.innerHTML = lista.map((b) => {
+    container.innerHTML = lista.map((b, idx) => {
         if (b.imagen) {
-            const inner = `<img src="${b.imagen}" alt="${b.alt || 'Promoción Huerta Urbana'}" loading="lazy" referrerpolicy="no-referrer" class="market-banner-img">`;
+            const imgUrl = optimizarUrlFoto(b.imagen, 1200);
+            const tituloBanner = idx === 0 ? 'Te devolvemos tu tiempo' : (b.titulo || 'Te devolvemos tu tiempo');
+            const subBanner = b.subtitulo || 'Frutas, verduras y almacén elegidos para vos.';
+            const inner = `
+                <img src="${imgUrl}" alt="${b.alt || 'Promoción Huerta Urbana'}" width="1200" height="400" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
+                <div class="market-banner-overlay">
+                    <span class="market-banner-badge">Huerta Urbana Market</span>
+                    <h1 class="market-banner-hero-title">${tituloBanner}</h1>
+                    <p class="market-banner-sub">${subBanner}</p>
+                </div>
+            `;
             return b.enlace
-                ? `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide">${inner}</a>`
-                : `<div class="market-banner-slide">${inner}</div>`;
+                ? `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide market-banner-slide--photo">${inner}</a>`
+                : `<div class="market-banner-slide market-banner-slide--photo">${inner}</div>`;
         }
         return `
             <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="entrarCategoria('${b.familia || 'Todas'}')">
-                <span class="market-banner-badge">${b.badge || 'Destacado'}</span>
-                <strong class="market-banner-title">${b.titulo}</strong>
-                <span class="market-banner-sub">${b.subtitulo}</span>
+                <div class="market-banner-content-left">
+                    <span class="market-banner-badge">${b.badge || 'Destacado'}</span>
+                    ${idx === 0 ? `<h1 class="market-banner-hero-title">${b.titulo}</h1>` : `<strong class="market-banner-hero-title">${b.titulo}</strong>`}
+                    <span class="market-banner-sub">${b.subtitulo}</span>
+                </div>
             </button>
         `;
     }).join('');
 
     if (dotsContainer) {
         dotsContainer.innerHTML = lista.length > 1
-            ? lista.map((_, idx) => `<span class="market-banner-dot ${idx === 0 ? 'active' : ''}"></span>`).join('')
+            ? lista.map((_, idx) => `<button type="button" class="market-banner-dot ${idx === 0 ? 'active' : ''}" onclick="irABanner(${idx})" aria-label="Ir al banner ${idx + 1}"></button>`).join('')
             : '';
     }
+
+    container.onscroll = () => {
+        const w = container.clientWidth || 1;
+        const nuevoIdx = Math.round(container.scrollLeft / w);
+        if (nuevoIdx !== activeBannerIdx) {
+            activeBannerIdx = nuevoIdx;
+            actualizarDotsBanner();
+        }
+    };
 }
 
 function renderFamilyChips() {
@@ -1782,7 +1947,7 @@ function renderCardProducto(prod) {
     const placeholderIcon = iconoDeFamilia(prod.familia);
 
     const mediaHtml = prod.foto
-        ? `<img src="${prod.foto}" alt="${prod.name}" loading="lazy" referrerpolicy="no-referrer" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        ? `<img src="${prod.foto}" alt="${prod.name}" width="400" height="400" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
            <div class="market-card-placeholder" style="display:none;"><ion-icon name="${placeholderIcon}"></ion-icon></div>`
         : `<div class="market-card-placeholder"><ion-icon name="${placeholderIcon}"></ion-icon></div>`;
 
