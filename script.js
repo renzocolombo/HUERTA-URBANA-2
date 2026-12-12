@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=95');
+  navigator.serviceWorker.register('sw.js?v=96');
 }
 
 // Constantes y estado de método de pago
@@ -604,6 +604,27 @@ function ocultarAvisoErrorPrecios() {
 }
 
 async function fetchPreciosWeb() {
+  const host = (typeof window !== 'undefined' && window.location && window.location.hostname) ? window.location.hostname : '';
+  const proto = (typeof window !== 'undefined' && window.location && window.location.protocol) ? window.location.protocol : '';
+  const esGithubPages = /\.github\.io$/i.test(host);
+
+  if (!esGithubPages && proto.startsWith('http')) {
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 11000) : null;
+      const respApi = await fetch('/api/catalogo', controller ? { signal: controller.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (respApi.ok) {
+        const dataApi = await respApi.json();
+        if (dataApi && dataApi.success) {
+          return dataApi;
+        }
+      }
+    } catch (eApi) {
+      console.warn('[PRECIOS] /api/catalogo no disponible, usando fallback Apps Script:', eApi?.message || eApi);
+    }
+  }
+
   const response = await fetch(APPS_SCRIPT_URL + '?accion=getPreciosWeb&t=' + Date.now());
   if (!response.ok) {
     throw new Error('HTTP ' + response.status);

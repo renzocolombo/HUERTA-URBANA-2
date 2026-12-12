@@ -420,19 +420,30 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v95 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v95"), "sw.js debe tener cache v95");
+test("sw.js tiene versión huerta-urbana-static-v96 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v96"), "sw.js debe tener cache v96");
   assert(swCode.includes("style.css?v=69.0"), "sw.js debe cachear style.css?v=69.0");
-  assert(swCode.includes("script.js?v=69.0"), "sw.js debe cachear script.js?v=69.0");
+  assert(swCode.includes("script.js?v=70.0"), "sw.js debe cachear script.js?v=70.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=69.0"), "index.html debe usar style.css?v=69.0");
-  assert(htmlCode.includes("script.js?v=69.0"), "index.html debe usar script.js?v=69.0");
+  assert(htmlCode.includes("script.js?v=70.0"), "index.html debe usar script.js?v=70.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=69.0"), "terminos.html debe usar style.css?v=69.0");
   assert(privacidadCode.includes("style.css?v=69.0"), "privacidad.html debe usar style.css?v=69.0");
+});
+
+test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
+  const apiCode = fs.readFileSync('api/catalogo.js', 'utf8');
+  const vercelJson = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert(apiCode.includes("s-maxage=60, stale-while-revalidate=600"), "api/catalogo.js debe setear s-maxage=60 y stale-while-revalidate=600");
+  assert(apiCode.includes("10000"), "api/catalogo.js debe tener timeout de 10 s");
+  assert(apiCode.includes("ultimaCopia"), "api/catalogo.js debe devolver la última copia si Google falla");
+  assert(scriptCode.includes("fetch('/api/catalogo'"), "script.js debe consultar /api/catalogo en Vercel");
+  assert(scriptCode.includes("esGithubPages"), "script.js debe caer al Apps Script directo en GitHub Pages o si /api/catalogo falla");
+  assert(Array.isArray(vercelJson.headers) && vercelJson.headers.length >= 2, "vercel.json debe configurar headers de caché");
 });
 
 test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, columnas y breakpoint 1280px", () => {
