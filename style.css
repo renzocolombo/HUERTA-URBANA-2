@@ -6436,7 +6436,7 @@ header#header.app-topbar .grid-item-shipping {
     font-size: clamp(1.45rem, 2.8vw, 1.95rem);
     font-weight: 700;
     line-height: 1.22;
-    color: var(--hu-text);
+    color: var(--hu-primary-dark);
     max-width: 680px;
 }
 
