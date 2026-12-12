@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=104');
+  navigator.serviceWorker.register('sw.js?v=105');
 }
 
 // Constantes y estado de método de pago
@@ -892,6 +892,10 @@ function actualizarTextos() {
   })
   const elEnvioGratis = document.getElementById('envio-gratis-monto')
   if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
+  const step3Title = document.getElementById('how-step-3-title')
+  if (step3Title) {
+    step3Title.textContent = PAGO_ONLINE_HABILITADO ? 'Pagás al recibir u online' : 'Pagás al recibir'
+  }
 }
 
 function pluralizar(cantidad, palabra) {
