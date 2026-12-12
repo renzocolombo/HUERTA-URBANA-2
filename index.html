@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=82.0">
+    <link rel="stylesheet" href="style.css?v=83.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -228,7 +228,7 @@
                 <a href="#hero" class="logo" onclick="volverAInicio(); return false;">
                     <ion-icon name="leaf" class="logo-icon"></ion-icon>
                     <div class="logo-text-wrapper">
-                        <span class="logo-main-text">HUERTA URBANA</span>
+                        <span class="logo-main-text">HUERTA URBANA <span class="logo-market-tag">MARKET</span></span>
                         <small class="logo-subtitle">Te devolvemos tu tiempo</small>
                     </div>
                 </a>
@@ -236,7 +236,6 @@
 
             <!-- Centro: Buscador -->
             <div class="topbar-search-wrap" role="search">
-                <ion-icon name="search-outline" class="market-search-icon"></ion-icon>
                 <input
                     type="search"
                     id="catalog-search-input"
@@ -247,6 +246,9 @@
                 >
                 <button type="button" id="catalog-search-clear" class="market-search-clear" aria-label="Limpiar búsqueda" style="display: none;">
                     <ion-icon name="close-circle"></ion-icon>
+                </button>
+                <button type="button" id="catalog-search-btn" class="market-search-submit" aria-label="Buscar">
+                    <ion-icon name="search-outline"></ion-icon>
                 </button>
             </div>
 
@@ -1187,7 +1189,7 @@
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=81.0"></script>
+    <script src="script.js?v=82.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
