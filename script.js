@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=98');
+  navigator.serviceWorker.register('sw.js?v=99');
 }
 
 // Constantes y estado de método de pago
@@ -225,6 +225,7 @@ let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
 let bannersCatalogo = [];
 let seccionesDashboard = [];
 let subcategoriasDashboard = [];
+let activeSection = 'Todas';
 let activeFamily = 'Todas';
 let activeView = 'home'; // 'home' | 'category' | 'checkout'
 let floatingCartMinimized = false;
@@ -485,7 +486,7 @@ function buscarProductoCatalogo(id, type) {
   if (type === 'combo') {
     return PRODUCTS.combos?.find(c => c.id === id) || null;
   }
-  for (const cat of ['verduras', 'frutas', 'market']) {
+  for (const cat of ['verduras', 'frutas', 'huevos', 'market']) {
     const prod = PRODUCTS.individual[cat]?.find(p => p.id === id);
     if (prod) return prod;
   }
@@ -881,17 +882,20 @@ function determinarCategoria(p) {
   const sec = normalizarTextoCatalogo(p.seccion);
   if (sec.includes('fruta')) return 'frutas';
   if (sec.includes('verdura')) return 'verduras';
+  if (sec.includes('conserva') || sec.includes('huevo')) return 'huevos';
   if (sec.includes('market') || sec.includes('almacen')) return 'market';
 
   const cat = normalizarTextoCatalogo(p.categoria || p.categoriaPrincipal || p.category || '');
   if (cat.includes('verdura')) return 'verduras';
   if (cat.includes('fruta')) return 'frutas';
+  if (cat.includes('conserva') || cat.includes('huevo')) return 'huevos';
   if (cat.includes('almacen') || cat.includes('market') || cat.includes('extra')) return 'market';
 
   if (p.subcategoria || p.subCategory || p.familia || p.codigo_ean || p.ean) return 'market';
 
   const n = normalizarTextoCatalogo(p.nombre || '');
-  if (n.includes('miel') || n.includes('huevo') || n.includes('maple')) return 'market';
+  if (n.includes('huevo') || n.includes('maple')) return 'huevos';
+  if (n.includes('miel')) return 'market';
 
   const frutasConocidas = ['palta', 'manzana', 'banana', 'naranja', 'limon', 'durazno', 'pomelo', 'uva', 'arandano', 'pera', 'frutilla', 'mandarina', 'kiwi', 'ciruela', 'melon', 'sandia'];
   if (frutasConocidas.some(f => n.includes(f))) return 'frutas';
@@ -913,6 +917,8 @@ const ICONOS_POR_FAMILIA = {
   'todas': 'grid-outline',
   'frutas': 'nutrition-outline',
   'verduras': 'leaf-outline',
+  'huevos': 'egg-outline',
+  'market': 'storefront-outline',
   'almacen': 'basket-outline',
   'bebidas': 'wine-outline',
   'galletitas': 'cafe-outline',
@@ -937,6 +943,7 @@ function iconoDeFamilia(nombre) {
 function determinarFamiliaProducto(p, categoriaBase) {
   if (categoriaBase === 'frutas') return 'Frutas';
   if (categoriaBase === 'verduras') return 'Verduras';
+  if (categoriaBase === 'huevos') return 'Huevos';
 
   const rawOriginal = String(p.familia || p.subcategoria || p.subCategory || '').trim();
   if (rawOriginal) {
@@ -1000,7 +1007,7 @@ function construirTituloYSubtitulo(p, familia) {
 }
 
 function actualizarProductos(productosData) {
-  PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'market': [] };
+  PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'huevos': [], 'market': [] };
 
   productosData.forEach((p) => {
     if (p.activo === false) return;
@@ -1617,16 +1624,32 @@ function renderCombos() {
     }).join('');
 }
 
+const SECCIONES_PRINCIPALES = [
+    { id: 'frutas', label: 'Frutas', icon: 'nutrition-outline', foto: 'img/categorias/frutas.webp' },
+    { id: 'verduras', label: 'Verduras', icon: 'leaf-outline', foto: 'img/categorias/verduras.webp' },
+    { id: 'huevos', label: 'Huevos', icon: 'egg-outline', foto: 'img/categorias/huevos.webp' },
+    { id: 'market', label: 'Market', icon: 'storefront-outline', foto: 'img/categorias/market.webp' }
+];
+
+function obtenerSeccionesPrincipales() {
+    return SECCIONES_PRINCIPALES.map(sec => ({
+        ...sec,
+        items: PRODUCTS.individual[sec.id] || []
+    }));
+}
+
 function obtenerTodosLosProductos() {
     return [
         ...(PRODUCTS.individual.frutas || []),
         ...(PRODUCTS.individual.verduras || []),
+        ...(PRODUCTS.individual.huevos || []),
         ...(PRODUCTS.individual.market || [])
     ];
 }
 
 function obtenerFamiliasDinamicas() {
-    const all = obtenerTodosLosProductos();
+    // Las familias/subcategorías se usan SOLO dentro de Market
+    const marketItems = PRODUCTS.individual.market || [];
     const mapa = new Map();
 
     // Respetar orden de subcategorias si viene del dashboard, y sumar dinámicamente cualquier otra con productos
@@ -1637,25 +1660,18 @@ function obtenerFamiliasDinamicas() {
         }
     });
 
-    all.forEach(p => {
+    marketItems.forEach(p => {
         const fam = p.familia || 'Almacén';
         const key = normalizarTextoCatalogo(fam);
         if (!mapa.has(key)) {
-            mapa.set(key, { id: fam, label: fam, categoria: p.categoria, items: [], foto: '' });
+            mapa.set(key, { id: fam, label: fam, categoria: 'market', items: [], foto: '' });
         }
         const entry = mapa.get(key);
         entry.items.push(p);
         if (!entry.foto && p.foto) entry.foto = p.foto;
     });
 
-    // Solo devolver familias/categorías que tengan productos activos
-    const activas = Array.from(mapa.values()).filter(f => f.items.length > 0);
-    // Ordenar: Frutas, Verduras, luego Market (en el orden recibido)
-    activas.sort((a, b) => {
-        const prio = (x) => (x.id === 'Frutas' ? 0 : (x.id === 'Verduras' ? 1 : 2));
-        return prio(a) - prio(b);
-    });
-    return activas;
+    return Array.from(mapa.values()).filter(f => f.items.length > 0);
 }
 
 function toggleSidebarMobile() {
@@ -1675,6 +1691,7 @@ function closeSidebarMobile() {
 
 function volverAInicio() {
     activeView = 'home';
+    activeSection = 'Todas';
     activeFamily = 'Todas';
     const appShell = document.getElementById('app-shell');
     const homeView = document.getElementById('home-view');
@@ -1693,8 +1710,21 @@ function volverAInicio() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function mostrarVistaCategoria(fam, limpiarBusqueda = true) {
+function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
     activeView = 'category';
+    if (sec !== null) {
+        activeSection = sec || 'Todas';
+    } else if (!fam || fam === 'Todas') {
+        activeSection = 'Todas';
+    } else {
+        const norm = normalizarTextoCatalogo(fam);
+        if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+            activeSection = norm;
+            fam = 'Todas';
+        } else {
+            activeSection = 'market';
+        }
+    }
     activeFamily = fam || 'Todas';
     if (limpiarBusqueda) {
         catalogSearchTerm = '';
@@ -1720,8 +1750,18 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true) {
     updateSummary();
 }
 
+function entrarSeccion(secId) {
+    mostrarVistaCategoria('Todas', true, secId || 'Todas');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function entrarCategoria(fam) {
-    mostrarVistaCategoria(fam, true);
+    const norm = normalizarTextoCatalogo(fam);
+    if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+        entrarSeccion(norm);
+        return;
+    }
+    mostrarVistaCategoria(fam, true, fam && fam !== 'Todas' ? 'market' : 'Todas');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1771,36 +1811,42 @@ function renderSidebarDynamic() {
     const nav = document.getElementById('sidebar-dynamic-nav');
     if (!nav) return;
 
-    const familias = obtenerFamiliasDinamicas();
-    const huertaFams = familias.filter(f => f.categoria === 'frutas' || f.categoria === 'verduras');
-    const marketFams = familias.filter(f => f.categoria !== 'frutas' && f.categoria !== 'verduras');
+    const secciones = obtenerSeccionesPrincipales();
+    const secPrincipales = secciones.filter(s => s.id !== 'market');
+    const marketSec = secciones.find(s => s.id === 'market');
+    const marketFams = obtenerFamiliasDinamicas();
 
     let html = `
         <button type="button" class="sidebar-link ${activeView === 'home' ? 'active' : ''}" onclick="volverAInicio()">
             <ion-icon name="home-outline"></ion-icon>
             <span>Inicio</span>
         </button>
-        <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarCategoria('Todas')">
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'Todas' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarSeccion('Todas')">
             <ion-icon name="grid-outline"></ion-icon>
             <span>Todo el catálogo</span>
         </button>
     `;
 
-    if (huertaFams.length > 0) {
-        html += `<div class="sidebar-group-title">Huerta fresca</div>`;
-        html += huertaFams.map(f => `
-            <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
-                <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
-                <span>${f.label}</span>
-                <small class="sidebar-count">${f.items.length}</small>
-            </button>
-        `).join('');
-    }
+    html += `<div class="sidebar-group-title">Categorías</div>`;
+    html += secPrincipales.map(s => `
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === s.id ? 'active' : ''}" onclick="entrarSeccion('${s.id}')">
+            <ion-icon name="${s.icon}"></ion-icon>
+            <span>${s.label}</span>
+            <small class="sidebar-count">${s.items.length}</small>
+        </button>
+    `).join('');
 
+    html += `<div class="sidebar-group-title">Market</div>`;
+    html += `
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'market' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarSeccion('market')">
+            <ion-icon name="storefront-outline"></ion-icon>
+            <span>Todo Market</span>
+            <small class="sidebar-count">${marketSec ? marketSec.items.length : 0}</small>
+        </button>
+    `;
     if (marketFams.length > 0) {
-        html += `<div class="sidebar-group-title">Market</div>`;
         html += marketFams.map(f => `
-            <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
+            <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'market' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
                 <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
                 <span>${f.label}</span>
                 <small class="sidebar-count">${f.items.length}</small>
@@ -1815,33 +1861,17 @@ function renderCategoryCards() {
     const grid = document.getElementById('category-cards-grid');
     if (!grid) return;
 
-    const familias = obtenerFamiliasDinamicas();
-    if (familias.length === 0) {
-        if (!preciosCargadosOk && grid.querySelector('.skeleton-card')) return;
-        grid.innerHTML = '<p class="empty-msg">Cargando categorías...</p>';
-        return;
-    }
-
-    grid.innerHTML = familias.map(f => {
-        const icon = iconoDeFamilia(f.id);
-        const media = f.foto
-            ? `<img src="${f.foto}" alt="${f.label}" width="400" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="cat-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-               <div class="cat-card-placeholder" style="display:none;"><ion-icon name="${icon}"></ion-icon></div>`
-            : `<div class="cat-card-placeholder"><ion-icon name="${icon}"></ion-icon></div>`;
-
-        return `
-            <button type="button" class="category-photo-card" onclick="entrarCategoria('${f.id}')">
-                <div class="cat-card-media">
-                    ${media}
-                    <span class="cat-card-icon-badge"><ion-icon name="${icon}"></ion-icon></span>
-                </div>
-                <div class="cat-card-info">
-                    <strong>${f.label}</strong>
-                    <span>${f.items.length} productos</span>
-                </div>
-            </button>
-        `;
-    }).join('');
+    const secciones = obtenerSeccionesPrincipales();
+    grid.innerHTML = secciones.map(s => `
+        <button type="button" class="category-photo-card" onclick="entrarSeccion('${s.id}')">
+            <div class="cat-card-media">
+                <img src="${s.foto}" alt="${s.label}" width="400" height="400" loading="eager" decoding="async" class="cat-card-img">
+            </div>
+            <div class="cat-card-info">
+                <strong>${s.label}</strong>
+            </div>
+        </button>
+    `).join('');
 }
 
 let activeBannerIdx = 0;
@@ -2006,19 +2036,19 @@ function renderHomeCategoryRows() {
     const container = document.getElementById('home-category-rows');
     if (!container) return;
 
-    const familias = obtenerFamiliasDinamicas();
-    if (familias.length === 0) {
+    const secciones = obtenerSeccionesPrincipales().filter(s => s.items.length > 0);
+    if (secciones.length === 0) {
         container.innerHTML = '';
         return;
     }
 
-    container.innerHTML = familias.map(f => {
-        const items = f.items.slice(0, 8);
+    container.innerHTML = secciones.map(s => {
+        const items = s.items.slice(0, 8);
         return `
-            <section class="home-cat-row-section" aria-label="${f.label}">
+            <section class="home-cat-row-section" aria-label="${s.label}">
                 <div class="section-title-row">
-                    <h2><ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon> ${f.label}</h2>
-                    <button type="button" class="link-ver-todo" onclick="entrarCategoria('${f.id}')">Ver todo (${f.items.length}) →</button>
+                    <h2><ion-icon name="${s.icon}"></ion-icon> ${s.label}</h2>
+                    <button type="button" class="link-ver-todo" onclick="entrarSeccion('${s.id}')">Ver todo (${s.items.length}) →</button>
                 </div>
                 <div class="home-products-scroll-row">
                     ${items.map(renderCardProducto).join('')}
@@ -2031,9 +2061,17 @@ function renderHomeCategoryRows() {
 function renderFamilyChips() {
     const container = document.getElementById('family-chips-container');
     if (!container) return;
+    const stickyWrap = container.parentElement;
 
+    if (activeSection !== 'market') {
+        if (stickyWrap) stickyWrap.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    if (stickyWrap) stickyWrap.style.display = '';
     const familias = obtenerFamiliasDinamicas();
-    const visibles = [{ id: 'Todas', label: 'Todo' }, ...familias];
+    const visibles = [{ id: 'Todas', label: 'Todo Market' }, ...familias];
     if (activeFamily !== 'Todas' && !familias.some(f => f.id === activeFamily)) {
         activeFamily = 'Todas';
     }
@@ -2054,7 +2092,7 @@ function renderFamilyChips() {
 }
 
 function switchFamily(fam) {
-    mostrarVistaCategoria(fam, true);
+    mostrarVistaCategoria(fam, true, 'market');
 }
 
 function renderCardProducto(prod) {
@@ -2136,7 +2174,11 @@ function renderCustomProducts() {
     const q = normalizarTextoCatalogo(catalogSearchTerm);
     let filtrados = all;
 
-    if (activeFamily && activeFamily !== 'Todas') {
+    if (!q && activeSection && activeSection !== 'Todas') {
+        filtrados = filtrados.filter(p => p.categoria === activeSection);
+    }
+
+    if (!q && activeSection === 'market' && activeFamily && activeFamily !== 'Todas') {
         filtrados = filtrados.filter(p => p.familia === activeFamily);
     }
 
@@ -2147,12 +2189,19 @@ function renderCustomProducts() {
         });
     }
 
+    const secObj = SECCIONES_PRINCIPALES.find(s => s.id === activeSection);
     const titleEl = document.getElementById('active-category-title');
     const countEl = document.getElementById('active-category-count');
     if (titleEl) {
-        titleEl.textContent = q
-            ? `Resultados para "${catalogSearchTerm.trim()}"`
-            : (activeFamily === 'Todas' ? 'Todos los productos' : activeFamily);
+        if (q) {
+            titleEl.textContent = `Resultados para "${catalogSearchTerm.trim()}"`;
+        } else if (activeSection === 'market') {
+            titleEl.textContent = activeFamily === 'Todas' ? 'Market' : `Market · ${activeFamily}`;
+        } else if (secObj) {
+            titleEl.textContent = secObj.label;
+        } else {
+            titleEl.textContent = 'Todos los productos';
+        }
     }
     if (countEl) {
         countEl.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'producto' : 'productos'}`;
@@ -2163,7 +2212,7 @@ function renderCustomProducts() {
         return;
     }
 
-    if (activeFamily === 'Todas' && !q) {
+    if (!q && activeSection === 'market' && activeFamily === 'Todas') {
         const familiasDinamicas = obtenerFamiliasDinamicas();
         const htmlPorFamilia = familiasDinamicas.map(famObj => {
             const items = filtrados.filter(p => p.familia === famObj.id);
@@ -2181,6 +2230,23 @@ function renderCustomProducts() {
             `;
         }).join('');
         container.innerHTML = htmlPorFamilia;
+    } else if (!q && activeSection === 'Todas') {
+        const htmlPorSeccion = obtenerSeccionesPrincipales().map(sec => {
+            const items = filtrados.filter(p => p.categoria === sec.id);
+            if (items.length === 0) return '';
+            return `
+                <div class="family-section" id="seccion-${sec.id}">
+                    <div class="family-section-header">
+                        <h3><ion-icon name="${sec.icon}"></ion-icon> ${sec.label}</h3>
+                        <span class="family-section-count">${items.length}</span>
+                    </div>
+                    <div class="market-products-grid">
+                        ${items.map(renderCardProducto).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        container.innerHTML = htmlPorSeccion;
     } else {
         container.innerHTML = `
             <div class="market-products-grid">

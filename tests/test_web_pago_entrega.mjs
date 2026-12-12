@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v98 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v98"), "sw.js debe tener cache v98");
-  assert(swCode.includes("style.css?v=71.0"), "sw.js debe cachear style.css?v=71.0");
-  assert(swCode.includes("script.js?v=72.0"), "sw.js debe cachear script.js?v=72.0");
+test("sw.js tiene versión huerta-urbana-static-v99 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v99"), "sw.js debe tener cache v99");
+  assert(swCode.includes("style.css?v=72.0"), "sw.js debe cachear style.css?v=72.0");
+  assert(swCode.includes("script.js?v=73.0"), "sw.js debe cachear script.js?v=73.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=71.0"), "index.html debe usar style.css?v=71.0");
-  assert(htmlCode.includes("script.js?v=72.0"), "index.html debe usar script.js?v=72.0");
+  assert(htmlCode.includes("style.css?v=72.0"), "index.html debe usar style.css?v=72.0");
+  assert(htmlCode.includes("script.js?v=73.0"), "index.html debe usar script.js?v=73.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=71.0"), "terminos.html debe usar style.css?v=71.0");
-  assert(privacidadCode.includes("style.css?v=71.0"), "privacidad.html debe usar style.css?v=71.0");
+  assert(terminosCode.includes("style.css?v=72.0"), "terminos.html debe usar style.css?v=72.0");
+  assert(privacidadCode.includes("style.css?v=72.0"), "privacidad.html debe usar style.css?v=72.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -544,16 +544,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
       activo: true
     });
   }
-  fakeProductos.push({
-    id: 'beb-1',
-    nombre: 'Agua Mineral 2L',
-    seccion: 'market',
-    familia: 'Bebidas',
-    precio: 1800,
-    disponible: 10,
-    unidad: 'unidad',
-    activo: true
-  });
+  fakeProductos.push(
+    { id: 'fru-1', nombre: 'Banana', seccion: 'frutas', familia: 'Banana', precio: 2200, disponible: 5, unidad: 'kg', activo: true },
+    { id: 'ver-1', nombre: 'Papa', seccion: 'verduras', familia: 'Papa', precio: 1400, disponible: 5, unidad: 'kg', activo: true },
+    { id: 'hue-1', nombre: 'Huevos blancos', seccion: 'conservas', familia: 'Huevos blancos', precio: 3500, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'beb-1', nombre: 'Agua Mineral 2L', seccion: 'market', familia: 'Bebidas', precio: 1800, disponible: 10, unidad: 'unidad', activo: true }
+  );
 
   vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({
     success: true,
@@ -561,12 +557,17 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
     productos: fakeProductos
   })})`, ctx);
 
-  assert(catGridEl.innerHTML.includes('category-photo-card'), "Debe renderizar tarjetas .category-photo-card en #category-cards-grid");
-  assert(catGridEl.innerHTML.includes('Almacén') && catGridEl.innerHTML.includes('Bebidas'), "Debe mostrar las categorías Almacén y Bebidas");
+  const tarjetasCat = (catGridEl.innerHTML.match(/class="category-photo-card"/g) || []).length;
+  assert.strictEqual(tarjetasCat, 4, "El inicio debe mostrar exactamente 4 categorías (Frutas, Verduras, Huevos, Market)");
+  assert(catGridEl.innerHTML.includes('img/categorias/frutas.webp') && catGridEl.innerHTML.includes('img/categorias/verduras.webp') && catGridEl.innerHTML.includes('img/categorias/huevos.webp') && catGridEl.innerHTML.includes('img/categorias/market.webp'), "Cada categoría debe usar su foto general webp en img/categorias/");
+  assert(catGridEl.innerHTML.includes('Frutas') && catGridEl.innerHTML.includes('Verduras') && catGridEl.innerHTML.includes('Huevos') && catGridEl.innerHTML.includes('Market'), "Debe mostrar las 4 categorías: Frutas, Verduras, Huevos y Market");
+  assert(!catGridEl.innerHTML.includes('Huevos blancos'), "Huevos blancos NO debe aparecer como categoría");
   assert(offersSecEl.style.display === 'block' && offersGridEl.innerHTML.includes('offer-badge-pct'), "Debe mostrar sección Ofertas con descuento cuando hay rebajas");
-  assert(catRowsEl.innerHTML.includes('Ver todo (10)') && catRowsEl.innerHTML.includes('home-products-scroll-row'), "Debe renderizar filas por categoría con botón Ver todo");
-  const cardsEnAlmacen = (catRowsEl.innerHTML.split('Ver todo (10)')[1].split('Ver todo (1)')[0].match(/class="market-product-card/g) || []).length;
-  assert.strictEqual(cardsEnAlmacen, 8, "Cada fila del inicio debe mostrar hasta 8 productos");
+  assert(catRowsEl.innerHTML.includes('Ver todo (11)') && catRowsEl.innerHTML.includes('home-products-scroll-row'), "Debe renderizar filas por sección con botón Ver todo");
+  const cardsEnMarket = (catRowsEl.innerHTML.split('Ver todo (11)')[1].match(/class="market-product-card/g) || []).length;
+  assert.strictEqual(cardsEnMarket, 8, "Cada fila del inicio debe mostrar hasta 8 productos");
+  assert(htmlCode.includes('<span>Volver</span>'), "La vista de categoría debe tener el botón Volver");
+  assert(!/\.category-cards-grid\s*\{[^}]*repeat\(2/.test(styleCode) && styleCode.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'), "Las 4 categorías deben entrar en una fila también en celular");
 });
 
 console.log("\n==================================================================");
