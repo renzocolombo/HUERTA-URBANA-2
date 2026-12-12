@@ -4740,12 +4740,12 @@ header#header.app-topbar .grid-item-shipping {
 /* Sidebar lateral dinámico */
 .app-sidebar {
     position: sticky;
-    top: 122px;
+    top: calc(var(--hu-header-h, 118px) + 16px);
     background: var(--hu-surface-cream);
     border: 1px solid var(--hu-border);
     border-radius: var(--hu-radius-card);
     padding: 14px 10px;
-    max-height: calc(100vh - 138px);
+    max-height: calc(100vh - var(--hu-header-h, 118px) - 28px);
     overflow-y: auto;
 }
 
@@ -5588,8 +5588,8 @@ header#header.app-topbar .grid-item-shipping {
 /* Carrito flotante al costado derecho (fijo al scrollear, scroll interno si es largo) */
 .floating-cart-panel {
     position: sticky;
-    top: 122px;
-    max-height: calc(100vh - 138px);
+    top: calc(var(--hu-header-h, 118px) + 16px);
+    max-height: calc(100vh - var(--hu-header-h, 118px) - 28px);
     background: var(--hu-surface);
     border: 1px solid var(--hu-border);
     border-radius: 20px;
@@ -6402,6 +6402,7 @@ header#header.app-topbar .grid-item-shipping {
 .home-custom-order-section {
     background: transparent;
     color: var(--hu-text);
+    margin-top: 18px;
     padding: 12px 0 8px;
     display: flex;
     flex-direction: column;
@@ -6456,6 +6457,14 @@ header#header.app-topbar .grid-item-shipping {
     align-items: center;
     text-align: center;
     box-shadow: 0 10px 26px rgba(27, 138, 62, 0.08);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.custom-order-card:hover {
+    transform: translateY(-4px) scale(1.015);
+    background: #f4fbf6;
+    border-color: var(--hu-primary, #1b8a3e);
+    box-shadow: 0 14px 32px rgba(27, 138, 62, 0.14);
 }
 
 .custom-order-card-icon {

@@ -421,19 +421,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v105 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v105"), "sw.js debe tener cache v105");
-  assert(swCode.includes("style.css?v=77.0"), "sw.js debe cachear style.css?v=77.0");
-  assert(swCode.includes("script.js?v=78.0"), "sw.js debe cachear script.js?v=78.0");
+test("sw.js tiene versión huerta-urbana-static-v106 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v106"), "sw.js debe tener cache v106");
+  assert(swCode.includes("style.css?v=78.0"), "sw.js debe cachear style.css?v=78.0");
+  assert(swCode.includes("script.js?v=79.0"), "sw.js debe cachear script.js?v=79.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=77.0"), "index.html debe usar style.css?v=77.0");
-  assert(htmlCode.includes("script.js?v=78.0"), "index.html debe usar script.js?v=78.0");
+  assert(htmlCode.includes("style.css?v=78.0"), "index.html debe usar style.css?v=78.0");
+  assert(htmlCode.includes("script.js?v=79.0"), "index.html debe usar script.js?v=79.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=77.0"), "terminos.html debe usar style.css?v=77.0");
-  assert(privacidadCode.includes("style.css?v=77.0"), "privacidad.html debe usar style.css?v=77.0");
+  assert(terminosCode.includes("style.css?v=78.0"), "terminos.html debe usar style.css?v=78.0");
+  assert(privacidadCode.includes("style.css?v=78.0"), "privacidad.html debe usar style.css?v=78.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -573,6 +573,8 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('<span>Volver</span>'), "La vista de categoría debe tener el botón Volver");
   assert(!/\.category-cards-grid\s*\{[^}]*repeat\(2/.test(styleCode) && styleCode.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'), "Las 4 categorías deben entrar en una fila también en celular");
   assert(scriptCode.includes("esModoVistaPrevia") && scriptCode.includes("market-proximamente-pill"), "Sin stock debe ocultarse al público y mostrarse como Próximamente en vista previa");
+  assert(scriptCode.includes("sincronizarAlturaHeader") && styleCode.includes("calc(var(--hu-header-h, 118px) + 16px)"), "Carrito y sidebar deben calcular su top dinámico con la altura real del header + 16 px");
+  assert(styleCode.includes(".custom-order-card:hover"), "Las tarjetas de Hacenos tu pedido deben tener hover con elevación y fondo verde suave");
 });
 
 test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {
