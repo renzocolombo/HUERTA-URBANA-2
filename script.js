@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=93');
+  navigator.serviceWorker.register('sw.js?v=94');
 }
 
 // Constantes y estado de método de pago
@@ -223,7 +223,11 @@ const ENVIO_GRATIS_DESDE = 60000;
 let costoEnvioConfig = COSTO_ENVIO;
 let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
 let bannersCatalogo = [];
+let seccionesDashboard = [];
+let subcategoriasDashboard = [];
 let activeFamily = 'Todas';
+let activeView = 'home'; // 'home' | 'category' | 'checkout'
+let floatingCartMinimized = false;
 let catalogSearchTerm = '';
 let cart = {};
 try {
@@ -655,6 +659,12 @@ async function cargarPrecios(force = false) {
       if (Array.isArray(data.banners)) {
         bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
       }
+      if (Array.isArray(data.secciones)) {
+        seccionesDashboard = data.secciones;
+      }
+      if (Array.isArray(data.subcategorias)) {
+        subcategoriasDashboard = data.subcategorias;
+      }
       if (data.productos) actualizarProductos(data.productos);
       if (data.combos) actualizarCombos(data.combos);
       actualizarTextos();
@@ -764,30 +774,59 @@ function determinarCategoria(p) {
   return 'verduras';
 }
 
+const ICONOS_POR_FAMILIA = {
+  'todas': 'grid-outline',
+  'frutas': 'nutrition-outline',
+  'verduras': 'leaf-outline',
+  'almacen': 'basket-outline',
+  'bebidas': 'wine-outline',
+  'galletitas': 'cafe-outline',
+  'snacks': 'sparkles-outline',
+  'limpieza': 'water-outline',
+  'higiene personal': 'heart-outline'
+};
+
+function iconoDeFamilia(nombre) {
+  const k = normalizarTextoCatalogo(nombre);
+  if (ICONOS_POR_FAMILIA[k]) return ICONOS_POR_FAMILIA[k];
+  if (k.includes('fruta')) return 'nutrition-outline';
+  if (k.includes('verdura')) return 'leaf-outline';
+  if (k.includes('bebida')) return 'wine-outline';
+  if (k.includes('galletit')) return 'cafe-outline';
+  if (k.includes('snack')) return 'sparkles-outline';
+  if (k.includes('limpieza')) return 'water-outline';
+  if (k.includes('higiene')) return 'heart-outline';
+  return 'pricetag-outline';
+}
+
 function determinarFamiliaProducto(p, categoriaBase) {
   if (categoriaBase === 'frutas') return 'Frutas';
   if (categoriaBase === 'verduras') return 'Verduras';
 
-  const rawFam = normalizarTextoCatalogo(p.familia || p.subcategoria || p.subCategory || p.categoria || '');
+  const rawOriginal = String(p.familia || p.subcategoria || p.subCategory || '').trim();
+  if (rawOriginal) {
+    return rawOriginal.charAt(0).toUpperCase() + rawOriginal.slice(1);
+  }
+
+  const rawFam = normalizarTextoCatalogo(p.categoria || '');
   const n = normalizarTextoCatalogo(p.nombre || '');
   const fuente = rawFam + ' ' + n;
 
-  if (rawFam.includes('bebida') || /\b(coca|pepsi|sprite|fanta|agua|soda|jugo|gaseosa|cerveza|vino|fernet|levite|aquarius|cepita|baggio)\b/.test(fuente)) {
+  if (/\b(coca|pepsi|sprite|fanta|agua|soda|jugo|gaseosa|cerveza|vino|fernet|levite|aquarius|cepita|baggio)\b/.test(fuente)) {
     return 'Bebidas';
   }
-  if (rawFam.includes('galletit') || /\b(galletit|oreo|chocolinas|pepitos|sonrisas|rumba|traviata|criollitas|bizcocho|vainilla|oblea)\b/.test(fuente)) {
+  if (/\b(galletit|oreo|chocolinas|pepitos|sonrisas|rumba|traviata|criollitas|bizcocho|vainilla|oblea)\b/.test(fuente)) {
     return 'Galletitas';
   }
-  if (rawFam.includes('snack') || /\b(snack|papas fritas|lays|doritos|cheetos|mani|nachos|palitos|tutuca|barrita|frutos secos|mix)\b/.test(fuente)) {
+  if (/\b(snack|papas fritas|lays|doritos|cheetos|mani|nachos|palitos|tutuca|barrita|frutos secos|mix)\b/.test(fuente)) {
     return 'Snacks';
   }
-  if (rawFam.includes('limpieza') || /\b(limpieza|detergente|lavandina|desinfectante|suavizante|limpiador|esponja|cif|ayudin|ala|skip|ariel)\b/.test(fuente)) {
+  if (/\b(limpieza|detergente|lavandina|desinfectante|suavizante|limpiador|esponja|cif|ayudin|ala|skip|ariel)\b/.test(fuente)) {
     return 'Limpieza';
   }
-  if (rawFam.includes('higiene') || /\b(higiene|shampoo|acondicionador|desodorante|pasta dental|cepillo|jabon de tocador|papel higienico|pañuelo|toallita|crema)\b/.test(fuente)) {
+  if (/\b(higiene|shampoo|acondicionador|desodorante|pasta dental|cepillo|jabon de tocador|papel higienico|pañuelo|toallita|crema)\b/.test(fuente)) {
     return 'Higiene personal';
   }
-  // Cualquier otro producto (incluyendo antiguos Enlatados, Lácteos, Otros, Almacén) va a Almacén
   return 'Almacén';
 }
 
@@ -853,7 +892,7 @@ function actualizarProductos(productosData) {
       marca: String(p.marca || '').trim(),
       variedad: String(p.variedad || '').trim(),
       contenido: String(p.contenido || '').trim(),
-      foto: String(p.foto || p.imagen || p.img || '').trim(),
+      foto: String(p.foto || p.foto_url || p.imagen || p.img || '').trim(),
       disponible,
       name: titulo,
       subtituloTipo: subtitulo,
@@ -867,6 +906,8 @@ function actualizarProductos(productosData) {
     });
   });
 
+  renderSidebarDynamic();
+  renderCategoryCards();
   renderFamilyChips();
   renderCustomProducts();
 }
@@ -939,6 +980,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         searchInput.addEventListener('input', (e) => {
             catalogSearchTerm = e.target.value || '';
             if (searchClear) searchClear.style.display = catalogSearchTerm.trim() ? 'flex' : 'none';
+            if (catalogSearchTerm.trim()) {
+                mostrarVistaCategoria('Todas', false);
+            } else if (activeView === 'category' && activeFamily === 'Todas') {
+                volverAInicio();
+                return;
+            }
             renderCustomProducts();
         });
     }
@@ -947,12 +994,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             searchInput.value = '';
             catalogSearchTerm = '';
             searchClear.style.display = 'none';
-            renderCustomProducts();
+            volverAInicio();
             searchInput.focus();
         });
     }
 
     renderBanners();
+    renderSidebarDynamic();
+    renderCategoryCards();
     renderFamilyChips();
 
     // Corrección automática de desfasaje de scroll en carga inicial (v50.0)
@@ -1422,6 +1471,219 @@ function obtenerTodosLosProductos() {
     ];
 }
 
+function obtenerFamiliasDinamicas() {
+    const all = obtenerTodosLosProductos();
+    const mapa = new Map();
+
+    // Respetar orden de subcategorias si viene del dashboard, y sumar dinámicamente cualquier otra con productos
+    subcategoriasDashboard.forEach(sub => {
+        const key = normalizarTextoCatalogo(sub);
+        if (key && !mapa.has(key)) {
+            mapa.set(key, { id: sub, label: sub, categoria: 'market', items: [], foto: '' });
+        }
+    });
+
+    all.forEach(p => {
+        const fam = p.familia || 'Almacén';
+        const key = normalizarTextoCatalogo(fam);
+        if (!mapa.has(key)) {
+            mapa.set(key, { id: fam, label: fam, categoria: p.categoria, items: [], foto: '' });
+        }
+        const entry = mapa.get(key);
+        entry.items.push(p);
+        if (!entry.foto && p.foto) entry.foto = p.foto;
+    });
+
+    // Solo devolver familias/categorías que tengan productos activos
+    const activas = Array.from(mapa.values()).filter(f => f.items.length > 0);
+    // Ordenar: Frutas, Verduras, luego Market (en el orden recibido)
+    activas.sort((a, b) => {
+        const prio = (x) => (x.id === 'Frutas' ? 0 : (x.id === 'Verduras' ? 1 : 2));
+        return prio(a) - prio(b);
+    });
+    return activas;
+}
+
+function toggleSidebarMobile() {
+    const sidebar = document.getElementById('sidebar-menu');
+    const overlay = document.getElementById('sidebar-overlay');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (overlay) overlay.classList.toggle('open', isOpen);
+}
+
+function closeSidebarMobile() {
+    const sidebar = document.getElementById('sidebar-menu');
+    const overlay = document.getElementById('sidebar-overlay');
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+}
+
+function volverAInicio() {
+    activeView = 'home';
+    activeFamily = 'Todas';
+    const appShell = document.getElementById('app-shell');
+    const homeView = document.getElementById('home-view');
+    const catView = document.getElementById('personalizado');
+    const checkoutView = document.getElementById('formulario');
+    if (appShell) appShell.style.display = '';
+    if (homeView) homeView.style.display = '';
+    if (catView) catView.style.display = 'none';
+    if (checkoutView) checkoutView.style.display = 'none';
+    closeSidebarMobile();
+    renderSidebarDynamic();
+    updateSummary();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function mostrarVistaCategoria(fam, limpiarBusqueda = true) {
+    activeView = 'category';
+    activeFamily = fam || 'Todas';
+    if (limpiarBusqueda) {
+        catalogSearchTerm = '';
+        const searchInput = document.getElementById('catalog-search-input');
+        const searchClear = document.getElementById('catalog-search-clear');
+        if (searchInput) searchInput.value = '';
+        if (searchClear) searchClear.style.display = 'none';
+    }
+    const appShell = document.getElementById('app-shell');
+    const homeView = document.getElementById('home-view');
+    const catView = document.getElementById('personalizado');
+    const checkoutView = document.getElementById('formulario');
+    if (appShell) appShell.style.display = '';
+    if (homeView) homeView.style.display = 'none';
+    if (catView) catView.style.display = '';
+    if (checkoutView) checkoutView.style.display = 'none';
+    closeSidebarMobile();
+    renderSidebarDynamic();
+    renderFamilyChips();
+    renderCustomProducts();
+    updateSummary();
+}
+
+function entrarCategoria(fam) {
+    mostrarVistaCategoria(fam, true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function mostrarPantallaCheckout() {
+    activeView = 'checkout';
+    const appShell = document.getElementById('app-shell');
+    const checkoutView = document.getElementById('formulario');
+    const mobileBubble = document.getElementById('mobile-cart-bubble');
+    if (appShell) appShell.style.display = 'none';
+    if (mobileBubble) mobileBubble.style.display = 'none';
+    if (checkoutView) {
+        checkoutView.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+function volverAlCatalogo() {
+    if (activeFamily && activeFamily !== 'Todas') {
+        mostrarVistaCategoria(activeFamily, false);
+    } else {
+        volverAInicio();
+    }
+}
+
+function toggleFloatingCart() {
+    const panel = document.getElementById('floating-cart-panel');
+    const icon = document.getElementById('floating-cart-toggle-icon');
+    floatingCartMinimized = !floatingCartMinimized;
+    if (panel) {
+        panel.classList.toggle('is-minimized', floatingCartMinimized);
+        panel.classList.remove('mobile-open');
+    }
+    if (icon) {
+        icon.setAttribute('name', floatingCartMinimized ? 'chevron-up-outline' : 'chevron-down-outline');
+    }
+}
+
+function abrirCarritoMobile() {
+    const panel = document.getElementById('floating-cart-panel');
+    if (!panel) return;
+    floatingCartMinimized = false;
+    panel.classList.remove('is-minimized');
+    panel.classList.toggle('mobile-open');
+}
+
+function renderSidebarDynamic() {
+    const nav = document.getElementById('sidebar-dynamic-nav');
+    if (!nav) return;
+
+    const familias = obtenerFamiliasDinamicas();
+    const huertaFams = familias.filter(f => f.categoria === 'frutas' || f.categoria === 'verduras');
+    const marketFams = familias.filter(f => f.categoria !== 'frutas' && f.categoria !== 'verduras');
+
+    let html = `
+        <button type="button" class="sidebar-link ${activeView === 'home' ? 'active' : ''}" onclick="volverAInicio()">
+            <ion-icon name="home-outline"></ion-icon>
+            <span>Inicio</span>
+        </button>
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarCategoria('Todas')">
+            <ion-icon name="grid-outline"></ion-icon>
+            <span>Todo el catálogo</span>
+        </button>
+    `;
+
+    if (huertaFams.length > 0) {
+        html += `<div class="sidebar-group-title">Huerta fresca</div>`;
+        html += huertaFams.map(f => `
+            <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
+                <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
+                <span>${f.label}</span>
+                <small class="sidebar-count">${f.items.length}</small>
+            </button>
+        `).join('');
+    }
+
+    if (marketFams.length > 0) {
+        html += `<div class="sidebar-group-title">Market</div>`;
+        html += marketFams.map(f => `
+            <button type="button" class="sidebar-link ${activeView === 'category' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
+                <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
+                <span>${f.label}</span>
+                <small class="sidebar-count">${f.items.length}</small>
+            </button>
+        `).join('');
+    }
+
+    nav.innerHTML = html;
+}
+
+function renderCategoryCards() {
+    const grid = document.getElementById('category-cards-grid');
+    if (!grid) return;
+
+    const familias = obtenerFamiliasDinamicas();
+    if (familias.length === 0) {
+        grid.innerHTML = '<p class="empty-msg">Cargando categorías...</p>';
+        return;
+    }
+
+    grid.innerHTML = familias.map(f => {
+        const icon = iconoDeFamilia(f.id);
+        const media = f.foto
+            ? `<img src="${f.foto}" alt="${f.label}" loading="lazy" referrerpolicy="no-referrer" class="cat-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="cat-card-placeholder" style="display:none;"><ion-icon name="${icon}"></ion-icon></div>`
+            : `<div class="cat-card-placeholder"><ion-icon name="${icon}"></ion-icon></div>`;
+
+        return `
+            <button type="button" class="category-photo-card" onclick="entrarCategoria('${f.id}')">
+                <div class="cat-card-media">
+                    ${media}
+                    <span class="cat-card-icon-badge"><ion-icon name="${icon}"></ion-icon></span>
+                </div>
+                <div class="cat-card-info">
+                    <strong>${f.label}</strong>
+                    <span>${f.items.length} productos</span>
+                </div>
+            </button>
+        `;
+    }).join('');
+}
+
 function renderBanners() {
     const container = document.getElementById('banners-carousel');
     const dotsContainer = document.getElementById('banners-dots');
@@ -1430,26 +1692,26 @@ function renderBanners() {
     const fallbackBanners = [
         {
             id: 'b-frescura',
-            titulo: 'Selección diaria del mercado',
-            subtitulo: 'Frutas y verduras elegidas a mano cada mañana.',
-            badge: 'Huerta Urbana',
+            titulo: 'Frutas y verduras elegidas cada mañana',
+            subtitulo: 'Calidad de huerta directo a tu casa en Pilar.',
+            badge: 'Huerta fresca',
             familia: 'Verduras',
             tema: 'verde'
         },
         {
             id: 'b-envio',
             titulo: 'Envío gratis desde $60.000',
-            subtitulo: 'Entregas programadas en Pilar en 2 turnos.',
+            subtitulo: 'Entregas programadas en 2 bloques horarios.',
             badge: 'Beneficio',
             familia: 'Frutas',
-            tema: 'dorado'
+            tema: 'lima'
         },
         {
             id: 'b-market',
-            titulo: 'Sumá almacén, bebidas y limpieza',
-            subtitulo: 'Todo tu súper fresco en un mismo pedido.',
+            titulo: 'Almacén, bebidas y más en un mismo pedido',
+            subtitulo: 'Sumá tus básicos de Market con stock en tiempo real.',
             badge: 'Market',
-            familia: 'Almacén',
+            familia: 'Todas',
             tema: 'crema'
         }
     ];
@@ -1458,13 +1720,13 @@ function renderBanners() {
 
     container.innerHTML = lista.map((b) => {
         if (b.imagen) {
-            const inner = `<img src="${b.imagen}" alt="${b.alt || 'Promoción Huerta Urbana'}" loading="lazy" class="market-banner-img">`;
+            const inner = `<img src="${b.imagen}" alt="${b.alt || 'Promoción Huerta Urbana'}" loading="lazy" referrerpolicy="no-referrer" class="market-banner-img">`;
             return b.enlace
                 ? `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide">${inner}</a>`
                 : `<div class="market-banner-slide">${inner}</div>`;
         }
         return `
-            <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="switchFamily('${b.familia || 'Todas'}')">
+            <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="entrarCategoria('${b.familia || 'Todas'}')">
                 <span class="market-banner-badge">${b.badge || 'Destacado'}</span>
                 <strong class="market-banner-title">${b.titulo}</strong>
                 <span class="market-banner-sub">${b.subtitulo}</span>
@@ -1483,15 +1745,9 @@ function renderFamilyChips() {
     const container = document.getElementById('family-chips-container');
     if (!container) return;
 
-    const all = obtenerTodosLosProductos();
-    const counts = {};
-    all.forEach(p => {
-        const fam = p.familia || 'Almacén';
-        counts[fam] = (counts[fam] || 0) + 1;
-    });
-
-    const visibles = FAMILIAS_CATALOGO.filter(f => f.id === 'Todas' || (counts[f.id] || 0) > 0);
-    if (activeFamily !== 'Todas' && !(counts[activeFamily] > 0)) {
+    const familias = obtenerFamiliasDinamicas();
+    const visibles = [{ id: 'Todas', label: 'Todo' }, ...familias];
+    if (activeFamily !== 'Todas' && !familias.some(f => f.id === activeFamily)) {
         activeFamily = 'Todas';
     }
 
@@ -1504,16 +1760,14 @@ function renderFamilyChips() {
             role="tab"
             aria-selected="${activeFamily === f.id}"
         >
-            <ion-icon name="${f.icon}"></ion-icon>
+            <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
             <span>${f.label}</span>
         </button>
     `).join('');
 }
 
 function switchFamily(fam) {
-    activeFamily = fam || 'Todas';
-    renderFamilyChips();
-    renderCustomProducts();
+    mostrarVistaCategoria(fam, true);
 }
 
 function renderCardProducto(prod) {
@@ -1525,11 +1779,10 @@ function renderCardProducto(prod) {
         ? '/kg'
         : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
 
-    const famIconObj = FAMILIAS_CATALOGO.find(f => f.id === prod.familia);
-    const placeholderIcon = famIconObj ? famIconObj.icon : 'leaf-outline';
+    const placeholderIcon = iconoDeFamilia(prod.familia);
 
     const mediaHtml = prod.foto
-        ? `<img src="${prod.foto}" alt="${prod.name}" loading="lazy" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        ? `<img src="${prod.foto}" alt="${prod.name}" loading="lazy" referrerpolicy="no-referrer" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
            <div class="market-card-placeholder" style="display:none;"><ion-icon name="${placeholderIcon}"></ion-icon></div>`
         : `<div class="market-card-placeholder"><ion-icon name="${placeholderIcon}"></ion-icon></div>`;
 
@@ -1596,21 +1849,31 @@ function renderCustomProducts() {
         });
     }
 
+    const titleEl = document.getElementById('active-category-title');
+    const countEl = document.getElementById('active-category-count');
+    if (titleEl) {
+        titleEl.textContent = q
+            ? `Resultados para "${catalogSearchTerm.trim()}"`
+            : (activeFamily === 'Todas' ? 'Todos los productos' : activeFamily);
+    }
+    if (countEl) {
+        countEl.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'producto' : 'productos'}`;
+    }
+
     if (filtrados.length === 0) {
         container.innerHTML = `<p class="empty-msg" style="padding:36px 20px;text-align:center;">No encontramos productos${q ? ` para "<strong>${catalogSearchTerm}</strong>"` : ''}.</p>`;
         return;
     }
 
     if (activeFamily === 'Todas' && !q) {
-        // Mostrar agrupado por familia (ocultando familias vacías)
-        const htmlPorFamilia = FAMILIAS_ORDEN.map(fam => {
-            const items = filtrados.filter(p => p.familia === fam);
+        const familiasDinamicas = obtenerFamiliasDinamicas();
+        const htmlPorFamilia = familiasDinamicas.map(famObj => {
+            const items = filtrados.filter(p => p.familia === famObj.id);
             if (items.length === 0) return '';
-            const famObj = FAMILIAS_CATALOGO.find(f => f.id === fam);
             return `
-                <div class="family-section" id="familia-${normalizarIdProducto(fam)}">
+                <div class="family-section" id="familia-${normalizarIdProducto(famObj.id)}">
                     <div class="family-section-header">
-                        <h3><ion-icon name="${famObj ? famObj.icon : 'leaf-outline'}"></ion-icon> ${fam}</h3>
+                        <h3><ion-icon name="${iconoDeFamilia(famObj.id)}"></ion-icon> ${famObj.label}</h3>
                         <span class="family-section-count">${items.length}</span>
                     </div>
                     <div class="market-products-grid">
@@ -1834,50 +2097,84 @@ function updateSummary() {
         }
     }
 
-    // Actualizar barra fija inferior del carrito
-    const stickyBar = document.getElementById('sticky-cart-bar');
-    const stickyCount = document.getElementById('sticky-cart-count');
-    const stickyTotal = document.getElementById('sticky-cart-total');
-    const stickyProgressText = document.getElementById('sticky-progress-text');
-    const stickyProgressFill = document.getElementById('sticky-progress-fill');
-    const stickyCheckoutBtn = document.getElementById('sticky-cart-checkout-btn');
-
-    if (stickyBar) {
-        if (cartEntries.length === 0 || estaTiendaBloqueada()) {
-            stickyBar.style.display = 'none';
-            document.body.classList.remove('has-sticky-cart');
+    // Globito de carrito en barra superior + panel flotante derecho + burbuja mobile
+    const headerBadge = document.getElementById('header-cart-badge');
+    if (headerBadge) {
+        if (cartEntries.length > 0) {
+            headerBadge.textContent = String(cartEntries.length);
+            headerBadge.style.display = 'inline-flex';
         } else {
-            stickyBar.style.display = 'flex';
-            document.body.classList.add('has-sticky-cart');
-            if (stickyCount) stickyCount.textContent = String(cartEntries.length);
-            if (stickyTotal) stickyTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+            headerBadge.style.display = 'none';
+        }
+    }
 
-            if (total < MIN_PURCHASE) {
-                const faltMin = Math.ceil(MIN_PURCHASE - total);
-                const pct = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
-                if (stickyProgressText) stickyProgressText.textContent = `Te faltan $${faltMin.toLocaleString('es-AR')} para el mínimo`;
-                if (stickyProgressFill) {
-                    stickyProgressFill.style.width = `${pct}%`;
-                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--min';
-                }
-                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = true;
-            } else if (total < envioGratisDesdeConfig) {
-                const faltEnvio = Math.ceil(envioGratisDesdeConfig - total);
-                const pct = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
-                if (stickyProgressText) stickyProgressText.textContent = `Mínimo OK ✓ · Te faltan $${faltEnvio.toLocaleString('es-AR')} para envío gratis`;
-                if (stickyProgressFill) {
-                    stickyProgressFill.style.width = `${pct}%`;
-                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--shipping';
-                }
-                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = false;
-            } else {
-                if (stickyProgressText) stickyProgressText.textContent = '¡Tenés envío GRATIS! ✓';
-                if (stickyProgressFill) {
-                    stickyProgressFill.style.width = '100%';
-                    stickyProgressFill.className = 'sticky-cart-progress-fill sticky-progress--free';
-                }
-                if (stickyCheckoutBtn) stickyCheckoutBtn.disabled = false;
-            }
+    const floatingItemsEl = document.getElementById('floating-cart-items');
+    const floatingBadge = document.getElementById('floating-cart-count-badge');
+    const floatingTotalEl = document.getElementById('floating-cart-total');
+    const floatingBtn = document.getElementById('floating-cart-checkout-btn');
+    const progressMinText = document.getElementById('progress-min-text');
+    const progressMinFill = document.getElementById('progress-min-fill');
+    const progressFreeText = document.getElementById('progress-free-text');
+    const progressFreeFill = document.getElementById('progress-free-fill');
+
+    if (floatingBadge) floatingBadge.textContent = String(cartEntries.length);
+    if (floatingTotalEl) floatingTotalEl.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+
+    if (floatingItemsEl) {
+        if (cartEntries.length === 0) {
+            floatingItemsEl.innerHTML = '<p class="floating-cart-empty">Todavía no agregaste productos.</p>';
+        } else {
+            floatingItemsEl.innerHTML = cartEntries.map(item => {
+                const qtyDisp = item.qty === 0.5 ? '0,5' : String(item.qty).replace('.', ',');
+                const sub = Math.floor(item.price * item.qty);
+                return `
+                    <div class="floating-cart-item">
+                        <div class="floating-cart-item-info">
+                            <strong>${item.name}</strong>
+                            <span>$${sub.toLocaleString('es-AR')}</span>
+                        </div>
+                        <div class="floating-cart-item-ctrl">
+                            <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="Quitar">−</button>
+                            <span>${qtyDisp}</span>
+                            <button type="button" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" aria-label="Sumar">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    const pctMin = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
+    if (progressMinFill) progressMinFill.style.width = `${pctMin}%`;
+    if (progressMinText) {
+        progressMinText.textContent = total >= MIN_PURCHASE
+            ? `Mínimo alcanzado ($${MIN_PURCHASE.toLocaleString('es-AR')}) ✓`
+            : `Te faltan $${Math.ceil(MIN_PURCHASE - total).toLocaleString('es-AR')} para el mínimo`;
+    }
+
+    const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
+    if (progressFreeFill) progressFreeFill.style.width = `${pctFree}%`;
+    if (progressFreeText) {
+        progressFreeText.textContent = total >= envioGratisDesdeConfig
+            ? '¡Envío GRATIS alcanzado! ✓'
+            : `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+    }
+
+    if (floatingBtn) {
+        floatingBtn.disabled = cartEntries.length === 0 || total < MIN_PURCHASE;
+    }
+
+    // Burbuja flotante en celular (390 px)
+    const mobileBubble = document.getElementById('mobile-cart-bubble');
+    const mobileBubbleCount = document.getElementById('mobile-bubble-count');
+    const mobileBubbleTotal = document.getElementById('mobile-bubble-total');
+    if (mobileBubble) {
+        if (estaTiendaBloqueada() || activeView === 'checkout') {
+            mobileBubble.style.display = 'none';
+        } else {
+            mobileBubble.style.display = 'inline-flex';
+            if (mobileBubbleCount) mobileBubbleCount.textContent = String(cartEntries.length);
+            if (mobileBubbleTotal) mobileBubbleTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
         }
     }
 
@@ -2358,7 +2655,7 @@ function abrirEleccionPago(origen) {
     }
 
     // Con PAGO_ONLINE_HABILITADO = false: NO aparece la pantalla de elegir pago;
-    // se abre directo el formulario con metodo_pago = METODO_PAGO_AL_RECIBIR
+    // se abre directo la pantalla aparte del formulario con metodo_pago = METODO_PAGO_AL_RECIBIR
     if (!PAGO_ONLINE_HABILITADO) {
         seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
         const cartModal = document.getElementById('cart-modal');
@@ -2366,10 +2663,7 @@ function abrirEleccionPago(origen) {
             cartModal.style.display = 'none';
         }
         document.body.style.overflow = 'auto';
-        const formSection = document.getElementById('formulario') || document.getElementById('order-form');
-        if (formSection) {
-            formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        mostrarPantallaCheckout();
         return;
     }
 
@@ -2411,10 +2705,7 @@ function cerrarEleccionPago(volverAlCarrito = true) {
 function seleccionarYContinuar(metodo) {
     seleccionarMetodoPago(metodo);
     cerrarEleccionPago(false);
-    const formSection = document.getElementById('formulario') || document.getElementById('order-form');
-    if (formSection) {
-        formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    mostrarPantallaCheckout();
 }
 
 function seleccionarMetodoPago(metodo) {
@@ -2499,6 +2790,7 @@ function closeModal() {
     renderCustomProducts();
     updateSummary();
     window.location.hash = '';
+    volverAInicio();
 }
 
 function showComboDetails(id) {
