@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=113');
+  navigator.serviceWorker.register('sw.js?v=114');
 }
 
 // Constantes y estado de método de pago
@@ -2299,9 +2299,6 @@ function renderCardProducto(prod) {
         : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`;
 
     const qtyDisplay = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
-    const stockBadge = (!sinStock && prod.disponible !== null && prod.disponible > 0 && prod.disponible <= 3)
-        ? `<span class="market-stock-badge market-stock-badge--low">Últimos ${String(prod.disponible).replace('.', ',')}</span>`
-        : '';
 
     const controlHtml = sinStock
         ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
@@ -2327,7 +2324,6 @@ function renderCardProducto(prod) {
             <div class="market-card-media">
                 ${mediaHtml}
                 ${offerBadge}
-                ${stockBadge}
             </div>
             <div class="market-card-body">
                 <h4 class="market-card-title">${prod.name}</h4>
@@ -2466,7 +2462,7 @@ function updateCustomQty(id, delta, category) {
     if (!prod) return;
 
     if (prod.disponible !== null && prod.disponible <= 0 && delta > 0) {
-        mostrarAviso('Producto sin stock por el momento');
+        mostrarAviso('No hay más unidades disponibles');
         return;
     }
 
@@ -2482,7 +2478,7 @@ function updateCustomQty(id, delta, category) {
         let nextQty = (currentQty === 0) ? min : Math.round((currentQty + step) * 100) / 100;
         if (prod.disponible !== null && nextQty > prod.disponible) {
             if (currentQty >= prod.disponible) {
-                mostrarAviso(`Stock máximo disponible: ${String(prod.disponible).replace('.', ',')}`);
+                mostrarAviso('No hay más unidades disponibles');
                 return;
             }
             nextQty = prod.disponible;
