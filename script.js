@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=115');
+  navigator.serviceWorker.register('sw.js?v=116');
 }
 
 // Constantes y estado de método de pago
@@ -1089,7 +1089,18 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'tomate cherry': 'img/productos/tomate-cherry.webp',
   'lechuga': 'img/productos/lechuga.webp',
   'rucula': 'img/productos/rucula.webp',
-  'espinaca': 'img/productos/espinaca.webp'
+  'espinaca': 'img/productos/espinaca.webp',
+  'zapallito': 'img/productos/zapallito.webp',
+  'zapallo anco': 'img/productos/zapallo-anco.webp',
+  'morron rojo': 'img/productos/morron-rojo.webp',
+  'pepino': 'img/productos/pepino.webp',
+  'choclo': 'img/productos/choclo.webp',
+  'ajo': 'img/productos/ajo.webp',
+  'huevos': 'img/productos/huevos.webp',
+  'huevos blancos': 'img/productos/huevos.webp',
+  'huevos de color': 'img/productos/huevos.webp',
+  'huevos n°1': 'img/productos/huevos.webp',
+  'huevos n 1': 'img/productos/huevos.webp'
 };
 
 function fotoLocalDeProducto(nombre) {
