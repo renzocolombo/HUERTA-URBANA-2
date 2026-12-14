@@ -421,16 +421,16 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v116 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v116"), "sw.js debe tener cache v116");
+test("sw.js tiene versión huerta-urbana-static-v117 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v117"), "sw.js debe tener cache v117");
   assert(swCode.includes("style.css?v=85.0"), "sw.js debe cachear style.css?v=85.0");
-  assert(swCode.includes("script.js?v=86.0"), "sw.js debe cachear script.js?v=86.0");
+  assert(swCode.includes("script.js?v=87.0"), "sw.js debe cachear script.js?v=87.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=85.0"), "index.html debe usar style.css?v=85.0");
-  assert(htmlCode.includes("script.js?v=86.0"), "index.html debe usar script.js?v=86.0");
+  assert(htmlCode.includes("script.js?v=87.0"), "index.html debe usar script.js?v=87.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=85.0"), "terminos.html debe usar style.css?v=85.0");
   assert(privacidadCode.includes("style.css?v=85.0"), "privacidad.html debe usar style.css?v=85.0");
@@ -581,7 +581,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('class="logo-market-tag">MARKET') && htmlCode.includes('id="catalog-search-btn"') && styleCode.includes("font-style: normal") && styleCode.includes("border-bottom: 2.5px solid var(--hu-lime"), "Header debe tener logo grande con MARKET en lima, eslogan Montserrat normal, buscador con botón verde y borde lima");
   assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="summary-shipping-info"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
   assert(!scriptCode.includes("Últimos ${") && !scriptCode.includes("Stock máximo disponible:") && scriptCode.includes("No hay más unidades disponibles"), "No debe mostrar información de stock en la web y debe avisar 'No hay más unidades disponibles' al superar el límite");
-  assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las 31 fotos webp generadas deben existir y estar mapeadas");
+  assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
 test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {

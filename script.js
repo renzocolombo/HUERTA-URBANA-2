@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=116');
+  navigator.serviceWorker.register('sw.js?v=117');
 }
 
 // Constantes y estado de método de pago
@@ -1086,6 +1086,8 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'cebolla': 'img/productos/cebolla.webp',
   'zanahoria': 'img/productos/zanahoria.webp',
   'tomate': 'img/productos/tomate.webp',
+  'tomate redondo': 'img/productos/tomate.webp',
+  'tomate perita': 'img/productos/tomate-perita.webp',
   'tomate cherry': 'img/productos/tomate-cherry.webp',
   'lechuga': 'img/productos/lechuga.webp',
   'rucula': 'img/productos/rucula.webp',
