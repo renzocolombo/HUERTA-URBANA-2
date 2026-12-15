@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=129');
+  navigator.serviceWorker.register('sw.js?v=130');
 }
 
 // Constantes y estado de método de pago
@@ -2109,19 +2109,23 @@ function aplicarModoCheckoutV2(activar) {
         }
 
         if (formContainer && formContainer.appendChild) {
-            ['checkout-payment-options', 'selected-payment-banner', 'online-inapp-hint', 'online-payment-error-box'].forEach(pid => {
+            [
+                'checkout-payment-options',
+                'selected-payment-banner',
+                'online-inapp-hint',
+                'online-payment-error-box',
+                'submit-btn'
+            ].forEach(pid => {
                 const node = document.getElementById(pid);
                 if (node) formContainer.appendChild(node);
             });
+            const termsBox = document.querySelector('#order-form .terms-legal-container');
+            if (termsBox) formContainer.appendChild(termsBox);
         }
 
         if (paymentSlot && paymentSlot.appendChild) {
-            ['checkout-peso-estimado-box', 'submit-btn'].forEach(pid => {
-                const node = document.getElementById(pid);
-                if (node) paymentSlot.appendChild(node);
-            });
-            const termsBox = document.querySelector('#order-form .terms-legal-container');
-            if (termsBox) paymentSlot.appendChild(termsBox);
+            const pesoBox = document.getElementById('checkout-peso-estimado-box');
+            if (pesoBox) paymentSlot.appendChild(pesoBox);
         }
         checkoutV2Montado = true;
     }

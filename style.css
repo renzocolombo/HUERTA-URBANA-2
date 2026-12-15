@@ -7943,20 +7943,20 @@ body.is-checkout-v2 .checkout-v2-right-slot {
 
     body.is-checkout-v2 .order-layout {
         display: grid !important;
-        grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
         gap: 18px;
         align-items: start;
     }
 
-    body.is-checkout-v2 .order-form-container {
+    body.is-checkout-v2 .order-summary-wrapper {
         order: 1;
-        padding: 14px 18px;
-        border-radius: 14px;
+        position: static;
     }
 
-    body.is-checkout-v2 .order-summary-wrapper {
+    body.is-checkout-v2 .order-form-container {
         order: 2;
-        position: static;
+        padding: 14px 18px;
+        border-radius: 14px;
     }
 
     body.is-checkout-v2 .order-summary {
@@ -8026,44 +8026,10 @@ body.is-checkout-v2 .checkout-v2-right-slot {
         margin-bottom: 6px;
     }
 
-    body.is-checkout-v2 .checkout-payment-options {
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin-top: 10px;
-        margin-bottom: 8px;
-    }
-
-    body.is-checkout-v2 .checkout-pay-option {
-        padding: 12px 14px;
-        border: 2px solid #e2e8f0;
-        border-radius: 12px;
-        background: #ffffff;
-    }
-
-    body.is-checkout-v2 .checkout-pay-option.active {
-        border-color: var(--hu-primary, #1b8a3e);
-        background: #f0fdf4;
-        box-shadow: 0 4px 12px rgba(27, 138, 62, 0.14);
-    }
-
-    body.is-checkout-v2 .checkout-pay-option strong {
-        font-size: 0.88rem;
-    }
-
-    body.is-checkout-v2 .checkout-pay-option small {
-        font-size: 0.76rem;
-    }
-
-    body.is-checkout-v2 .selected-payment-banner {
-        padding: 9px 12px;
-        margin-top: 8px;
-        margin-bottom: 6px;
-        font-size: 0.82rem;
-    }
-
     body.is-checkout-v2 .checkout-peso-estimado-box {
         padding: 8px 10px;
-        margin-bottom: 8px;
+        margin-top: 6px;
+        margin-bottom: 0;
         gap: 8px;
     }
 
@@ -8073,6 +8039,7 @@ body.is-checkout-v2 .checkout-v2-right-slot {
     }
 
     body.is-checkout-v2 #submit-btn {
+        margin-top: 10px;
         padding: 11px 16px;
         font-size: 0.96rem;
     }
