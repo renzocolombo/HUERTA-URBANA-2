@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=124');
+  navigator.serviceWorker.register('sw.js?v=125');
 }
 
 // Constantes y estado de método de pago
@@ -3616,6 +3616,15 @@ function renderUpsellGrid() {
         const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
         const badgeHtml = (tieneRebaja && pctRebaja > 0) ? `<span class="offer-badge-pct">-${pctRebaja}%</span>` : '';
 
+        const qtyDisp = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
+        const actionHtml = qty > 0
+            ? `<div class="upsell-qty-control" role="group" aria-label="Cantidad de ${prod.name}">
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', -1, '${prod.categoria}')" aria-label="Quitar ${prod.name}">−</button>
+                    <span class="upsell-qty-val">${qtyDisp}</span>
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', 1, '${prod.categoria}')" aria-label="Sumar ${prod.name}">+</button>
+               </div>`
+            : `<button type="button" class="upsell-mini-add" onclick="agregarDesdeUpsell('${prod.id}', '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`;
+
         return `
             <article class="upsell-mini-card ${qty > 0 ? 'upsell-mini-card--added' : ''}">
                 <div class="upsell-mini-media">
@@ -3624,11 +3633,11 @@ function renderUpsellGrid() {
                 </div>
                 <div class="upsell-mini-body">
                     <h4 class="upsell-mini-title">${prod.name}</h4>
-                    <div class="upsell-mini-footer">
+                    <div class="upsell-mini-price-row">
                         <strong class="upsell-mini-price">$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}</strong>
-                        <button type="button" class="upsell-mini-add ${qty > 0 ? 'added' : ''}" onclick="agregarDesdeUpsell('${prod.id}', '${prod.categoria}')" aria-label="Agregar ${prod.name}">
-                            ${qty > 0 ? `✓ ${qty === 0.5 ? '0,5' : qty}` : '+'}
-                        </button>
+                    </div>
+                    <div class="upsell-mini-action-row">
+                        ${actionHtml}
                     </div>
                 </div>
             </article>
@@ -3657,10 +3666,14 @@ function abrirModalUpsell(origen) {
     return true;
 }
 
-function agregarDesdeUpsell(id, category) {
-    updateCustomQty(id, 1, category);
+function actualizarCantidadUpsell(id, delta, category) {
+    updateCustomQty(id, delta, category);
     renderUpsellGrid();
     actualizarResumenUpsell();
+}
+
+function agregarDesdeUpsell(id, category) {
+    actualizarCantidadUpsell(id, 1, category);
 }
 
 function cerrarUpsellModal() {
