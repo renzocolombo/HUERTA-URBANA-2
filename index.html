@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=87.0">
+    <link rel="stylesheet" href="style.css?v=88.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -447,6 +447,11 @@
                         <p class="floating-cart-empty">Todavía no agregaste productos.</p>
                     </div>
 
+                    <button type="button" id="btn-floating-full-cart" class="btn-floating-full-cart" onclick="showCartModal()" style="display: none;">
+                        <ion-icon name="expand-outline"></ion-icon>
+                        <span id="floating-full-cart-label">Ver pedido completo (0 productos)</span>
+                    </button>
+
                     <div class="floating-cart-progress-box">
                         <div class="progress-line-group">
                             <div class="progress-line-head">
@@ -521,10 +526,10 @@
                                 <div class="payment-policy-box" id="summary-payment-policy">
                                     <ion-icon name="wallet-outline" class="payment-policy-icon" id="payment-policy-icon"></ion-icon>
                                     <p class="payment-policy-text" id="payment-policy-text">
-                                        Pago al recibir con QR, transferencia, débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.
+                                        Pagás al recibir con QR, transferencia, débito o crédito. El monto final se calcula con el peso real de los productos.
                                     </p>
                                     <span class="payment-policy-ref-hidden" style="display:none;">
-                                        Pagás al recibir tu pedido: QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.
+                                        Pagás al recibir con QR, transferencia, débito o crédito. El monto final puede variar levemente según el peso real de los productos.
                                     </span>
                                 </div>
                             </div>
@@ -552,7 +557,7 @@
                                 <div class="selected-payment-text-wrap">
                                     <span class="selected-payment-label" style="display: none;">Forma de pago elegida</span>
                                     <strong id="selected-payment-name">Pago contra entrega:</strong>
-                                    <span class="selected-payment-sub" id="selected-payment-sub">pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.</span>
+                                    <span class="selected-payment-sub" id="selected-payment-sub">Pagás al recibir con QR, transferencia, débito o crédito.</span>
                                 </div>
                             </div>
                             <button type="button" id="btn-change-payment" class="btn-change-payment" onclick="abrirEleccionPago('form')" style="display: none;">
@@ -774,7 +779,7 @@
                         <span class="payment-choice-badge badge-contraentrega">Contra entrega</span>
                     </div>
                     <h3 class="payment-choice-card-title">Pagar al recibir</h3>
-                    <p class="payment-choice-card-desc">Pagás al recibir tu pedido con QR, transferencia, tarjeta de débito o crédito. No se acepta efectivo.</p>
+                    <p class="payment-choice-card-desc">Pagás al recibir con QR, transferencia, débito o crédito.</p>
                     <div class="payment-choice-card-total">
                         <span class="payment-choice-total-label">Total estimado:</span>
                         <strong class="payment-choice-total-amount" id="choice-delivery-amount">$0</strong>
@@ -843,7 +848,7 @@
             <div class="payment-policy-box modal-payment-box">
                 <ion-icon name="wallet-outline" class="payment-policy-icon"></ion-icon>
                 <div class="payment-policy-text">
-                    <p style="margin:0 0 4px 0;"><strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.</p>
+                    <p style="margin:0 0 4px 0;"><strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final puede variar levemente según el peso real de los productos.</p>
                 </div>
             </div>
 
@@ -887,26 +892,57 @@
         </div>
     </div>
 
-    <!-- Modal Carrito Detalle -->
-    <div id="cart-modal" class="modal">
-        <div class="modal-content combo-detail-content">
-            <button class="close-modal" onclick="closeCartModal()"><ion-icon name="close-outline"></ion-icon></button>
-            <div class="cart-modal-header">
-                <h2>Tu Pedido</h2>
-                <p>Resumen de productos seleccionados</p>
-            </div>
-            <div class="cart-modal-body">
-                <div id="cart-modal-items" class="cart-modal-items">
-                    <!-- Items will be injected by JS -->
+    <!-- Modal Carrito Detalle (panel grande en PC / pantalla completa en celular) -->
+    <div id="cart-modal" class="modal upsell-modal" role="dialog" aria-modal="true" aria-labelledby="cart-modal-title">
+        <div class="modal-content cart-full-modal-content">
+            <div class="upsell-modal-header">
+                <div>
+                    <h2 id="cart-modal-title">Tu pedido completo</h2>
+                    <p class="upsell-modal-sub" id="cart-modal-subtitle">Revisá tus productos, ajustá cantidades o quitá los que no necesites</p>
                 </div>
-                <div class="cart-modal-total-row">
-                    <span>Total acumulado:</span>
-                    <span id="cart-modal-total-val" class="price">$0</span>
-                </div>
+                <button type="button" class="upsell-close-btn" onclick="closeCartModal()" aria-label="Cerrar">
+                    <ion-icon name="close-outline"></ion-icon>
+                </button>
             </div>
-            <div class="cart-modal-footer">
-                <button type="button" id="btn-cart-checkout" onclick="abrirEleccionPago('cart')"
-                    class="btn btn-primary btn-full">Finalizar compra</button>
+            <div id="cart-modal-items" class="cart-full-modal-items">
+                <!-- Items injected by JS -->
+            </div>
+            <div class="cart-full-modal-footer">
+                <div class="cart-full-summary-rows">
+                    <div class="cart-full-row">
+                        <span>Subtotal</span>
+                        <strong id="cart-modal-subtotal-val">$0</strong>
+                    </div>
+                    <div class="cart-full-row">
+                        <span>Envío</span>
+                        <strong id="cart-modal-shipping-val">$1.800</strong>
+                    </div>
+                    <div class="cart-full-row cart-full-row--total">
+                        <span>Total estimado</span>
+                        <strong id="cart-modal-total-val">$0</strong>
+                    </div>
+                </div>
+                <div class="floating-cart-progress-box cart-full-progress-box">
+                    <div class="progress-line-group">
+                        <div class="progress-line-head">
+                            <span id="cart-modal-min-text">Pedido mínimo $35.000</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="cart-modal-min-fill" class="progress-fill progress-fill--min" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="progress-line-group">
+                        <div class="progress-line-head">
+                            <span id="cart-modal-free-text">Envío gratis desde $60.000</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="cart-modal-free-fill" class="progress-fill progress-fill--free" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="btn-cart-checkout" onclick="abrirEleccionPago('cart')" class="btn btn-primary btn-full cart-full-checkout-btn">
+                    Finalizar pedido
+                </button>
             </div>
         </div>
     </div>
@@ -1038,7 +1074,7 @@
                         <li><strong>SERVICIO:</strong> Venta y entrega de frutas y verduras en el Partido de Pilar.</li>
                         <li><strong>ZONA DE ENTREGA:</strong> Del Viso, Fátima, La Lonja, Manuel Alberti, Manzanares, Manzone, Pilar, Presidente Derqui, Villa Astolfi, Villa Rosa y Zelaya.</li>
                         <li><strong>PEDIDOS:</strong> Monto mínimo <span id="terms-minima-monto">$35.000</span>. Precios sujetos a variaciones del mercado.</li>
-                        <li><strong>PAGOS:</strong> Podés pagar online con Mercado Pago al confirmar tu pedido o pagar al recibir (QR, transferencia, tarjeta de débito o crédito; no efectivo). En pagos al recibir, el monto final puede variar levemente según el peso real de los productos.</li>
+                        <li><strong>PAGOS:</strong> Podés pagar online con Mercado Pago al confirmar tu pedido o pagar al recibir con QR, transferencia, débito o crédito. En pagos al recibir, el monto final puede variar levemente según el peso real de los productos.</li>
                         <li><strong>CUPONES:</strong> Uso personal e intransferible. El crédito por referidos no es canjeable por dinero.</li>
                         <li><strong>CALIDAD:</strong> Productos frescos garantizados. Reclamos dentro de las 24hs al WhatsApp 11 7886-5740.</li>
                         <li><strong>CANCELACIONES:</strong> Hasta 24hs antes de la entrega al WhatsApp 11 7886-5740.</li>
@@ -1240,10 +1276,11 @@
         </span>
         <strong id="mobile-bubble-total">$0</strong>
         <span id="mobile-bubble-shipping" class="mobile-bubble-shipping" style="display: none;"></span>
+        <span id="mobile-bubble-full-btn" class="mobile-bubble-full-btn" role="button" tabindex="0" onclick="event.stopPropagation(); showCartModal();" style="display: none;">Ver pedido completo (0 productos)</span>
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=89.0"></script>
+    <script src="script.js?v=90.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

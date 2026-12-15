@@ -226,7 +226,7 @@ test("script.js define orderData con exactamente los 29 campos en orden para cre
 // -----------------------------------------------------------------------------
 console.log("\n5. Verificación de textos de Pago y Entrega Automática en archivos:");
 
-const TEXTO_PAGO_REQUERIDO = "Pagás al recibir tu pedido: QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.";
+const TEXTO_PAGO_REQUERIDO = "Pagás al recibir con QR, transferencia, débito o crédito. El monto final puede variar levemente según el peso real de los productos.";
 
 test("index.html contiene el texto de pago en el Resumen", () => {
   const htmlContent = fs.readFileSync(path.resolve("index.html"), "utf8");

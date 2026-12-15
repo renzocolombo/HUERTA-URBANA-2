@@ -302,7 +302,7 @@ test("Al elegir una opción se actualiza el banner, el botón del form y el mét
     } else {
       elements['selected-payment-name'].textContent = 'Pago contra entrega (al recibir tu pedido)';
       elements['submit-btn'].innerText = 'Confirmar pedido';
-      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.';
+      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final puede variar levemente según el peso real de los productos.';
     }
     elements['payment-choice-modal'].style.display = 'none';
   }
@@ -312,7 +312,7 @@ test("Al elegir una opción se actualiza el banner, el botón del form y el mét
   assert.strictEqual(metodoPagoSeleccionado, 'efectivo');
   assert.strictEqual(elements['selected-payment-name'].textContent, 'Pago contra entrega (al recibir tu pedido)');
   assert.strictEqual(elements['submit-btn'].innerText, 'Confirmar pedido');
-  assert(elements['payment-policy-text'].innerHTML.includes('QR, transferencia, tarjeta de débito o crédito (no efectivo)'));
+  assert(elements['payment-policy-text'].innerHTML.includes('QR, transferencia, débito o crédito'));
 
   // Cambiar forma de pago a online
   seleccionarMetodoPago('mercadopago');
@@ -430,10 +430,10 @@ test("index.html contiene el modal de elección con las 2 tarjetas y textos soli
   assert(htmlCode.includes('id="btn-choice-delivery"'), "Debe existir #btn-choice-delivery");
   assert(htmlCode.includes('id="choice-online-amount"'), "Debe existir #choice-online-amount");
   assert(htmlCode.includes('id="choice-delivery-amount"'), "Debe existir #choice-delivery-amount");
-  assert(htmlCode.includes("Pago online"), "Debe tener 'Pago online'");
+  assert(htmlCode.includes("Pagar online con Mercado Pago"), "Debe tener 'Pagar online con Mercado Pago'");
   assert(htmlCode.includes("Pagás ahora de forma segura con Mercado Pago"), "Debe tener descripción de pago online");
-  assert(htmlCode.includes("Pago contra entrega"), "Debe tener 'Pago contra entrega'");
-  assert(htmlCode.includes("Pagás al recibir tu pedido con QR, transferencia, tarjeta de débito o crédito. No se acepta efectivo."), "Debe tener descripción de contra entrega");
+  assert(htmlCode.includes("Pagar al recibir"), "Debe tener 'Pagar al recibir'");
+  assert(htmlCode.includes("Pagás al recibir con QR, transferencia, débito o crédito."), "Debe tener descripción de contra entrega");
   assert(htmlCode.includes("estimado: puede variar según el peso real"), "Debe tener leyenda de peso estimado");
 });
 

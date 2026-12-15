@@ -163,11 +163,11 @@ test("Con switch en false: banner arriba del formulario tiene texto fijo y ocult
   const PAGO_ONLINE_HABILITADO = false;
   function simularActualizarBanner() {
     if (!PAGO_ONLINE_HABILITADO) {
-      elements['selected-payment-name'].textContent = 'Pago contra entrega:';
-      elements['selected-payment-sub'].textContent = 'pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.';
+      elements['selected-payment-name'].textContent = 'Pagar al recibir:';
+      elements['selected-payment-sub'].textContent = 'Pagás al recibir con QR, transferencia, débito o crédito.';
       elements['btn-change-payment'].style.display = 'none';
       elements['selected-payment-label'].style.display = 'none';
-      elements['payment-policy-text'].innerHTML = '<strong>Pago al recibir:</strong> pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.';
+      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final se calcula con el peso real de los productos.';
       return;
     }
     elements['btn-change-payment'].style.display = '';
@@ -175,7 +175,7 @@ test("Con switch en false: banner arriba del formulario tiene texto fijo y ocult
 
   simularActualizarBanner();
   const bannerCompleto = `${elements['selected-payment-name'].textContent} ${elements['selected-payment-sub'].textContent}`;
-  assert(bannerCompleto.includes("Pago contra entrega: pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos."));
+  assert(bannerCompleto.includes("Pagar al recibir: Pagás al recibir con QR, transferencia, débito o crédito."));
   assert.strictEqual(elements['btn-change-payment'].style.display, 'none', "El botón 'Cambiar forma de pago' debe estar oculto");
 });
 
@@ -394,28 +394,29 @@ asyncTest("cargarMiCuenta reintenta una vez si la primera llamada falla y devuel
 // -----------------------------------------------------------------------------
 console.log("\n5. Verificación de Términos, Textos y Caché:");
 
-test("terminos.html Sección 5 indica pago al recibir y pago online no disponible por ahora", () => {
+test("terminos.html Sección 5 indica pago al recibir y pago online cuando esté habilitado, sin avisos de no efectivo", () => {
   assert(terminosCode.includes("Pago al recibir"), "Debe mencionar 'Pago al recibir'");
-  assert(terminosCode.includes("El servicio de pago online no está disponible por ahora"), "Debe indicar que pago online no está disponible por ahora");
+  assert(!terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe decir que no se acepta efectivo");
 });
 
-test("index.html resumen indica pago al recibir y pago online no disponible por ahora", () => {
-  assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
+test("index.html resumen indica pago al recibir con QR, transferencia, débito o crédito", () => {
+  assert(htmlCode.includes("Pagás al recibir con QR, transferencia, débito o crédito"), "Resumen debe indicar pago al recibir con QR, transferencia, débito o crédito");
+  assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v119 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v119"), "sw.js debe tener cache v119");
-  assert(swCode.includes("style.css?v=87.0"), "sw.js debe cachear style.css?v=87.0");
-  assert(swCode.includes("script.js?v=89.0"), "sw.js debe cachear script.js?v=89.0");
+test("sw.js tiene versión huerta-urbana-static-v120 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v120"), "sw.js debe tener cache v120");
+  assert(swCode.includes("style.css?v=88.0"), "sw.js debe cachear style.css?v=88.0");
+  assert(swCode.includes("script.js?v=90.0"), "sw.js debe cachear script.js?v=90.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=87.0"), "index.html debe usar style.css?v=87.0");
-  assert(htmlCode.includes("script.js?v=89.0"), "index.html debe usar script.js?v=89.0");
+  assert(htmlCode.includes("style.css?v=88.0"), "index.html debe usar style.css?v=88.0");
+  assert(htmlCode.includes("script.js?v=90.0"), "index.html debe usar script.js?v=90.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=87.0"), "terminos.html debe usar style.css?v=87.0");
-  assert(privacidadCode.includes("style.css?v=87.0"), "privacidad.html debe usar style.css?v=87.0");
+  assert(terminosCode.includes("style.css?v=88.0"), "terminos.html debe usar style.css?v=88.0");
+  assert(privacidadCode.includes("style.css?v=88.0"), "privacidad.html debe usar style.css?v=88.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -748,6 +749,7 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   vm.runInContext(`abrirEleccionPago('floating');`, ctx);
   assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
   assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
+  assert(htmlCode.includes('id="btn-floating-full-cart"') && htmlCode.includes('id="mobile-bubble-full-btn"') && scriptCode.includes("quitarDelCarrito") && scriptCode.includes("cart-full-item-row"), "Debe incluir Ver pedido completo en carrito flotante y burbuja móvil, y modal completo con quitar");
 });
 
 console.log("\n==================================================================");
