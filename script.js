@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=118');
+  navigator.serviceWorker.register('sw.js?v=119');
 }
 
 // Constantes y estado de método de pago
@@ -3289,7 +3289,7 @@ let pendingUpsellOrigen = 'floating';
 let upsellItemsActuales = [];
 
 function obtenerProductosUpsell() {
-    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0);
+    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0 && p.foto && String(p.foto).trim() !== '');
     if (disponibles.length === 0) return [];
 
     const mezclar = (arr) => {
@@ -3322,7 +3322,7 @@ function obtenerProductosUpsell() {
             .slice(0, 20)
     );
 
-    return [...rebajas, ...topImpulso, ...otros].slice(0, 20);
+    return [...rebajas, ...topImpulso, ...otros].slice(0, 12);
 }
 
 function actualizarResumenUpsell() {
@@ -3355,11 +3355,7 @@ function renderUpsellGrid() {
         const qty = cart[prod.id]?.qty || 0;
         const unitLower = (prod.unit || 'kg').toLowerCase();
         const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : '';
-        const { emoji, bg } = emojiYColorProducto(prod);
-        const mediaHtml = prod.foto
-            ? `<img src="${prod.foto}" alt="${prod.name}" width="160" height="160" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-               <div class="upsell-card-emoji" style="display:none; background:${bg};"><span>${emoji}</span></div>`
-            : `<div class="upsell-card-emoji" style="background:${bg};"><span>${emoji}</span></div>`;
+        const mediaHtml = `<img src="${prod.foto}" alt="${prod.name}" width="240" height="240" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="var c=this.closest('.upsell-mini-card'); if(c) c.style.display='none';">`;
 
         const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
         const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;

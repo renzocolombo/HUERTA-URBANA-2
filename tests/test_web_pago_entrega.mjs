@@ -403,19 +403,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v118 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v118"), "sw.js debe tener cache v118");
-  assert(swCode.includes("style.css?v=86.0"), "sw.js debe cachear style.css?v=86.0");
-  assert(swCode.includes("script.js?v=88.0"), "sw.js debe cachear script.js?v=88.0");
+test("sw.js tiene versión huerta-urbana-static-v119 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v119"), "sw.js debe tener cache v119");
+  assert(swCode.includes("style.css?v=87.0"), "sw.js debe cachear style.css?v=87.0");
+  assert(swCode.includes("script.js?v=89.0"), "sw.js debe cachear script.js?v=89.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=86.0"), "index.html debe usar style.css?v=86.0");
-  assert(htmlCode.includes("script.js?v=88.0"), "index.html debe usar script.js?v=88.0");
+  assert(htmlCode.includes("style.css?v=87.0"), "index.html debe usar style.css?v=87.0");
+  assert(htmlCode.includes("script.js?v=89.0"), "index.html debe usar script.js?v=89.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=86.0"), "terminos.html debe usar style.css?v=86.0");
-  assert(privacidadCode.includes("style.css?v=86.0"), "privacidad.html debe usar style.css?v=86.0");
+  assert(terminosCode.includes("style.css?v=87.0"), "terminos.html debe usar style.css?v=87.0");
+  assert(privacidadCode.includes("style.css?v=87.0"), "privacidad.html debe usar style.css?v=87.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -665,7 +665,7 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(htmlCode.includes('id="upsell-modal"') && htmlCode.includes("¿Te olvidaste de algo?"), "index.html debe tener el modal ¿Te olvidaste de algo?");
   assert(htmlCode.includes("Seguir al pago →"), "Debe incluir el botón Seguir al pago →");
-  assert(styleCode.includes(".upsell-modal-content") && styleCode.includes("height: 92vh"), "En celular debe ocupar casi toda la pantalla con scroll");
+  assert(styleCode.includes("width: min(1000px, 100%)") && styleCode.includes("max-height: 100dvh"), "PC hasta 1000px y 85vh; celular pantalla completa");
   assert(scriptCode.includes("upsellMostradoEnCompra") && scriptCode.includes("obtenerProductosUpsell"), "Debe mostrarse una sola vez por compra");
 
   const upsellModalEl = { style: { display: 'none' } };
@@ -716,13 +716,14 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   vm.runInContext(scriptCode, ctx);
 
   const prods = [
-    { id: 'base-1', nombre: 'Compra Base', seccion: 'market', familia: 'Almacén', precio: 40000, disponible: 5, unidad: 'unidad', activo: true },
-    { id: 'reb-1', nombre: 'Galletita Oferta', seccion: 'market', familia: 'Galletitas', precio: 900, precio_anterior: 1500, rebaja: true, disponible: 5, unidad: 'unidad', activo: true },
-    { id: 'snk-1', nombre: 'Maní Barato', seccion: 'market', familia: 'Snacks', precio: 600, disponible: 5, unidad: 'unidad', activo: true },
-    { id: 'out-1', nombre: 'Sin Stock', seccion: 'market', familia: 'Snacks', precio: 500, disponible: 0, unidad: 'unidad', activo: true }
+    { id: 'base-1', nombre: 'Compra Base', seccion: 'market', familia: 'Almacén', precio: 40000, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/base', activo: true },
+    { id: 'reb-1', nombre: 'Galletita Oferta', seccion: 'market', familia: 'Galletitas', precio: 900, precio_anterior: 1500, rebaja: true, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/reb1', activo: true },
+    { id: 'snk-no-foto', nombre: 'Snack Sin Foto', seccion: 'market', familia: 'Snacks', precio: 550, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'snk-1', nombre: 'Maní Barato', seccion: 'market', familia: 'Snacks', precio: 600, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/snk1', activo: true },
+    { id: 'out-1', nombre: 'Sin Stock', seccion: 'market', familia: 'Snacks', precio: 500, disponible: 0, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/out1', activo: true }
   ];
   for (let i = 1; i <= 14; i++) {
-    prods.push({ id: `imp-${i}`, nombre: `Snack ${i}`, seccion: 'market', familia: 'Snacks', precio: 700 + i * 50, disponible: 5, unidad: 'unidad', activo: true });
+    prods.push({ id: `imp-${i}`, nombre: `Snack ${i}`, seccion: 'market', familia: 'Snacks', precio: 700 + i * 50, disponible: 5, unidad: 'unidad', foto: `https://lh3.googleusercontent.com/d/imp${i}`, activo: true });
   }
   vm.runInContext(`
     aplicarDatosCatalogo(${JSON.stringify({ success: true, productos: prods })});
@@ -731,8 +732,11 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   `, ctx);
 
   assert.strictEqual(upsellModalEl.style.display, 'flex', "Al tocar Finalizar debe abrir #upsell-modal");
-  assert(!upsellGridEl.innerHTML.includes('Compra Base') && !upsellGridEl.innerHTML.includes('Sin Stock'), "No debe mostrar productos ya en carrito ni sin stock");
+  assert(!upsellGridEl.innerHTML.includes('Compra Base') && !upsellGridEl.innerHTML.includes('Sin Stock') && !upsellGridEl.innerHTML.includes('Snack Sin Foto'), "No debe mostrar productos en carrito, sin stock ni sin foto");
+  assert(!upsellGridEl.innerHTML.includes('upsell-card-emoji'), "Nunca debe mostrar emojis en ¿Te olvidaste de algo?");
   assert(upsellGridEl.innerHTML.includes('Galletita Oferta'), "Debe priorizar productos con rebaja");
+  const totalUpsellCards = (upsellGridEl.innerHTML.match(/class="upsell-mini-card/g) || []).length;
+  assert.strictEqual(totalUpsellCards, 12, "Debe mostrar máximo 12 productos");
 
   vm.runInContext(`agregarDesdeUpsell('galletita-oferta', 'market');`, ctx);
   assert(upsellSubEl.textContent.includes('40.900'), "Debe actualizar el total en vivo al sumar desde el pop-up");
