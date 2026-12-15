@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=127');
+  navigator.serviceWorker.register('sw.js?v=128');
 }
 
 // Constantes y estado de método de pago

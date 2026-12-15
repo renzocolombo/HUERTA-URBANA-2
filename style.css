@@ -6230,9 +6230,11 @@ header#header.app-topbar .grid-item-shipping {
     padding: 16px;
 }
 
-.upsell-modal-content {
-    width: min(1100px, 90vw);
-    max-height: 85vh;
+#upsell-modal .upsell-modal-content {
+    width: min(1100px, 92vw);
+    max-width: min(1100px, 92vw);
+    max-height: 86vh;
+    text-align: left;
     background: var(--hu-surface, #ffffff);
     border-radius: 22px;
     border: 1px solid var(--hu-border);
@@ -6282,15 +6284,21 @@ header#header.app-topbar .grid-item-shipping {
     flex-shrink: 0;
 }
 
-.upsell-products-grid {
+#upsell-modal .upsell-products-grid {
     flex: 1;
     min-height: 0;
-    padding: 20px 24px 96px;
+    padding: 18px 24px 96px;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
     align-content: start;
+}
+
+@media (max-width: 978px) {
+    #upsell-modal .upsell-products-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 .upsell-mini-card {
@@ -6309,10 +6317,11 @@ header#header.app-topbar .grid-item-shipping {
     box-shadow: 0 0 0 2px rgba(27, 138, 62, 0.14);
 }
 
-.upsell-mini-media {
+#upsell-modal .upsell-mini-media {
     position: relative;
     width: 100%;
-    aspect-ratio: 1 / 1;
+    height: 120px;
+    aspect-ratio: auto;
     background: #ffffff;
     border-radius: 15px 15px 0 0;
     overflow: hidden;
@@ -6322,12 +6331,14 @@ header#header.app-topbar .grid-item-shipping {
     justify-content: center;
 }
 
-.upsell-card-img {
-    width: 100%;
+#upsell-modal .upsell-card-img {
+    width: auto;
+    max-width: 100%;
     height: 100%;
+    max-height: 100%;
     object-fit: contain;
     object-position: center;
-    padding: 4px;
+    padding: 6px;
     display: block;
 }
 
@@ -7655,8 +7666,9 @@ header#header.app-topbar .grid-item-shipping {
         padding: 0;
     }
 
-    .upsell-modal-content {
+    #upsell-modal .upsell-modal-content {
         width: 100vw;
+        max-width: 100vw;
         height: 100vh;
         height: 100dvh;
         max-height: 100dvh;
@@ -7668,10 +7680,14 @@ header#header.app-topbar .grid-item-shipping {
         padding: 14px 16px 10px;
     }
 
-    .upsell-products-grid {
+    #upsell-modal .upsell-products-grid {
         padding: 14px 14px 124px;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
+        gap: 12px;
+    }
+
+    #upsell-modal .upsell-mini-media {
+        height: 100px;
     }
 
     .upsell-mini-body {
