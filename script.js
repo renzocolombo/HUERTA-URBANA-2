@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=117');
+  navigator.serviceWorker.register('sw.js?v=118');
 }
 
 // Constantes y estado de método de pago
@@ -11,9 +11,27 @@ const TIENDA_VISTA_DESBLOQUEADA =
   (new URLSearchParams(window.location.search).get('vista') === 'huerta2026' ||
    sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026');
 
-const PAGO_ONLINE_HABILITADO =
-  TIENDA_VISTA_DESBLOQUEADA &&
+const PRUEBA_ONLINE_URL =
+  typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('prueba') === 'online';
+
+let pagoOnlineHabilitadoServidor = false;
+
+function esPagoOnlineHabilitado() {
+  return Boolean(pagoOnlineHabilitadoServidor || PRUEBA_ONLINE_URL);
+}
+
+const MP_RETRY_STORAGE_KEY = 'huerta_mp_retry_v1';
+const MP_RETRY_TTL_MS = 30 * 60 * 1000;
+
+function esNavegadorInternoMP() {
+  try {
+    const ua = (navigator && navigator.userAgent) ? navigator.userAgent.toLowerCase() : '';
+    return ua.includes('instagram') || ua.includes('fbav') || ua.includes('fban') || ua.includes('whatsapp');
+  } catch (e) {
+    return false;
+  }
+}
 
 function estaTiendaBloqueada() {
   try {
@@ -42,9 +60,9 @@ function esModoVistaPrevia() {
   }
 }
 
-const METODO_PAGO_ONLINE = 'mercadopago';
-const METODO_PAGO_AL_RECIBIR = 'efectivo'; // TODO: cambiar si en Make se define otro valor
-let metodoPagoSeleccionado = PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR;
+const METODO_PAGO_ONLINE = 'online';
+const METODO_PAGO_AL_RECIBIR = 'efectivo';
+let metodoPagoSeleccionado = METODO_PAGO_AL_RECIBIR;
 let orderSubmitting = false;
 let openedFromCart = false;
 
@@ -743,6 +761,7 @@ function aplicarDatosCatalogo(data) {
     m: data.pedido_minimo ?? data.monto_minimo ?? null,
     ce: data.costo_envio ?? null,
     eg: data.envio_gratis_desde ?? null,
+    po: data.pago_online_habilitado ?? null,
     b: data.banners || [],
     s: data.secciones || [],
     sc: data.subcategorias || [],
@@ -751,6 +770,10 @@ function aplicarDatosCatalogo(data) {
   });
   if (firmaNueva === ultimaFirmaCatalogo) return;
   ultimaFirmaCatalogo = firmaNueva;
+
+  if (data.pago_online_habilitado !== undefined) {
+    pagoOnlineHabilitadoServidor = Boolean(data.pago_online_habilitado);
+  }
 
   const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
   if (minRaw !== undefined && minRaw !== null && !isNaN(Number(minRaw))) {
@@ -779,6 +802,7 @@ function aplicarDatosCatalogo(data) {
   if (data.productos) actualizarProductos(data.productos);
   if (data.combos) actualizarCombos(data.combos);
   actualizarTextos();
+  actualizarVisibilidadPagoOnline();
   renderBanners();
   renderCombos();
   preciosCargadosOk = true;
@@ -844,6 +868,7 @@ async function cargarPrecios(force = false) {
           pedido_minimo: data.pedido_minimo,
           costo_envio: data.costo_envio,
           envio_gratis_desde: data.envio_gratis_desde,
+          pago_online_habilitado: data.pago_online_habilitado,
           telefono_negocio: data.telefono_negocio,
           whatsapp_negocio: data.whatsapp_negocio,
           banners: data.banners,
@@ -899,7 +924,7 @@ function actualizarTextos() {
   if (elEnvioGratisStrip) elEnvioGratisStrip.textContent = montoEnvioGratis
   const step3Title = document.getElementById('how-step-3-title')
   if (step3Title) {
-    step3Title.textContent = PAGO_ONLINE_HABILITADO ? 'Pagás al recibir u online' : 'Pagás al recibir'
+    step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir'
   }
 }
 
@@ -1261,7 +1286,9 @@ document.addEventListener('DOMContentLoaded', () => {
     loadCustomerData();
 
     initUI();
-    seleccionarMetodoPago(PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR);
+    actualizarVisibilidadPagoOnline();
+    seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
+    manejarRetornoMercadoPago();
     if (tuvoCache) {
         renderCombos();
         renderCategoryCards();
@@ -3038,6 +3065,15 @@ async function processOrder(form) {
         "detalle_json": detalleJson
     };
 
+    if (metodoPago === METODO_PAGO_ONLINE) {
+        orderData.web_url = (typeof window !== 'undefined' && window.location && window.location.origin)
+            ? window.location.origin
+            : '';
+    }
+
+    const errBox = document.getElementById('online-payment-error-box');
+    if (errBox) errBox.style.display = 'none';
+
     console.log("Enviando pedido a crearPedidoWeb:", orderData);
 
     try {
@@ -3084,7 +3120,7 @@ async function processOrder(form) {
             return;
         }
 
-        // Flujo ONLINE (Mercado Pago) en modo ?prueba=online
+        // Flujo ONLINE (Mercado Pago)
         const mpUrl = resData.url || resData.init_point;
         const esMpValido = mpUrl && typeof mpUrl === 'string' && (
             mpUrl.startsWith('https://www.mercadopago.com') ||
@@ -3094,16 +3130,29 @@ async function processOrder(form) {
         );
 
         if (esMpValido) {
+            try {
+                localStorage.setItem(MP_RETRY_STORAGE_KEY, JSON.stringify({
+                    numeroPedido: numeroConfirmado,
+                    initPoint: mpUrl,
+                    total: totalConfirmado,
+                    createdAt: Date.now()
+                }));
+            } catch (e) {}
+            if (submitBtn) submitBtn.innerText = 'Te llevamos a Mercado Pago...';
             window.location.href = mpUrl;
             return;
         } else {
             console.warn("crearPedidoWeb registró el pedido pero no devolvió init_point de Mercado Pago:", resData);
-            alert(`El pedido se registró, pero crearPedidoWeb no devolvió un link de Mercado Pago. Contactanos por WhatsApp al ${formatearTelefonoLegible(obtenerWhatsappNegocio())}.`);
+            mostrarErrorPagoOnline('No pudimos iniciar el pago con Mercado Pago. Podés probar de nuevo o elegir "Pagar al recibir".');
             return;
         }
     } catch (error) {
         console.error('Error al enviar el pedido:', error);
-        alert(error?.message || 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+        if (metodoPago === METODO_PAGO_ONLINE) {
+            mostrarErrorPagoOnline(error?.message || 'Hubo un problema al conectar con Mercado Pago. Podés reintentar o elegir "Pagar al recibir".');
+        } else {
+            alert(error?.message || 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+        }
     } finally {
         orderSubmitting = false;
         if (submitBtn) {
@@ -3423,9 +3472,8 @@ function abrirEleccionPago(origen) {
 function continuarAlCheckout(origen) {
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
 
-    // Con PAGO_ONLINE_HABILITADO = false: NO aparece la pantalla de elegir pago;
-    // se abre directo la pantalla aparte del formulario con metodo_pago = METODO_PAGO_AL_RECIBIR
-    if (!PAGO_ONLINE_HABILITADO) {
+    // Si pago online NO está habilitado: directo al formulario con pago al recibir
+    if (!esPagoOnlineHabilitado()) {
         seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
         const cartModal = document.getElementById('cart-modal');
         if (cartModal) {
@@ -3436,10 +3484,10 @@ function continuarAlCheckout(origen) {
         return;
     }
 
-    // Si PAGO_ONLINE_HABILITADO = true
+    // Si pago online está habilitado: abrir pantalla de elección o mostrar opciones en checkout
     const { totalFinal } = calcularTotalesCarrito(baseTotal);
 
-    const fmtTotal = `${totalFinal.toLocaleString('es-AR')}`;
+    const fmtTotal = `$${totalFinal.toLocaleString('es-AR')}`;
     const choiceOnlineEl = document.getElementById('choice-online-amount');
     const choiceDeliveryEl = document.getElementById('choice-delivery-amount');
     if (choiceOnlineEl) choiceOnlineEl.textContent = fmtTotal;
@@ -3452,10 +3500,144 @@ function continuarAlCheckout(origen) {
     }
 
     const choiceModal = document.getElementById('payment-choice-modal');
-    if (choiceModal) {
+    if (choiceModal && origen !== 'form') {
         choiceModal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
+    } else {
+        mostrarPantallaCheckout();
     }
+}
+
+function actualizarVisibilidadPagoOnline() {
+    const habilitado = esPagoOnlineHabilitado();
+    const optionsBox = document.getElementById('checkout-payment-options');
+    if (optionsBox) {
+        optionsBox.style.display = habilitado ? 'grid' : 'none';
+    }
+    if (!habilitado && metodoPagoSeleccionado === METODO_PAGO_ONLINE) {
+        metodoPagoSeleccionado = METODO_PAGO_AL_RECIBIR;
+    }
+    const step3Title = document.getElementById('how-step-3-title');
+    if (step3Title) {
+        step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir';
+    }
+    actualizarBannerPagoElegido();
+}
+
+function mostrarErrorPagoOnline(msg) {
+    const errBox = document.getElementById('online-payment-error-box');
+    const errMsg = document.getElementById('online-payment-error-msg');
+    if (errMsg) errMsg.textContent = msg;
+    if (errBox) {
+        errBox.style.display = 'flex';
+        errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+        alert(msg);
+    }
+}
+
+function cambiarAPagarAlRecibir() {
+    seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
+    const errBox = document.getElementById('online-payment-error-box');
+    if (errBox) errBox.style.display = 'none';
+}
+
+function obtenerRetryMercadoPagoValido() {
+    try {
+        const raw = localStorage.getItem(MP_RETRY_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.initPoint || !parsed.createdAt) return null;
+        if ((Date.now() - Number(parsed.createdAt)) > MP_RETRY_TTL_MS) {
+            localStorage.removeItem(MP_RETRY_STORAGE_KEY);
+            return null;
+        }
+        return parsed;
+    } catch (e) {
+        return null;
+    }
+}
+
+function reintentarPagoMercadoPago() {
+    const retry = obtenerRetryMercadoPagoValido();
+    if (retry && retry.initPoint) {
+        window.location.href = retry.initPoint;
+    } else {
+        cerrarModalRetornoMP();
+    }
+}
+
+function cerrarModalRetornoMP() {
+    const modal = document.getElementById('mp-return-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+    try {
+        const url = new URL(window.location.href);
+        ['pago', 'status', 'collection_status', 'collection_id', 'payment_id', 'preference_id', 'external_reference', 'pedido', 'numero_pedido', 'merchant_order_id', 'payment_type', 'site_id', 'processing_mode', 'merchant_account_id'].forEach(k => url.searchParams.delete(k));
+        window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+}
+
+function manejarRetornoMercadoPago() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const estadoRaw = (params.get('pago') || params.get('status') || params.get('collection_status') || '').toLowerCase().trim();
+        if (!estadoRaw) return;
+
+        const modal = document.getElementById('mp-return-modal');
+        const iconWrap = document.getElementById('mp-return-icon-wrap');
+        const iconEl = document.getElementById('mp-return-icon');
+        const titleEl = document.getElementById('mp-return-title');
+        const msgEl = document.getElementById('mp-return-message');
+        const retryBtn = document.getElementById('mp-retry-btn');
+        const waBtn = document.getElementById('mp-whatsapp-btn');
+        if (!modal || !titleEl || !msgEl) return;
+
+        const retry = obtenerRetryMercadoPagoValido();
+        const pedidoNum = params.get('external_reference') || params.get('pedido') || params.get('numero_pedido') || retry?.numeroPedido || '';
+        const pedidoLabel = pedidoNum ? `#${pedidoNum}` : '';
+
+        if (['approved', 'exito', 'success', 'ok'].includes(estadoRaw)) {
+            cart = {};
+            try { localStorage.removeItem(MP_RETRY_STORAGE_KEY); } catch (e) {}
+            updateSummary();
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-success';
+            if (iconEl) iconEl.setAttribute('name', 'checkmark-circle');
+            titleEl.textContent = '¡Pago recibido!';
+            msgEl.textContent = `¡Pago recibido! Tu pedido ${pedidoLabel} está confirmado (puede tardar unos minutos en figurar como pagado)`.replace(/\s+/g, ' ').trim();
+            if (retryBtn) retryBtn.style.display = 'none';
+            if (waBtn) waBtn.style.display = 'none';
+        } else if (['pending', 'in_process', 'pendiente'].includes(estadoRaw)) {
+            cart = {};
+            updateSummary();
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-pending';
+            if (iconEl) iconEl.setAttribute('name', 'time-outline');
+            titleEl.textContent = 'Tu pago está pendiente';
+            msgEl.textContent = pedidoLabel
+                ? `Tu pago está pendiente para el pedido ${pedidoLabel}. Te avisamos apenas se acredite.`
+                : 'Tu pago está pendiente. Te avisamos apenas se acredite.';
+            if (retryBtn) retryBtn.style.display = 'none';
+            if (waBtn) {
+                waBtn.style.display = 'inline-flex';
+                waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(`Hola! Hice un pago con Mercado Pago y quedó pendiente (${pedidoLabel || 'sin número'}).`)}`;
+            }
+        } else {
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-error';
+            if (iconEl) iconEl.setAttribute('name', 'alert-circle-outline');
+            titleEl.textContent = 'El pago no se completó';
+            msgEl.textContent = pedidoLabel
+                ? `El pago no se completó para el pedido ${pedidoLabel}. Podés reintentarlo o escribirnos por WhatsApp.`
+                : 'El pago no se completó. Podés reintentarlo o escribirnos por WhatsApp.';
+            if (retryBtn) retryBtn.style.display = (retry && retry.initPoint) ? 'inline-flex' : 'none';
+            if (waBtn) {
+                waBtn.style.display = 'inline-flex';
+                waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(`Hola! Tuve un problema con el pago online de mi pedido ${pedidoLabel}.`)}`;
+            }
+        }
+
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    } catch (e) {}
 }
 
 function cerrarEleccionPago(volverAlCarrito = true) {
@@ -3503,12 +3685,15 @@ function actualizarBannerPagoElegido() {
     const btnChange = document.getElementById('btn-change-payment');
     const labelElegida = document.querySelector('.selected-payment-label');
 
-    if (!PAGO_ONLINE_HABILITADO) {
-        if (bannerName) bannerName.textContent = 'Pago contra entrega:';
+    const inAppHint = document.getElementById('online-inapp-hint');
+
+    if (!esPagoOnlineHabilitado()) {
+        if (bannerName) bannerName.textContent = 'Pagar al recibir:';
         if (bannerSub) bannerSub.textContent = 'pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.';
         if (bannerIcon) bannerIcon.setAttribute('name', 'wallet-outline');
         if (btnChange) btnChange.style.display = 'none';
         if (labelElegida) labelElegida.style.display = 'none';
+        if (inAppHint) inAppHint.style.display = 'none';
         if (policyText) policyText.innerHTML = '<strong>Pago al recibir:</strong> pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.';
         if (policyIcon) policyIcon.setAttribute('name', 'wallet-outline');
         actualizarTextoBotonFinalizar();
@@ -3517,19 +3702,24 @@ function actualizarBannerPagoElegido() {
 
     if (btnChange) btnChange.style.display = '';
     if (labelElegida) labelElegida.style.display = '';
+    if (inAppHint) {
+        inAppHint.style.display = (metodoPagoSeleccionado === METODO_PAGO_ONLINE && esNavegadorInternoMP()) ? 'flex' : 'none';
+    }
 
     if (metodoPagoSeleccionado === METODO_PAGO_ONLINE) {
-        if (bannerName) bannerName.textContent = 'Pago online (Mercado Pago)';
+        if (bannerName) bannerName.textContent = 'Pagar online con Mercado Pago';
         if (bannerSub) bannerSub.textContent = 'Pagás ahora de forma segura con Mercado Pago';
         if (bannerIcon) bannerIcon.setAttribute('name', 'card-outline');
         if (policyText) policyText.textContent = 'Pagás ahora de forma segura con Mercado Pago';
         if (policyIcon) policyIcon.setAttribute('name', 'shield-checkmark-outline');
     } else {
-        if (bannerName) bannerName.textContent = 'Pago contra entrega (al recibir tu pedido)';
+        if (bannerName) bannerName.textContent = 'Pagar al recibir';
         if (bannerSub) bannerSub.textContent = 'QR, transferencia, débito o crédito (no se acepta efectivo)';
         if (bannerIcon) bannerIcon.setAttribute('name', 'wallet-outline');
         if (policyText) policyText.innerHTML = '<strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.';
         if (policyIcon) policyIcon.setAttribute('name', 'wallet-outline');
+        const errBox = document.getElementById('online-payment-error-box');
+        if (errBox) errBox.style.display = 'none';
     }
 
     actualizarTextoBotonFinalizar();
@@ -3539,7 +3729,9 @@ function actualizarTextoBotonFinalizar() {
     const submitBtn = document.getElementById('submit-btn');
     if (!submitBtn) return;
     if (orderSubmitting) {
-        submitBtn.innerText = 'Enviando...';
+        submitBtn.innerText = metodoPagoSeleccionado === METODO_PAGO_ONLINE
+            ? 'Te llevamos a Mercado Pago...'
+            : 'Enviando...';
         return;
     }
     if (metodoPagoSeleccionado === METODO_PAGO_ONLINE) {

@@ -6715,6 +6715,168 @@ header#header.app-topbar .grid-item-shipping {
     font-weight: 800;
 }
 
+/* Opciones de pago en checkout y pantallas de vuelta de Mercado Pago */
+.checkout-payment-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 10px 0 14px;
+}
+
+.checkout-pay-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--hu-border, #e2e8f0);
+    background: #ffffff;
+    color: var(--hu-text);
+    text-align: left;
+    cursor: pointer;
+    min-height: 54px;
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.checkout-pay-option ion-icon {
+    font-size: 1.35rem;
+    color: var(--hu-primary);
+    flex-shrink: 0;
+}
+
+.checkout-pay-option strong {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.checkout-pay-option small {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--hu-text-muted);
+    margin-top: 2px;
+}
+
+.checkout-pay-option.active {
+    border-color: var(--hu-primary);
+    background: #f3fbf5;
+    box-shadow: 0 0 0 2px rgba(27, 138, 62, 0.14);
+}
+
+.online-inapp-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: #fefce8;
+    border: 1px solid #fde047;
+    color: #854d0e;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.online-payment-error-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: #fef2f2;
+    border: 1.5px solid #fecaca;
+    color: #991b1b;
+}
+
+.online-payment-error-box p {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.btn-fallback-al-recibir {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 16px;
+    min-height: 44px;
+    border-radius: 99px;
+    border: none;
+    background: var(--hu-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.86rem;
+    cursor: pointer;
+}
+
+.mp-return-card {
+    width: min(440px, 100%);
+    padding: 28px 24px;
+    border-radius: 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.mp-return-icon-wrap {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+}
+
+.mp-return-icon-wrap.is-success {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.mp-return-icon-wrap.is-pending {
+    background: #fef9c3;
+    color: #ca8a04;
+}
+
+.mp-return-icon-wrap.is-error {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.mp-return-card h2 {
+    margin: 0;
+    font-family: var(--hu-font-heading);
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--hu-text);
+}
+
+.mp-return-card p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--hu-text-muted);
+    line-height: 1.45;
+}
+
+.mp-return-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+    .checkout-payment-options {
+        grid-template-columns: 1fr;
+    }
+}
+
 .site-legal-footer {
     border-top: 1px solid var(--hu-border, #e5e7eb);
     background: var(--hu-surface-cream, #fafaf7);
@@ -6757,6 +6919,168 @@ header#header.app-topbar .grid-item-shipping {
     background: #dcfce7;
     color: #166534;
     font-weight: 800;
+}
+
+/* Opciones de pago en checkout y pantallas de vuelta de Mercado Pago */
+.checkout-payment-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 10px 0 14px;
+}
+
+.checkout-pay-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--hu-border, #e2e8f0);
+    background: #ffffff;
+    color: var(--hu-text);
+    text-align: left;
+    cursor: pointer;
+    min-height: 54px;
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.checkout-pay-option ion-icon {
+    font-size: 1.35rem;
+    color: var(--hu-primary);
+    flex-shrink: 0;
+}
+
+.checkout-pay-option strong {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.checkout-pay-option small {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--hu-text-muted);
+    margin-top: 2px;
+}
+
+.checkout-pay-option.active {
+    border-color: var(--hu-primary);
+    background: #f3fbf5;
+    box-shadow: 0 0 0 2px rgba(27, 138, 62, 0.14);
+}
+
+.online-inapp-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: #fefce8;
+    border: 1px solid #fde047;
+    color: #854d0e;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.online-payment-error-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: #fef2f2;
+    border: 1.5px solid #fecaca;
+    color: #991b1b;
+}
+
+.online-payment-error-box p {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.btn-fallback-al-recibir {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 16px;
+    min-height: 44px;
+    border-radius: 99px;
+    border: none;
+    background: var(--hu-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.86rem;
+    cursor: pointer;
+}
+
+.mp-return-card {
+    width: min(440px, 100%);
+    padding: 28px 24px;
+    border-radius: 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.mp-return-icon-wrap {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+}
+
+.mp-return-icon-wrap.is-success {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.mp-return-icon-wrap.is-pending {
+    background: #fef9c3;
+    color: #ca8a04;
+}
+
+.mp-return-icon-wrap.is-error {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.mp-return-card h2 {
+    margin: 0;
+    font-family: var(--hu-font-heading);
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--hu-text);
+}
+
+.mp-return-card p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--hu-text-muted);
+    line-height: 1.45;
+}
+
+.mp-return-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+    .checkout-payment-options {
+        grid-template-columns: 1fr;
+    }
 }
 
 .site-legal-footer {

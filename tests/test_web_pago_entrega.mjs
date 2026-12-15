@@ -49,10 +49,14 @@ const swCode = fs.readFileSync('sw.js', 'utf8');
 // -----------------------------------------------------------------------------
 console.log("\n1. Verificación del Interruptor PAGO_ONLINE_HABILITADO y Forma de Pago:");
 
-test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desbloqueada (?vista=huerta2026) y la URL tiene ?prueba=online", () => {
+test("script.js habilita pago online cuando pago_online_habilitado es true o ?prueba=online", () => {
   assert(
     scriptCode.includes("new URLSearchParams(window.location.search).get('prueba') === 'online'"),
     "Debe evaluar ?prueba=online en window.location.search"
+  );
+  assert(
+    scriptCode.includes("pagoOnlineHabilitadoServidor") && scriptCode.includes("esPagoOnlineHabilitado"),
+    "Debe evaluar pago_online_habilitado desde getPreciosWeb o ?prueba=online"
   );
   assert(
     scriptCode.includes("new URLSearchParams(window.location.search).get('vista') === 'huerta2026'"),
@@ -62,28 +66,6 @@ test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desb
     scriptCode.includes("sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026'"),
     "Debe leer sesión desbloqueada desde sessionStorage"
   );
-
-  const matchUnlocked = scriptCode.match(/const TIENDA_VISTA_DESBLOQUEADA\s*=([\s\S]*?);/);
-  const matchOnline = scriptCode.match(/const PAGO_ONLINE_HABILITADO\s*=([\s\S]*?);/);
-  assert(matchUnlocked && matchOnline, "Debe declarar TIENDA_VISTA_DESBLOQUEADA y PAGO_ONLINE_HABILITADO");
-
-  const evalSwitch = (search, sessionVal = null) => {
-    const fn = new Function(
-      'window',
-      'sessionStorage',
-      `const TIENDA_VISTA_DESBLOQUEADA = (${matchUnlocked[1]}); return (${matchOnline[1]});`
-    );
-    return fn(
-      { location: { search } },
-      { getItem: (k) => (k === 'huerta_vista_sesion' ? sessionVal : null) }
-    );
-  };
-
-  assert.strictEqual(evalSwitch(''), false, "Sin query params debe ser false");
-  assert.strictEqual(evalSwitch('?prueba=online'), false, "?prueba=online sin ?vista=huerta2026 debe ser false");
-  assert.strictEqual(evalSwitch('?vista=huerta2026'), false, "?vista=huerta2026 sin ?prueba=online debe ser false");
-  assert.strictEqual(evalSwitch('?vista=huerta2026&prueba=online'), true, "?vista=huerta2026&prueba=online debe ser true");
-  assert.strictEqual(evalSwitch('?prueba=online', 'huerta2026'), true, "?prueba=online con sesión desbloqueada debe ser true");
 });
 
 test("index.html tiene pantalla Próximamente con textos, orden, fecha única, cuenta regresiva, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
@@ -421,19 +403,19 @@ test("index.html resumen indica pago al recibir y pago online no disponible por 
   assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v117 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v117"), "sw.js debe tener cache v117");
-  assert(swCode.includes("style.css?v=85.0"), "sw.js debe cachear style.css?v=85.0");
-  assert(swCode.includes("script.js?v=87.0"), "sw.js debe cachear script.js?v=87.0");
+test("sw.js tiene versión huerta-urbana-static-v118 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v118"), "sw.js debe tener cache v118");
+  assert(swCode.includes("style.css?v=86.0"), "sw.js debe cachear style.css?v=86.0");
+  assert(swCode.includes("script.js?v=88.0"), "sw.js debe cachear script.js?v=88.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=85.0"), "index.html debe usar style.css?v=85.0");
-  assert(htmlCode.includes("script.js?v=87.0"), "index.html debe usar script.js?v=87.0");
+  assert(htmlCode.includes("style.css?v=86.0"), "index.html debe usar style.css?v=86.0");
+  assert(htmlCode.includes("script.js?v=88.0"), "index.html debe usar script.js?v=88.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=85.0"), "terminos.html debe usar style.css?v=85.0");
-  assert(privacidadCode.includes("style.css?v=85.0"), "privacidad.html debe usar style.css?v=85.0");
+  assert(terminosCode.includes("style.css?v=86.0"), "terminos.html debe usar style.css?v=86.0");
+  assert(privacidadCode.includes("style.css?v=86.0"), "privacidad.html debe usar style.css?v=86.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -582,6 +564,101 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="summary-shipping-info"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
   assert(!scriptCode.includes("Últimos ${") && !scriptCode.includes("Stock máximo disponible:") && scriptCode.includes("No hay más unidades disponibles"), "No debe mostrar información de stock en la web y debe avisar 'No hay más unidades disponibles' al superar el límite");
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
+});
+
+test("Pago online en checkout, web_url, pantallas de vuelta (back_urls) y Reintentar 30 min", () => {
+  assert(htmlCode.includes("Pagar al recibir") && htmlCode.includes("Pagar online con Mercado Pago"), "Checkout debe mostrar ambas opciones");
+  assert(htmlCode.includes('id="mp-return-modal"') && htmlCode.includes("Reintentar pago") && htmlCode.includes('id="mp-whatsapp-btn"'), "Debe incluir modal de vuelta con Reintentar pago y WhatsApp");
+  assert(scriptCode.includes("orderData.web_url") && scriptCode.includes("Te llevamos a Mercado Pago..."), "Online debe mandar web_url y mostrar Te llevamos a Mercado Pago...");
+  assert(scriptCode.includes("manejarRetornoMercadoPago") && scriptCode.includes("MP_RETRY_TTL_MS"), "Debe manejar pantallas de vuelta y reintento válido 30 min");
+
+  // Simular pantallas de vuelta: approved, pending, failure
+  const createReturnCtx = (search, retryData = null) => {
+    const modal = { style: { display: 'none' } };
+    const iconWrap = { className: '' };
+    const iconEl = { setAttribute: () => {} };
+    const titleEl = { textContent: '' };
+    const msgEl = { textContent: '' };
+    const retryBtn = { style: { display: 'none' } };
+    const waBtn = { style: { display: 'none' }, href: '' };
+    const step3 = { textContent: '' };
+    const payOpts = { style: { display: 'none' } };
+    const dummy = {
+      style: {}, classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+      addEventListener: () => {}, setAttribute: () => {}, querySelectorAll: () => [], querySelector: () => null,
+      innerHTML: '', innerText: '', textContent: '', value: '', dataset: {}
+    };
+    const store = retryData ? { huerta_mp_retry_v1: JSON.stringify(retryData) } : {};
+    const ctx = vm.createContext({
+      console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams, URL, encodeURIComponent,
+      setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+      performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+      localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      Image: function () {},
+      window: { location: { search, origin: 'https://huertaurbana.com.ar', href: `https://huertaurbana.com.ar/${search}` }, history: { replaceState: () => {} }, scrollTo: () => {}, addEventListener: () => {} },
+      document: {
+        documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+        body: { style: {} },
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        getElementById: (id) => {
+          if (id === 'mp-return-modal') return modal;
+          if (id === 'mp-return-icon-wrap') return iconWrap;
+          if (id === 'mp-return-icon') return iconEl;
+          if (id === 'mp-return-title') return titleEl;
+          if (id === 'mp-return-message') return msgEl;
+          if (id === 'mp-retry-btn') return retryBtn;
+          if (id === 'mp-whatsapp-btn') return waBtn;
+          if (id === 'how-step-3-title') return step3;
+          if (id === 'checkout-payment-options') return payOpts;
+          return dummy;
+        }
+      }
+    });
+    vm.runInContext(scriptCode, ctx);
+    return { ctx, modal, titleEl, msgEl, retryBtn, waBtn, step3, payOpts };
+  };
+
+  // 1) Éxito
+  const ok = createReturnCtx('?status=approved&external_reference=HU-123456');
+  vm.runInContext('manejarRetornoMercadoPago();', ok.ctx);
+  assert.strictEqual(ok.modal.style.display, 'flex');
+  assert(ok.msgEl.textContent.includes('¡Pago recibido! Tu pedido #HU-123456 está confirmado (puede tardar unos minutos en figurar como pagado)'), "Mensaje de éxito exacto");
+
+  // 2) Pendiente
+  const pend = createReturnCtx('?status=pending&external_reference=HU-123456');
+  vm.runInContext('manejarRetornoMercadoPago();', pend.ctx);
+  assert.strictEqual(pend.titleEl.textContent, 'Tu pago está pendiente');
+
+  // 3) Error con init_point vigente (< 30 min)
+  const errValid = createReturnCtx('?status=failure&external_reference=HU-123456', {
+    numeroPedido: 'HU-123456',
+    initPoint: 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=123',
+    createdAt: Date.now() - 5 * 60 * 1000
+  });
+  vm.runInContext('manejarRetornoMercadoPago();', errValid.ctx);
+  assert.strictEqual(errValid.titleEl.textContent, 'El pago no se completó');
+  assert.strictEqual(errValid.retryBtn.style.display, 'inline-flex', "Debe mostrar Reintentar pago dentro de 30 min");
+  assert.strictEqual(errValid.waBtn.style.display, 'inline-flex', "Debe mostrar botón WhatsApp");
+
+  // 4) Error con init_point vencido (> 30 min)
+  const errExp = createReturnCtx('?status=failure&external_reference=HU-123456', {
+    numeroPedido: 'HU-123456',
+    initPoint: 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=123',
+    createdAt: Date.now() - 35 * 60 * 1000
+  });
+  vm.runInContext('manejarRetornoMercadoPago();', errExp.ctx);
+  assert.strictEqual(errExp.retryBtn.style.display, 'none', "No debe mostrar Reintentar pago si pasaron más de 30 min");
+
+  // 5) Cómo funciona paso 3 solo "Pagás al recibir u online" si pago_online_habilitado es true
+  const pasoTest = createReturnCtx('?prueba=online');
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({ success: true, pago_online_habilitado: false, productos: [] })});`, pasoTest.ctx);
+  assert.strictEqual(pasoTest.payOpts.style.display, 'grid', "?prueba=online debe mostrar opciones en checkout");
+  assert.strictEqual(pasoTest.step3.textContent, 'Pagás al recibir', "Con ?prueba=online pero pago_online_habilitado=false, paso 3 sigue siendo Pagás al recibir");
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({ success: true, pago_online_habilitado: true, productos: [{ id: '1', nombre: 'Papa', seccion: 'verduras', precio: 1000, disponible: 5, activo: true }] })});`, pasoTest.ctx);
+  assert.strictEqual(pasoTest.step3.textContent, 'Pagás al recibir u online', "Con pago_online_habilitado=true, paso 3 cambia a Pagás al recibir u online");
 });
 
 test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {

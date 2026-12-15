@@ -76,8 +76,8 @@ const htmlCode = fs.readFileSync(path.resolve("index.html"), "utf8");
 // -----------------------------------------------------------------------------
 console.log("\n1. Constantes y estructura de Payload con cada opción:");
 
-test("script.js define METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
-  assert(scriptCode.includes("const METODO_PAGO_ONLINE = 'mercadopago'"), "Debe definir METODO_PAGO_ONLINE = 'mercadopago'");
+test("script.js define METODO_PAGO_ONLINE ('online') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
+  assert(scriptCode.includes("const METODO_PAGO_ONLINE = 'online'"), "Debe definir METODO_PAGO_ONLINE = 'online'");
   assert(scriptCode.includes("const METODO_PAGO_AL_RECIBIR = 'efectivo'"), "Debe definir METODO_PAGO_AL_RECIBIR = 'efectivo'");
 });
 

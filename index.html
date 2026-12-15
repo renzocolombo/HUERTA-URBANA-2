@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=85.0">
+    <link rel="stylesheet" href="style.css?v=86.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -559,6 +559,33 @@
                                 Cambiar forma de pago
                             </button>
                         </div>
+                        <div id="checkout-payment-options" class="checkout-payment-options" style="display: none;" role="radiogroup" aria-label="Elegí cómo querés pagar">
+                            <button type="button" id="btn-pay-delivery" class="checkout-pay-option active" onclick="seleccionarMetodoPago('efectivo')">
+                                <ion-icon name="wallet-outline"></ion-icon>
+                                <div>
+                                    <strong>Pagar al recibir</strong>
+                                    <small>QR, transferencia, débito o crédito</small>
+                                </div>
+                            </button>
+                            <button type="button" id="btn-pay-online" class="checkout-pay-option" onclick="seleccionarMetodoPago('online')">
+                                <ion-icon name="card-outline"></ion-icon>
+                                <div>
+                                    <strong>Pagar online con Mercado Pago</strong>
+                                    <small>Tarjeta, dinero en cuenta o débito</small>
+                                </div>
+                            </button>
+                        </div>
+                        <div id="online-inapp-hint" class="online-inapp-hint" style="display: none;">
+                            <ion-icon name="open-outline"></ion-icon>
+                            <span>Si estás desde Instagram o WhatsApp y Mercado Pago no abre bien, abrí esta página en Chrome o Safari.</span>
+                        </div>
+                        <div id="online-payment-error-box" class="online-payment-error-box" style="display: none;" role="alert">
+                            <p id="online-payment-error-msg"></p>
+                            <button type="button" id="btn-fallback-al-recibir" class="btn-fallback-al-recibir" onclick="cambiarAPagarAlRecibir()">
+                                <ion-icon name="wallet-outline"></ion-icon>
+                                <span>Pagar al recibir</span>
+                            </button>
+                        </div>
                         <h3>Datos de Entrega</h3>
                         <form id="order-form">
                             <!-- Campos de Control (Ocultos para Make/Google Sheets) -->
@@ -727,12 +754,12 @@
             </div>
             <div class="payment-choice-grid">
                 <!-- Tarjeta 1: Pago online -->
-                <button type="button" class="payment-choice-card" id="btn-choice-online" onclick="seleccionarYContinuar('mercadopago')">
+                <button type="button" class="payment-choice-card" id="btn-choice-online" onclick="seleccionarYContinuar('online')">
                     <div class="payment-choice-card-header">
                         <ion-icon name="card-outline" class="payment-choice-card-icon"></ion-icon>
                         <span class="payment-choice-badge">Mercado Pago</span>
                     </div>
-                    <h3 class="payment-choice-card-title">Pago online</h3>
+                    <h3 class="payment-choice-card-title">Pagar online con Mercado Pago</h3>
                     <p class="payment-choice-card-desc">Pagás ahora de forma segura con Mercado Pago</p>
                     <div class="payment-choice-card-total">
                         <span class="payment-choice-total-label">Total a pagar:</span>
@@ -746,13 +773,35 @@
                         <ion-icon name="wallet-outline" class="payment-choice-card-icon"></ion-icon>
                         <span class="payment-choice-badge badge-contraentrega">Contra entrega</span>
                     </div>
-                    <h3 class="payment-choice-card-title">Pago contra entrega</h3>
+                    <h3 class="payment-choice-card-title">Pagar al recibir</h3>
                     <p class="payment-choice-card-desc">Pagás al recibir tu pedido con QR, transferencia, tarjeta de débito o crédito. No se acepta efectivo.</p>
                     <div class="payment-choice-card-total">
                         <span class="payment-choice-total-label">Total estimado:</span>
                         <strong class="payment-choice-total-amount" id="choice-delivery-amount">$0</strong>
                         <span class="payment-choice-legend">estimado: puede variar según el peso real</span>
                     </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de vuelta de Mercado Pago (éxito / pendiente / error) -->
+    <div id="mp-return-modal" class="modal upsell-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="mp-return-title">
+        <div class="modal-content mp-return-card">
+            <div id="mp-return-icon-wrap" class="mp-return-icon-wrap">
+                <ion-icon id="mp-return-icon" name="checkmark-circle"></ion-icon>
+            </div>
+            <h2 id="mp-return-title">¡Pago recibido!</h2>
+            <p id="mp-return-message"></p>
+            <div class="mp-return-actions">
+                <button type="button" id="mp-retry-btn" class="btn btn-primary btn-full" style="display: none;" onclick="reintentarPagoMercadoPago()">
+                    Reintentar pago
+                </button>
+                <a id="mp-whatsapp-btn" href="https://wa.me/5491178865740" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-action" style="display: none;">
+                    <ion-icon name="logo-whatsapp"></ion-icon> Contactar por WhatsApp
+                </a>
+                <button type="button" id="mp-close-btn" class="btn btn-outline btn-full" onclick="cerrarModalRetornoMP()">
+                    Volver a la tienda
                 </button>
             </div>
         </div>
@@ -1194,7 +1243,7 @@
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=87.0"></script>
+    <script src="script.js?v=88.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
