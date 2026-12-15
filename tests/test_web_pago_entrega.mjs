@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v126 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v126"), "sw.js debe tener cache v126");
-  assert(swCode.includes("style.css?v=94.0"), "sw.js debe cachear style.css?v=94.0");
+test("sw.js tiene versión huerta-urbana-static-v127 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v127"), "sw.js debe tener cache v127");
+  assert(swCode.includes("style.css?v=95.0"), "sw.js debe cachear style.css?v=95.0");
   assert(swCode.includes("script.js?v=96.0"), "sw.js debe cachear script.js?v=96.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=94.0"), "index.html debe usar style.css?v=94.0");
+  assert(htmlCode.includes("style.css?v=95.0"), "index.html debe usar style.css?v=95.0");
   assert(htmlCode.includes("script.js?v=96.0"), "index.html debe usar script.js?v=96.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=94.0"), "terminos.html debe usar style.css?v=94.0");
-  assert(privacidadCode.includes("style.css?v=94.0"), "privacidad.html debe usar style.css?v=94.0");
+  assert(terminosCode.includes("style.css?v=95.0"), "terminos.html debe usar style.css?v=95.0");
+  assert(privacidadCode.includes("style.css?v=95.0"), "privacidad.html debe usar style.css?v=95.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -666,7 +666,7 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(htmlCode.includes('id="upsell-modal"') && htmlCode.includes("¿Te olvidaste de algo?"), "index.html debe tener el modal ¿Te olvidaste de algo?");
   assert(htmlCode.includes("Seguir al pago →"), "Debe incluir el botón Seguir al pago →");
-  assert(styleCode.includes("width: min(1000px, 100%)") && styleCode.includes("max-height: 100dvh"), "PC hasta 1000px y 85vh; celular pantalla completa");
+  assert(styleCode.includes("width: min(1100px, 90vw)") && styleCode.includes("repeat(auto-fill, minmax(190px, 1fr))") && styleCode.includes("max-height: 100dvh"), "PC hasta 1100px/90vw con auto-fill 190px; celular pantalla completa");
   assert(scriptCode.includes("upsellMostradoEnCompra") && scriptCode.includes("obtenerProductosUpsell"), "Debe mostrarse una sola vez por compra");
 
   const upsellModalEl = { style: { display: 'none' } };

@@ -6231,7 +6231,7 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .upsell-modal-content {
-    width: min(1000px, 100%);
+    width: min(1100px, 90vw);
     max-height: 85vh;
     background: var(--hu-surface, #ffffff);
     border-radius: 22px;
@@ -6288,7 +6288,7 @@ header#header.app-topbar .grid-item-shipping {
     padding: 20px 24px 96px;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 18px;
     align-content: start;
 }
@@ -6346,6 +6346,8 @@ header#header.app-topbar .grid-item-shipping {
     line-height: 1.3;
     min-height: calc(1.3em * 2);
     color: var(--hu-text);
+    white-space: normal;
+    overflow-wrap: break-word;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -6373,13 +6375,14 @@ header#header.app-topbar .grid-item-shipping {
     width: 100%;
     min-height: 44px;
     height: 44px;
-    padding: 0 14px;
+    padding: 0 10px;
     border-radius: 12px;
     border: none;
     background: var(--hu-primary);
     color: #ffffff;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 800;
+    white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
     position: relative;
@@ -6398,14 +6401,14 @@ header#header.app-topbar .grid-item-shipping {
     background: var(--hu-primary-dark);
     color: #ffffff;
     display: grid;
-    grid-template-columns: 44px 1fr 44px;
+    grid-template-columns: 42px 1fr 42px;
     align-items: center;
     overflow: hidden;
     box-shadow: 0 4px 10px rgba(20, 83, 45, 0.2);
 }
 
 .upsell-qty-btn {
-    width: 44px;
+    width: 42px;
     height: 44px;
     border: none;
     background: transparent;
