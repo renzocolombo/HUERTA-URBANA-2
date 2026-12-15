@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=120');
+  navigator.serviceWorker.register('sw.js?v=121');
 }
 
 // Constantes y estado de método de pago
@@ -1726,6 +1726,16 @@ function quitarDelCarrito(id) {
     }
 }
 
+function esProductoPorKg(item) {
+    if (!item || item.type === 'combo') return false;
+    const u = String(item.unit || item.unidad || 'kg').toLowerCase().trim();
+    return u.includes('kg') || u.includes('kilo');
+}
+
+function carritoTienePorKg(cartObj) {
+    return Object.values(cartObj || {}).some(esProductoPorKg);
+}
+
 function updateCartModalContent() {
     const modalItems = document.getElementById('cart-modal-items');
     const modalSubtotal = document.getElementById('cart-modal-subtotal-val');
@@ -1786,7 +1796,7 @@ function updateCartModalContent() {
                             <span class="market-qty-val">${qtyDisp}</span>
                             <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="Sumar uno">+</button>
                         </div>
-                        <strong class="cart-full-item-sub">$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
+                        <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
                         <button type="button" class="cart-full-remove-btn" onclick="quitarDelCarrito('${item.id}')" aria-label="Quitar ${item.name}">
                             <ion-icon name="trash-outline"></ion-icon>
                             <span>Quitar</span>
@@ -1813,6 +1823,8 @@ function updateCartModalContent() {
         }
     }
     if (modalTotal) modalTotal.innerText = `$${Math.floor(totalFinal).toLocaleString('es-AR')}`;
+    const modalTotalLabel = document.getElementById('cart-modal-total-label');
+    if (modalTotalLabel) modalTotalLabel.textContent = carritoTienePorKg(cart) ? 'Total estimado' : 'Total';
 
     const pctMin = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
     if (minFill) minFill.style.width = `${pctMin}%`;
@@ -2663,7 +2675,8 @@ function updateSummary() {
             } else {
                 itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
             }
-            const subtotalText = `$${Math.floor(subtotal).toLocaleString('es-AR')}`;
+            const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+            const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
             itemsHtml += `
                 <div class="summary-item">
@@ -2705,7 +2718,12 @@ function updateSummary() {
 
     summaryItems.innerHTML = itemsHtml;
 
+    const tieneKg = carritoTienePorKg(cart);
     summaryTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
+    const summaryTotalLabel = document.getElementById('summary-total-label');
+    if (summaryTotalLabel) summaryTotalLabel.textContent = tieneKg ? 'Total estimado:' : 'Total:';
+    const pesoBox = document.getElementById('checkout-peso-estimado-box');
+    if (pesoBox) pesoBox.style.display = tieneKg ? 'flex' : 'none';
     headerTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
 
     // Actualizar montos en las tarjetas del selector de pago
@@ -2803,6 +2821,8 @@ function updateSummary() {
     const progressFreeFill = document.getElementById('progress-free-fill');
 
     if (floatingBadge) floatingBadge.textContent = String(cartEntries.length);
+    const floatingTotalLabel = document.getElementById('floating-cart-total-label');
+    if (floatingTotalLabel) floatingTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
     if (floatingTotalEl) floatingTotalEl.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
     const floatingShippingEl = document.getElementById('floating-cart-shipping-val');
     if (floatingShippingEl) {
@@ -2825,11 +2845,12 @@ function updateSummary() {
             floatingItemsEl.innerHTML = cartEntries.map(item => {
                 const qtyDisp = item.qty === 0.5 ? '0,5' : String(item.qty).replace('.', ',');
                 const sub = Math.floor(item.price * item.qty);
+                const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
                 return `
                     <div class="floating-cart-item">
                         <div class="floating-cart-item-info">
                             <strong>${item.name}</strong>
-                            <span>$${sub.toLocaleString('es-AR')}</span>
+                            <span>${subPrefix}$${sub.toLocaleString('es-AR')}</span>
                         </div>
                         <div class="floating-cart-item-ctrl">
                             <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="Quitar">−</button>
@@ -2877,6 +2898,7 @@ function updateSummary() {
     // Burbuja flotante en celular (390 px)
     const mobileBubble = document.getElementById('mobile-cart-bubble');
     const mobileBubbleCount = document.getElementById('mobile-bubble-count');
+    const mobileBubbleEst = document.getElementById('mobile-bubble-est');
     const mobileBubbleTotal = document.getElementById('mobile-bubble-total');
     const mobileBubbleShipping = document.getElementById('mobile-bubble-shipping');
     const mobileBubbleFullBtn = document.getElementById('mobile-bubble-full-btn');
@@ -2886,6 +2908,7 @@ function updateSummary() {
         } else {
             mobileBubble.style.display = 'inline-flex';
             if (mobileBubbleCount) mobileBubbleCount.textContent = String(cartEntries.length);
+            if (mobileBubbleEst) mobileBubbleEst.style.display = (cartEntries.length > 0 && tieneKg) ? 'inline-block' : 'none';
             if (mobileBubbleTotal) mobileBubbleTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
             if (mobileBubbleFullBtn) {
                 if (cartEntries.length > 0) {
@@ -3228,6 +3251,7 @@ async function processOrder(form) {
                     numeroPedido: numeroConfirmado,
                     initPoint: mpUrl,
                     total: totalConfirmado,
+                    tienePorKg: carritoTienePorKg(cart),
                     createdAt: Date.now()
                 }));
             } catch (e) {}
@@ -3292,6 +3316,8 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
 
     // Detalle de productos con cantidades
     const items = Object.values(cartSnapshot && Object.keys(cartSnapshot).length > 0 ? cartSnapshot : cart);
+    const successPesoNote = document.getElementById('success-peso-note');
+    if (successPesoNote) successPesoNote.style.display = items.some(esProductoPorKg) ? 'block' : 'none';
     let productsListHtml = '';
     const productosTextoList = [];
 
@@ -3308,7 +3334,8 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
             itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
         }
         let subtotal = (item.unit === 'g') ? (item.price / 1000) * item.qty : item.price * item.qty;
-        const subtotalStr = `$${Math.floor(subtotal).toLocaleString('es-AR')}`;
+        const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+        const subtotalStr = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
         productsListHtml += `
             <div class="success-product-row">
@@ -3686,6 +3713,9 @@ function manejarRetornoMercadoPago() {
         const pedidoNum = params.get('external_reference') || params.get('pedido') || params.get('numero_pedido') || retry?.numeroPedido || '';
         const pedidoLabel = pedidoNum ? `#${pedidoNum}` : '';
 
+        const mpPesoNote = document.getElementById('mp-return-peso-note');
+        const tieneKgMp = Boolean(retry?.tienePorKg || carritoTienePorKg(cart));
+
         if (['approved', 'exito', 'success', 'ok'].includes(estadoRaw)) {
             cart = {};
             try { localStorage.removeItem(MP_RETRY_STORAGE_KEY); } catch (e) {}
@@ -3694,6 +3724,7 @@ function manejarRetornoMercadoPago() {
             if (iconEl) iconEl.setAttribute('name', 'checkmark-circle');
             titleEl.textContent = '¡Pago recibido!';
             msgEl.textContent = `¡Pago recibido! Tu pedido ${pedidoLabel} está confirmado (puede tardar unos minutos en figurar como pagado)`.replace(/\s+/g, ' ').trim();
+            if (mpPesoNote) mpPesoNote.style.display = tieneKgMp ? 'block' : 'none';
             if (retryBtn) retryBtn.style.display = 'none';
             if (waBtn) waBtn.style.display = 'none';
         } else if (['pending', 'in_process', 'pendiente'].includes(estadoRaw)) {
@@ -3705,6 +3736,7 @@ function manejarRetornoMercadoPago() {
             msgEl.textContent = pedidoLabel
                 ? `Tu pago está pendiente para el pedido ${pedidoLabel}. Te avisamos apenas se acredite.`
                 : 'Tu pago está pendiente. Te avisamos apenas se acredite.';
+            if (mpPesoNote) mpPesoNote.style.display = 'none';
             if (retryBtn) retryBtn.style.display = 'none';
             if (waBtn) {
                 waBtn.style.display = 'inline-flex';
@@ -3717,6 +3749,7 @@ function manejarRetornoMercadoPago() {
             msgEl.textContent = pedidoLabel
                 ? `El pago no se completó para el pedido ${pedidoLabel}. Podés reintentarlo o escribirnos por WhatsApp.`
                 : 'El pago no se completó. Podés reintentarlo o escribirnos por WhatsApp.';
+            if (mpPesoNote) mpPesoNote.style.display = 'none';
             if (retryBtn) retryBtn.style.display = (retry && retry.initPoint) ? 'inline-flex' : 'none';
             if (waBtn) {
                 waBtn.style.display = 'inline-flex';

@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v120 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v120"), "sw.js debe tener cache v120");
-  assert(swCode.includes("style.css?v=88.0"), "sw.js debe cachear style.css?v=88.0");
-  assert(swCode.includes("script.js?v=90.0"), "sw.js debe cachear script.js?v=90.0");
+test("sw.js tiene versión huerta-urbana-static-v121 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v121"), "sw.js debe tener cache v121");
+  assert(swCode.includes("style.css?v=89.0"), "sw.js debe cachear style.css?v=89.0");
+  assert(swCode.includes("script.js?v=91.0"), "sw.js debe cachear script.js?v=91.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=88.0"), "index.html debe usar style.css?v=88.0");
-  assert(htmlCode.includes("script.js?v=90.0"), "index.html debe usar script.js?v=90.0");
+  assert(htmlCode.includes("style.css?v=89.0"), "index.html debe usar style.css?v=89.0");
+  assert(htmlCode.includes("script.js?v=91.0"), "index.html debe usar script.js?v=91.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=88.0"), "terminos.html debe usar style.css?v=88.0");
-  assert(privacidadCode.includes("style.css?v=88.0"), "privacidad.html debe usar style.css?v=88.0");
+  assert(terminosCode.includes("style.css?v=89.0"), "terminos.html debe usar style.css?v=89.0");
+  assert(privacidadCode.includes("style.css?v=89.0"), "privacidad.html debe usar style.css?v=89.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -750,6 +750,104 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
   assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
   assert(htmlCode.includes('id="btn-floating-full-cart"') && htmlCode.includes('id="mobile-bubble-full-btn"') && scriptCode.includes("quitarDelCarrito") && scriptCode.includes("cart-full-item-row"), "Debe incluir Ver pedido completo en carrito flotante y burbuja móvil, y modal completo con quitar");
+});
+
+test("Precio estimado en productos por kg (carrito, checkout, confirmación y términos)", () => {
+  const makeEl = (id) => ({ id, style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {} }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null });
+  const els = {
+    'floating-cart-items': makeEl('floating-cart-items'),
+    'floating-cart-total-label': makeEl('floating-cart-total-label'),
+    'summary-items': makeEl('summary-items'),
+    'summary-total-label': makeEl('summary-total-label'),
+    'cart-modal-items': makeEl('cart-modal-items'),
+    'cart-modal-total-label': makeEl('cart-modal-total-label'),
+    'mobile-bubble-est': makeEl('mobile-bubble-est'),
+    'checkout-peso-estimado-box': makeEl('checkout-peso-estimado-box'),
+    'success-peso-note': makeEl('success-peso-note'),
+    'success-order-products': makeEl('success-order-products'),
+  };
+  const dummyEl = makeEl('dummy');
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+      body: { style: {} },
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => els[id] || dummyEl
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const floatingItems = els['floating-cart-items'];
+  const floatingLabel = els['floating-cart-total-label'];
+  const summaryItems = els['summary-items'];
+  const summaryLabel = els['summary-total-label'];
+  const modalItems = els['cart-modal-items'];
+  const modalLabel = els['cart-modal-total-label'];
+  const bubbleEst = els['mobile-bubble-est'];
+  const pesoBox = els['checkout-peso-estimado-box'];
+  const successNote = els['success-peso-note'];
+  const successProducts = els['success-order-products'];
+
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { id: 'manzana', nombre: 'Manzana Roja', seccion: 'frutas', precio: 2400, disponible: 10, unidad: 'kg', activo: true },
+        { id: 'aceite', nombre: 'Aceite Girasol', seccion: 'market', familia: 'Almacén', precio: 3500, disponible: 10, unidad: 'unidad', activo: true }
+      ]
+    });
+    updateCustomQty('aceite-girasol', 1, 'market');
+    updateCartModalContent();
+  `, ctx);
+
+  assert(!floatingItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en carrito flotante");
+  assert(!modalItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en modal completo");
+  assert(!summaryItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en resumen");
+  assert.strictEqual(floatingLabel.textContent, 'Total', "Sin kg debe decir Total en carrito flotante");
+  assert.strictEqual(modalLabel.textContent, 'Total', "Sin kg debe decir Total en modal");
+  assert.strictEqual(summaryLabel.textContent, 'Total:', "Sin kg debe decir Total: en resumen");
+  assert.strictEqual(bubbleEst.style.display, 'none', "Sin kg la burbuja no muestra Total estimado");
+  assert.strictEqual(pesoBox.style.display, 'none', "Sin kg la caja de peso estimado está oculta");
+
+  vm.runInContext(`
+    updateCustomQty('manzana-roja', 1, 'frutas');
+    updateCartModalContent();
+  `, ctx);
+
+  assert(floatingItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en carrito flotante");
+  assert(modalItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en modal completo");
+  assert(summaryItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en resumen");
+  assert(!summaryItems.innerHTML.includes('≈ $3.500'), "Producto por unidad no debe llevar ≈");
+  assert.strictEqual(floatingLabel.textContent, 'Total estimado', "Con kg debe decir Total estimado en carrito flotante");
+  assert.strictEqual(modalLabel.textContent, 'Total estimado', "Con kg debe decir Total estimado en modal");
+  assert.strictEqual(summaryLabel.textContent, 'Total estimado:', "Con kg debe decir Total estimado: en resumen");
+  assert.strictEqual(bubbleEst.style.display, 'inline-block', "Con kg la burbuja muestra Total estimado");
+  assert.strictEqual(pesoBox.style.display, 'flex', "Con kg la caja de peso estimado es visible en checkout");
+
+  vm.runInContext(`
+    mostrarConfirmacionAlRecibir('HU-999', 5900, '2026-12-21', '10 a 13', 'Calle 123', 'Pilar', cart);
+  `, ctx);
+  assert.strictEqual(successNote.style.display, 'block', "Confirmación con kg debe mostrar nota corta");
+  assert(successProducts.innerHTML.includes('≈ $1.200'), "Confirmación debe mostrar ≈ en producto por kg");
+
+  vm.runInContext(`
+    mostrarConfirmacionAlRecibir('HU-1000', 3500, '2026-12-21', '10 a 13', 'Calle 123', 'Pilar', { aceite: { id: 'aceite', name: 'Aceite Girasol', price: 3500, qty: 1, unit: 'unidad' } });
+  `, ctx);
+  assert.strictEqual(successNote.style.display, 'none', "Confirmación sin kg no debe mostrar nota corta");
+
+  assert(htmlCode.includes('id="checkout-peso-estimado-box"') && htmlCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos'), "Checkout debe incluir la caja de precio estimado");
+  assert(htmlCode.includes('id="mp-return-peso-note"') && htmlCode.includes('Si al pesar da menos, pagás menos o te devolvemos la diferencia.'), "Modal MP y confirmación deben incluir la nota corta");
+  assert(terminosCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos') && htmlCode.includes('nunca pagás de más; si pesa menos, te cobramos menos'), "Términos y condiciones deben incluir el punto sobre productos por peso");
 });
 
 console.log("\n==================================================================");
