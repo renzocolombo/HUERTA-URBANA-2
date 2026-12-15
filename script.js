@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=122');
+  navigator.serviceWorker.register('sw.js?v=123');
 }
 
 // Constantes y estado de método de pago
@@ -3512,9 +3512,21 @@ let upsellMostradoEnCompra = false;
 let pendingUpsellOrigen = 'floating';
 let upsellItemsActuales = [];
 
+let upsellPoolCandidatos = [];
+const upsellFotosRotas = new Set();
+
+function esFotoValidaUpsell(url) {
+    const u = String(url || '').trim();
+    if (!u || /^(null|undefined|none|false|#|-)$/i.test(u)) return false;
+    return /^(https?:\/\/|img\/|\.\/img\/|data:image\/)/i.test(u);
+}
+
 function obtenerProductosUpsell() {
-    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0 && p.foto && String(p.foto).trim() !== '');
-    if (disponibles.length === 0) return [];
+    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0 && esFotoValidaUpsell(p.foto) && !upsellFotosRotas.has(p.id));
+    if (disponibles.length === 0) {
+        upsellPoolCandidatos = [];
+        return [];
+    }
 
     const mezclar = (arr) => {
         const copy = [...arr];
@@ -3546,7 +3558,23 @@ function obtenerProductosUpsell() {
             .slice(0, 20)
     );
 
-    return [...rebajas, ...topImpulso, ...otros].slice(0, 12);
+    upsellPoolCandidatos = [...rebajas, ...topImpulso, ...otros];
+    return upsellPoolCandidatos.slice(0, 12);
+}
+
+function reemplazarUpsellRoto(prodId) {
+    if (prodId) upsellFotosRotas.add(prodId);
+    const mostrados = new Set(upsellItemsActuales.filter(p => p.id !== prodId).map(p => p.id));
+    const reemplazo = upsellPoolCandidatos.find(p => !upsellFotosRotas.has(p.id) && !mostrados.has(p.id) && !cart[p.id]);
+    upsellItemsActuales = upsellItemsActuales.filter(p => p.id !== prodId);
+    if (reemplazo && upsellItemsActuales.length < 12) {
+        upsellItemsActuales.push(reemplazo);
+    }
+    if (upsellItemsActuales.length === 0) {
+        continuarDesdeUpsell();
+        return;
+    }
+    renderUpsellGrid();
 }
 
 function actualizarResumenUpsell() {
@@ -3579,7 +3607,7 @@ function renderUpsellGrid() {
         const qty = cart[prod.id]?.qty || 0;
         const unitLower = (prod.unit || 'kg').toLowerCase();
         const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : '';
-        const mediaHtml = `<img src="${prod.foto}" alt="${prod.name}" width="240" height="240" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="var c=this.closest('.upsell-mini-card'); if(c) c.style.display='none';">`;
+        const mediaHtml = `<img src="${prod.foto}" alt="${prod.name}" width="240" height="240" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="reemplazarUpsellRoto('${prod.id}')">`;
 
         const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
         const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;

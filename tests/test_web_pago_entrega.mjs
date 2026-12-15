@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v122 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v122"), "sw.js debe tener cache v122");
-  assert(swCode.includes("style.css?v=90.0"), "sw.js debe cachear style.css?v=90.0");
-  assert(swCode.includes("script.js?v=92.0"), "sw.js debe cachear script.js?v=92.0");
+test("sw.js tiene versión huerta-urbana-static-v123 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v123"), "sw.js debe tener cache v123");
+  assert(swCode.includes("style.css?v=91.0"), "sw.js debe cachear style.css?v=91.0");
+  assert(swCode.includes("script.js?v=93.0"), "sw.js debe cachear script.js?v=93.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=90.0"), "index.html debe usar style.css?v=90.0");
-  assert(htmlCode.includes("script.js?v=92.0"), "index.html debe usar script.js?v=92.0");
+  assert(htmlCode.includes("style.css?v=91.0"), "index.html debe usar style.css?v=91.0");
+  assert(htmlCode.includes("script.js?v=93.0"), "index.html debe usar script.js?v=93.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=90.0"), "terminos.html debe usar style.css?v=90.0");
-  assert(privacidadCode.includes("style.css?v=90.0"), "privacidad.html debe usar style.css?v=90.0");
+  assert(terminosCode.includes("style.css?v=91.0"), "terminos.html debe usar style.css?v=91.0");
+  assert(privacidadCode.includes("style.css?v=91.0"), "privacidad.html debe usar style.css?v=91.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -750,6 +750,16 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
   assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
   assert(htmlCode.includes('id="btn-floating-full-cart"') && htmlCode.includes('id="mobile-bubble-full-btn"') && scriptCode.includes("quitarDelCarrito") && scriptCode.includes("cart-full-item-row"), "Debe incluir Ver pedido completo en carrito flotante y burbuja móvil, y modal completo con quitar");
+  assert(styleCode.includes("padding: 20px 24px 96px") && styleCode.includes("padding: 14px 14px 124px") && styleCode.includes("flex-shrink: 0;"), "La grilla debe dejar espacio inferior para el pie fijo y el botón + no debe encogerse ni taparse");
+
+  // Reemplazo automático si una imagen falla (onerror -> reemplazarUpsellRoto)
+  const primerRoto = vm.runInContext(`upsellItemsActuales[0].id`, ctx);
+  vm.runInContext(`reemplazarUpsellRoto(${JSON.stringify(primerRoto)});`, ctx);
+  const idsTrasReemplazo = vm.runInContext(`upsellItemsActuales.map(p => p.id)`, ctx);
+  assert(!idsTrasReemplazo.includes(primerRoto), "Si una imagen falla, esa tarjeta debe quitarse");
+  assert.strictEqual(idsTrasReemplazo.length, 12, "Al quitar una tarjeta rota debe reemplazarse por otro producto con foto hasta mantener 12");
+  assert.strictEqual(vm.runInContext(`esFotoValidaUpsell('null')`, ctx), false, "No debe aceptar string 'null' como foto válida");
+  assert.strictEqual(vm.runInContext(`esFotoValidaUpsell('img/productos/papa.webp')`, ctx), true, "Debe aceptar foto local válida");
 });
 
 test("Precio estimado en productos por kg (carrito, checkout, confirmación y términos)", () => {
