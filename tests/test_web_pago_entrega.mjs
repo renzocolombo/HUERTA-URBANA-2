@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v130 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v130"), "sw.js debe tener cache v130");
-  assert(swCode.includes("style.css?v=98.0"), "sw.js debe cachear style.css?v=98.0");
-  assert(swCode.includes("script.js?v=98.0"), "sw.js debe cachear script.js?v=98.0");
+test("sw.js tiene versión huerta-urbana-static-v131 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v131"), "sw.js debe tener cache v131");
+  assert(swCode.includes("style.css?v=99.0"), "sw.js debe cachear style.css?v=99.0");
+  assert(swCode.includes("script.js?v=99.0"), "sw.js debe cachear script.js?v=99.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=98.0"), "index.html debe usar style.css?v=98.0");
-  assert(htmlCode.includes("script.js?v=98.0"), "index.html debe usar script.js?v=98.0");
+  assert(htmlCode.includes("style.css?v=99.0"), "index.html debe usar style.css?v=99.0");
+  assert(htmlCode.includes("script.js?v=99.0"), "index.html debe usar script.js?v=99.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=98.0"), "terminos.html debe usar style.css?v=98.0");
-  assert(privacidadCode.includes("style.css?v=98.0"), "privacidad.html debe usar style.css?v=98.0");
+  assert(terminosCode.includes("style.css?v=99.0"), "terminos.html debe usar style.css?v=99.0");
+  assert(privacidadCode.includes("style.css?v=99.0"), "privacidad.html debe usar style.css?v=99.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -984,9 +984,9 @@ test("Checkout V2 (?checkout=v2): solo activo con parámetro, forma de pago a la
   assert(els2['summary-items'].innerHTML.includes('summary-item--v2') && els2['summary-items'].innerHTML.includes('summary-item-v2-img') && els2['summary-items'].innerHTML.includes('≈ $1.000'), "Revisar pedido debe mostrar productos a la vista con foto y ≈ en kg");
   assert.strictEqual(els2['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $60.000 debe mostrar Envío GRATIS");
   assert.strictEqual(els2['checkout-v2-mobile-total'].textContent, '$66.000', "Barra móvil debe mostrar total actualizado");
-  assert(formContainerMock.children.includes(els2['checkout-payment-options']) && formContainerMock.children.includes(els2['submit-btn']), "Tarjetas de pago y Confirmar deben quedar en la columna derecha");
   assert(els2['checkout-v2-right-coupon-slot'].children.includes(cuponGroupMock), "Cupón debe montarse en slot izquierdo V2");
   assert(els2['checkout-v2-right-payment-slot'].children.includes(els2['checkout-peso-estimado-box']), "Caja 🍎 debe montarse en slot izquierdo V2");
+  assert(!els2['checkout-v2-right-payment-slot'].children.includes(els2['checkout-payment-options']), "Forma de pago debe quedar arriba de Datos de Entrega en columna derecha");
 
   vm.runInContext('volverAInicio();', ctx2);
   assert.strictEqual(body2.classList.contains('is-checkout-v2'), false, "Al volver al inicio debe desactivar is-checkout-v2");

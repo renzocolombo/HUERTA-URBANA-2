@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=130');
+  navigator.serviceWorker.register('sw.js?v=131');
 }
 
 // Constantes y estado de método de pago
@@ -2098,7 +2098,6 @@ function aplicarModoCheckoutV2(activar) {
     if (activo && !checkoutV2Montado) {
         const couponSlot = document.getElementById('checkout-v2-right-coupon-slot');
         const paymentSlot = document.getElementById('checkout-v2-right-payment-slot');
-        const formContainer = document.querySelector('#formulario .order-form-container');
         const cuponInput = document.getElementById('cupon-input');
         const cuponGroup = cuponInput ? cuponInput.closest('.cupon-group') : null;
         const creditGroup = document.getElementById('credit-form-group');
@@ -2108,24 +2107,19 @@ function aplicarModoCheckoutV2(activar) {
             if (creditGroup && couponSlot.appendChild) couponSlot.appendChild(creditGroup);
         }
 
-        if (formContainer && formContainer.appendChild) {
-            [
-                'checkout-payment-options',
-                'selected-payment-banner',
-                'online-inapp-hint',
-                'online-payment-error-box',
-                'submit-btn'
-            ].forEach(pid => {
-                const node = document.getElementById(pid);
-                if (node) formContainer.appendChild(node);
-            });
-            const termsBox = document.querySelector('#order-form .terms-legal-container');
-            if (termsBox) formContainer.appendChild(termsBox);
-        }
-
         if (paymentSlot && paymentSlot.appendChild) {
             const pesoBox = document.getElementById('checkout-peso-estimado-box');
             if (pesoBox) paymentSlot.appendChild(pesoBox);
+        }
+
+        const notesEl = document.getElementById('notes');
+        if (notesEl && notesEl.addEventListener && !notesEl.dataset?.v2Autogrow) {
+            if (notesEl.dataset) notesEl.dataset.v2Autogrow = '1';
+            notesEl.addEventListener('input', () => {
+                if (!document.body?.classList?.contains('is-checkout-v2')) return;
+                notesEl.style.height = 'auto';
+                notesEl.style.height = `${Math.min(110, Math.max(34, notesEl.scrollHeight))}px`;
+            });
         }
         checkoutV2Montado = true;
     }
