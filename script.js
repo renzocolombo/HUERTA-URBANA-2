@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=125');
+  navigator.serviceWorker.register('sw.js?v=126');
 }
 
 // Constantes y estado de método de pago
@@ -1786,21 +1786,24 @@ function updateCartModalContent() {
             html += `
                 <div class="cart-full-item-row">
                     <div class="cart-full-item-media">${mediaHtml}</div>
-                    <div class="cart-full-item-info">
-                        <strong class="cart-full-item-name">${item.name}</strong>
-                        <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${precioSuffix}</span>
-                    </div>
-                    <div class="cart-full-item-actions">
-                        <div class="market-qty-pill">
-                            <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="Quitar uno">−</button>
-                            <span class="market-qty-val">${qtyDisp}</span>
-                            <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="Sumar uno">+</button>
+                    <div class="cart-full-item-main">
+                        <div class="cart-full-item-info">
+                            <strong class="cart-full-item-name">${item.name}</strong>
+                            <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${precioSuffix}</span>
                         </div>
-                        <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
-                        <button type="button" class="cart-full-remove-btn" onclick="quitarDelCarrito('${item.id}')" aria-label="Quitar ${item.name}">
-                            <ion-icon name="trash-outline"></ion-icon>
-                            <span>Quitar</span>
-                        </button>
+                        <div class="cart-full-item-actions">
+                            <div class="market-qty-pill">
+                                <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="Quitar uno">−</button>
+                                <span class="market-qty-val">${qtyDisp}</span>
+                                <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="Sumar uno">+</button>
+                            </div>
+                            <div class="cart-full-item-right">
+                                <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
+                                <button type="button" class="cart-full-remove-btn" onclick="quitarDelCarrito('${item.id}')" aria-label="Quitar ${item.name}" title="Quitar">
+                                    <ion-icon name="trash-outline"></ion-icon>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `;

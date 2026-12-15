@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v125 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v125"), "sw.js debe tener cache v125");
-  assert(swCode.includes("style.css?v=93.0"), "sw.js debe cachear style.css?v=93.0");
-  assert(swCode.includes("script.js?v=95.0"), "sw.js debe cachear script.js?v=95.0");
+test("sw.js tiene versión huerta-urbana-static-v126 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v126"), "sw.js debe tener cache v126");
+  assert(swCode.includes("style.css?v=94.0"), "sw.js debe cachear style.css?v=94.0");
+  assert(swCode.includes("script.js?v=96.0"), "sw.js debe cachear script.js?v=96.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=93.0"), "index.html debe usar style.css?v=93.0");
-  assert(htmlCode.includes("script.js?v=95.0"), "index.html debe usar script.js?v=95.0");
+  assert(htmlCode.includes("style.css?v=94.0"), "index.html debe usar style.css?v=94.0");
+  assert(htmlCode.includes("script.js?v=96.0"), "index.html debe usar script.js?v=96.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=93.0"), "terminos.html debe usar style.css?v=93.0");
-  assert(privacidadCode.includes("style.css?v=93.0"), "privacidad.html debe usar style.css?v=93.0");
+  assert(terminosCode.includes("style.css?v=94.0"), "terminos.html debe usar style.css?v=94.0");
+  assert(privacidadCode.includes("style.css?v=94.0"), "privacidad.html debe usar style.css?v=94.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -752,6 +752,8 @@ test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prior
   assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
   assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
   assert(htmlCode.includes('id="btn-floating-full-cart"') && htmlCode.includes('id="mobile-bubble-full-btn"') && scriptCode.includes("quitarDelCarrito") && scriptCode.includes("cart-full-item-row"), "Debe incluir Ver pedido completo en carrito flotante y burbuja móvil, y modal completo con quitar");
+  assert(scriptCode.includes('cart-full-item-main') && scriptCode.includes('cart-full-item-right'), "Tu pedido completo debe separar nombre/unitario en línea 1 y −/+ subtotal/quitar en línea 2");
+  assert(!styleCode.includes('background-color: #0088cc') && !styleCode.includes('background-color: #0099ff'), "Los botones principales no deben usar azul #0088cc/#0099ff sino verde de la marca");
   assert(styleCode.includes("padding: 20px 24px 96px") && styleCode.includes("padding: 14px 14px 124px") && styleCode.includes("flex-shrink: 0;"), "La grilla debe dejar espacio inferior para el pie fijo y el botón + no debe encogerse ni taparse");
 
   // Reemplazo automático si una imagen falla (onerror -> reemplazarUpsellRoto)
