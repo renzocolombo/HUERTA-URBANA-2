@@ -7717,36 +7717,62 @@ body.is-checkout-v2 #summary-shipping-info {
     white-space: nowrap;
 }
 
-body.is-checkout-v2 .checkout-v2-products-toggle {
-    display: flex !important;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 7px 10px;
-    margin-bottom: 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: #1e293b;
-    cursor: pointer;
-}
-
-body.is-checkout-v2 .checkout-v2-products-toggle[aria-expanded="true"] .checkout-v2-toggle-icon {
-    transform: rotate(180deg);
-}
-
 body.is-checkout-v2 #summary-items {
-    display: none;
-    max-height: 110px;
+    display: block;
+    max-height: 185px;
     overflow-y: auto;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     padding-right: 4px;
 }
 
-body.is-checkout-v2 #summary-items.is-v2-open {
-    display: block;
+.summary-item--v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.summary-item-v2-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.summary-item-v2-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+.summary-item-v2-emoji {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+
+.summary-item-v2-name {
+    font-size: 0.84rem;
+    color: #1e293b;
+    line-height: 1.25;
+}
+
+.summary-item-v2-sub {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
 }
 
 body.is-checkout-v2 .checkout-v2-breakdown {
@@ -7774,14 +7800,14 @@ body.is-checkout-v2 .checkout-v2-right-slot {
 @media (min-width: 901px) {
     body.is-checkout-v2,
     body.is-checkout-v2 #formulario {
-        height: 100vh;
-        overflow: hidden;
-        padding: 0 !important;
+        min-height: 100vh;
+        height: auto;
+        overflow-y: auto;
+        padding: 0 0 16px !important;
         background: #f8fafc;
     }
 
     body.is-checkout-v2 #formulario > .container {
-        height: calc(100vh - 48px);
         padding-top: 12px;
         padding-bottom: 12px;
         display: flex;
@@ -7793,7 +7819,6 @@ body.is-checkout-v2 .checkout-v2-right-slot {
         grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
         gap: 18px;
         align-items: start;
-        height: 100%;
     }
 
     body.is-checkout-v2 .order-form-container {
@@ -7876,42 +7901,53 @@ body.is-checkout-v2 .checkout-v2-right-slot {
 
     body.is-checkout-v2 .checkout-payment-options {
         grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 6px;
+        gap: 10px;
+        margin-top: 10px;
+        margin-bottom: 8px;
     }
 
     body.is-checkout-v2 .checkout-pay-option {
-        padding: 8px 10px;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+    }
+
+    body.is-checkout-v2 .checkout-pay-option.active {
+        border-color: var(--hu-primary, #1b8a3e);
+        background: #f0fdf4;
+        box-shadow: 0 4px 12px rgba(27, 138, 62, 0.14);
     }
 
     body.is-checkout-v2 .checkout-pay-option strong {
-        font-size: 0.8rem;
+        font-size: 0.88rem;
     }
 
     body.is-checkout-v2 .checkout-pay-option small {
-        font-size: 0.7rem;
+        font-size: 0.76rem;
     }
 
     body.is-checkout-v2 .selected-payment-banner {
-        padding: 7px 10px;
+        padding: 9px 12px;
+        margin-top: 8px;
         margin-bottom: 6px;
-        font-size: 0.8rem;
+        font-size: 0.82rem;
     }
 
     body.is-checkout-v2 .checkout-peso-estimado-box {
-        padding: 7px 10px;
+        padding: 8px 10px;
         margin-bottom: 8px;
         gap: 8px;
     }
 
     body.is-checkout-v2 .checkout-peso-estimado-text {
-        font-size: 0.74rem;
-        line-height: 1.32;
+        font-size: 0.76rem;
+        line-height: 1.35;
     }
 
     body.is-checkout-v2 #submit-btn {
-        padding: 10px 14px;
-        font-size: 0.94rem;
+        padding: 11px 16px;
+        font-size: 0.96rem;
     }
 
     body.is-checkout-v2 .terms-legal-container {

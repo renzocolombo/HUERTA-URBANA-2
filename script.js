@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=123');
+  navigator.serviceWorker.register('sw.js?v=124');
 }
 
 // Constantes y estado de método de pago
@@ -2079,7 +2079,6 @@ function aplicarModoCheckoutV2(activar) {
     }
     const ids = [
         'checkout-v2-topbar',
-        'checkout-v2-products-toggle',
         'checkout-v2-breakdown',
         'checkout-v2-right-coupon-slot',
         'checkout-v2-right-payment-slot',
@@ -2090,9 +2089,13 @@ function aplicarModoCheckoutV2(activar) {
         if (el) el.style.display = activo ? '' : 'none';
     });
 
+    const summaryTitle = document.getElementById('order-summary-title');
+    if (summaryTitle) summaryTitle.textContent = activo ? 'Revisar pedido' : 'Resumen de Pedido';
+
     if (activo && !checkoutV2Montado) {
         const couponSlot = document.getElementById('checkout-v2-right-coupon-slot');
         const paymentSlot = document.getElementById('checkout-v2-right-payment-slot');
+        const formContainer = document.querySelector('#formulario .order-form-container');
         const cuponInput = document.getElementById('cupon-input');
         const cuponGroup = cuponInput ? cuponInput.closest('.cupon-group') : null;
         const creditGroup = document.getElementById('credit-form-group');
@@ -2102,16 +2105,15 @@ function aplicarModoCheckoutV2(activar) {
             if (creditGroup && couponSlot.appendChild) couponSlot.appendChild(creditGroup);
         }
 
+        if (formContainer && formContainer.appendChild) {
+            ['checkout-payment-options', 'selected-payment-banner', 'online-inapp-hint', 'online-payment-error-box'].forEach(pid => {
+                const node = document.getElementById(pid);
+                if (node) formContainer.appendChild(node);
+            });
+        }
+
         if (paymentSlot && paymentSlot.appendChild) {
-            const paymentIds = [
-                'checkout-payment-options',
-                'selected-payment-banner',
-                'online-inapp-hint',
-                'online-payment-error-box',
-                'checkout-peso-estimado-box',
-                'submit-btn'
-            ];
-            paymentIds.forEach(pid => {
+            ['checkout-peso-estimado-box', 'submit-btn'].forEach(pid => {
                 const node = document.getElementById(pid);
                 if (node) paymentSlot.appendChild(node);
             });
@@ -2120,19 +2122,6 @@ function aplicarModoCheckoutV2(activar) {
         }
         checkoutV2Montado = true;
     }
-
-    const summaryItems = document.getElementById('summary-items');
-    const toggleBtn = document.getElementById('checkout-v2-products-toggle');
-    if (summaryItems && summaryItems.classList) summaryItems.classList.remove('is-v2-open');
-    if (toggleBtn && toggleBtn.setAttribute) toggleBtn.setAttribute('aria-expanded', 'false');
-}
-
-function toggleCheckoutV2Products() {
-    const summaryItems = document.getElementById('summary-items');
-    const toggleBtn = document.getElementById('checkout-v2-products-toggle');
-    if (!summaryItems || !toggleBtn) return;
-    const isOpen = summaryItems.classList.toggle('is-v2-open');
-    toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 }
 
 function mostrarPantallaCheckout() {
@@ -2755,12 +2744,28 @@ function updateSummary() {
             const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
             const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
-            itemsHtml += `
-                <div class="summary-item">
-                    <span>${itemText}</span>
-                    <span>${subtotalText}</span>
-                </div>
-            `;
+            if (esCheckoutV2()) {
+                const { emoji, bg } = emojiYColorProducto(item);
+                const mediaHtml = item.foto
+                    ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
+                    : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
+                itemsHtml += `
+                    <div class="summary-item summary-item--v2">
+                        <div class="summary-item-v2-left">
+                            ${mediaHtml}
+                            <span class="summary-item-v2-name">${itemText}</span>
+                        </div>
+                        <strong class="summary-item-v2-sub">${subtotalText}</strong>
+                    </div>
+                `;
+            } else {
+                itemsHtml += `
+                    <div class="summary-item">
+                        <span>${itemText}</span>
+                        <span>${subtotalText}</span>
+                    </div>
+                `;
+            }
         });
     }
 
@@ -2803,8 +2808,6 @@ function updateSummary() {
     if (pesoBox) pesoBox.style.display = tieneKg ? 'flex' : 'none';
     headerTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
 
-    const v2ProductsText = document.getElementById('checkout-v2-products-toggle-text');
-    if (v2ProductsText) v2ProductsText.textContent = `Ver productos (${cartEntries.length})`;
     const v2Subtotal = document.getElementById('checkout-v2-subtotal-val');
     if (v2Subtotal) v2Subtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
     const v2Shipping = document.getElementById('checkout-v2-shipping-val');
