@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v121 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v121"), "sw.js debe tener cache v121");
-  assert(swCode.includes("style.css?v=89.0"), "sw.js debe cachear style.css?v=89.0");
-  assert(swCode.includes("script.js?v=91.0"), "sw.js debe cachear script.js?v=91.0");
+test("sw.js tiene versión huerta-urbana-static-v122 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v122"), "sw.js debe tener cache v122");
+  assert(swCode.includes("style.css?v=90.0"), "sw.js debe cachear style.css?v=90.0");
+  assert(swCode.includes("script.js?v=92.0"), "sw.js debe cachear script.js?v=92.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=89.0"), "index.html debe usar style.css?v=89.0");
-  assert(htmlCode.includes("script.js?v=91.0"), "index.html debe usar script.js?v=91.0");
+  assert(htmlCode.includes("style.css?v=90.0"), "index.html debe usar style.css?v=90.0");
+  assert(htmlCode.includes("script.js?v=92.0"), "index.html debe usar script.js?v=92.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=89.0"), "terminos.html debe usar style.css?v=89.0");
-  assert(privacidadCode.includes("style.css?v=89.0"), "privacidad.html debe usar style.css?v=89.0");
+  assert(terminosCode.includes("style.css?v=90.0"), "terminos.html debe usar style.css?v=90.0");
+  assert(privacidadCode.includes("style.css?v=90.0"), "privacidad.html debe usar style.css?v=90.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -848,6 +848,132 @@ test("Precio estimado en productos por kg (carrito, checkout, confirmación y t�
   assert(htmlCode.includes('id="checkout-peso-estimado-box"') && htmlCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos'), "Checkout debe incluir la caja de precio estimado");
   assert(htmlCode.includes('id="mp-return-peso-note"') && htmlCode.includes('Si al pesar da menos, pagás menos o te devolvemos la diferencia.'), "Modal MP y confirmación deben incluir la nota corta");
   assert(terminosCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos') && htmlCode.includes('nunca pagás de más; si pesa menos, te cobramos menos'), "Términos y condiciones deben incluir el punto sobre productos por peso");
+});
+
+test("Checkout V2 (?checkout=v2): solo activo con parámetro, header fino, resumen plegado y barra móvil", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(htmlCode.includes('id="checkout-v2-topbar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra superior V2");
+  assert(htmlCode.includes('id="checkout-v2-products-toggle"') && htmlCode.includes('id="checkout-v2-mobile-bar"'), "index.html debe incluir toggle de productos y barra móvil V2");
+  assert(styleCode.includes('body.is-checkout-v2') && styleCode.includes('height: 100vh;'), "style.css debe incluir estilos de una pantalla para Checkout V2");
+
+  const makeEl = (id) => {
+    const classes = new Set();
+    return {
+      id,
+      style: {},
+      children: [],
+      attrs: {},
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        toggle: (c, f) => { const next = f !== undefined ? f : !classes.has(c); if (next) classes.add(c); else classes.delete(c); return next; },
+        contains: (c) => classes.has(c)
+      },
+      setAttribute: function (k, v) { this.attrs[k] = v; },
+      appendChild: function (child) { this.children.push(child); return child; },
+      closest: () => null,
+      innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, disabled: false,
+      addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null
+    };
+  };
+
+  // Caso 1: Sin ?checkout=v2 => NO activa is-checkout-v2
+  const els1 = {
+    'checkout-v2-topbar': makeEl('checkout-v2-topbar'),
+    'checkout-v2-mobile-bar': makeEl('checkout-v2-mobile-bar'),
+    'formulario': makeEl('formulario')
+  };
+  const body1 = makeEl('body');
+  const d1 = makeEl('d1');
+  const ctx1 = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: makeEl('html'),
+      body: body1,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => els1[id] || d1
+    }
+  });
+  vm.runInContext(scriptCode, ctx1);
+  vm.runInContext('mostrarPantallaCheckout();', ctx1);
+  assert.strictEqual(body1.classList.contains('is-checkout-v2'), false, "Sin ?checkout=v2 no debe activar is-checkout-v2");
+  assert.strictEqual(els1['checkout-v2-topbar'].style.display, 'none', "Sin ?checkout=v2 la barra V2 queda oculta");
+
+  // Caso 2: Con ?checkout=v2 => activa is-checkout-v2, mueve nodos sin duplicar y actualiza totales
+  const els2 = {
+    'checkout-v2-topbar': makeEl('checkout-v2-topbar'),
+    'checkout-v2-products-toggle': makeEl('checkout-v2-products-toggle'),
+    'checkout-v2-products-toggle-text': makeEl('checkout-v2-products-toggle-text'),
+    'checkout-v2-breakdown': makeEl('checkout-v2-breakdown'),
+    'checkout-v2-subtotal-val': makeEl('checkout-v2-subtotal-val'),
+    'checkout-v2-shipping-val': makeEl('checkout-v2-shipping-val'),
+    'checkout-v2-right-coupon-slot': makeEl('checkout-v2-right-coupon-slot'),
+    'checkout-v2-right-payment-slot': makeEl('checkout-v2-right-payment-slot'),
+    'checkout-v2-mobile-bar': makeEl('checkout-v2-mobile-bar'),
+    'checkout-v2-mobile-total-label': makeEl('checkout-v2-mobile-total-label'),
+    'checkout-v2-mobile-total': makeEl('checkout-v2-mobile-total'),
+    'checkout-v2-mobile-submit': makeEl('checkout-v2-mobile-submit'),
+    'summary-items': makeEl('summary-items'),
+    'submit-btn': makeEl('submit-btn'),
+    'credit-form-group': makeEl('credit-form-group'),
+    'cupon-input': makeEl('cupon-input'),
+    'checkout-payment-options': makeEl('checkout-payment-options'),
+    'selected-payment-banner': makeEl('selected-payment-banner'),
+    'checkout-peso-estimado-box': makeEl('checkout-peso-estimado-box'),
+    'formulario': makeEl('formulario')
+  };
+  const cuponGroupMock = makeEl('cupon-group');
+  els2['cupon-input'].closest = () => cuponGroupMock;
+  const body2 = makeEl('body');
+  const d2 = makeEl('d2');
+  const ctx2 = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026&checkout=v2', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: makeEl('html'),
+      body: body2,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => els2[id] || d2
+    }
+  });
+  vm.runInContext(scriptCode, ctx2);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { id: 'aceite', nombre: 'Aceite Premium', seccion: 'market', familia: 'Almacén', precio: 65000, disponible: 10, unidad: 'unidad', activo: true }
+      ]
+    });
+    updateCustomQty('aceite-premium', 1, 'market');
+    mostrarPantallaCheckout();
+  `, ctx2);
+
+  assert.strictEqual(body2.classList.contains('is-checkout-v2'), true, "Con ?checkout=v2 debe activar is-checkout-v2");
+  assert.strictEqual(els2['checkout-v2-products-toggle-text'].textContent, 'Ver productos (1)', "Debe mostrar Ver productos (1)");
+  assert.strictEqual(els2['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $60.000 debe mostrar Envío GRATIS");
+  assert.strictEqual(els2['checkout-v2-mobile-total'].textContent, '$65.000', "Barra móvil debe mostrar total actualizado");
+  assert(els2['checkout-v2-right-coupon-slot'].children.includes(cuponGroupMock), "Cupón debe montarse en slot derecho V2");
+  assert(els2['checkout-v2-right-payment-slot'].children.includes(els2['submit-btn']), "Botón confirmar debe montarse en slot derecho V2");
+
+  vm.runInContext('toggleCheckoutV2Products();', ctx2);
+  assert.strictEqual(els2['summary-items'].classList.contains('is-v2-open'), true, "Al tocar Ver productos debe desplegarse");
+  vm.runInContext('volverAInicio();', ctx2);
+  assert.strictEqual(body2.classList.contains('is-checkout-v2'), false, "Al volver al inicio debe desactivar is-checkout-v2");
 });
 
 console.log("\n==================================================================");

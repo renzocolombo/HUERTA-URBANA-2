@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=89.0">
+    <link rel="stylesheet" href="style.css?v=90.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -498,6 +498,18 @@
 
         <!-- Pantalla Aparte: Checkout / Resumen Dinámico y Formulario -->
         <section id="formulario" class="section checkout-screen" style="display: none;">
+            <div id="checkout-v2-topbar" class="checkout-v2-topbar" style="display: none;">
+                <div class="container checkout-v2-topbar-inner">
+                    <a href="#hero" class="checkout-v2-logo" onclick="volverAlCatalogo(); return false;">
+                        <ion-icon name="leaf" class="logo-icon"></ion-icon>
+                        <span>HUERTA URBANA <small>MARKET</small></span>
+                    </a>
+                    <button type="button" class="checkout-v2-back-btn" onclick="volverAlCatalogo()">
+                        ← Volver al catálogo
+                    </button>
+                    <span class="checkout-v2-secure">🔒 Compra segura</span>
+                </div>
+            </div>
             <div class="container">
                 <div class="checkout-screen-topbar">
                     <button type="button" class="btn-back-catalog" onclick="volverAlCatalogo()">
@@ -511,14 +523,30 @@
                     <div class="order-summary-wrapper">
                         <div class="order-summary" id="order-summary-card">
                             <h3>Resumen de Pedido</h3>
+                            <button type="button" id="checkout-v2-products-toggle" class="checkout-v2-products-toggle" onclick="toggleCheckoutV2Products()" style="display: none;" aria-expanded="false">
+                                <span id="checkout-v2-products-toggle-text">Ver productos (0)</span>
+                                <ion-icon name="chevron-down-outline" class="checkout-v2-toggle-icon"></ion-icon>
+                            </button>
                             <div id="summary-items" class="summary-items">
                                 <p class="empty-msg">Tu carrito está vacío</p>
+                            </div>
+                            <div id="checkout-v2-right-coupon-slot" class="checkout-v2-right-slot" style="display: none;"></div>
+                            <div id="checkout-v2-breakdown" class="checkout-v2-breakdown" style="display: none;">
+                                <div class="checkout-v2-breakdown-row">
+                                    <span>Subtotal</span>
+                                    <span id="checkout-v2-subtotal-val">$0</span>
+                                </div>
+                                <div class="checkout-v2-breakdown-row">
+                                    <span>Envío</span>
+                                    <span id="checkout-v2-shipping-val">$1.800</span>
+                                </div>
                             </div>
                             <div class="summary-footer">
                                 <div class="total-row">
                                     <span id="summary-total-label">Total:</span>
                                     <span id="summary-total">$0</span>
                                 </div>
+                                <div id="checkout-v2-right-payment-slot" class="checkout-v2-right-slot" style="display: none;"></div>
 
                                 <button type="button" id="btn-summary-checkout" onclick="abrirEleccionPago('summary')" class="btn btn-primary btn-full btn-summary-checkout">Finalizar compra</button>
                                 <p id="summary-shipping-info" class="shipping-info"><ion-icon name="bicycle-outline"></ion-icon> Envío $1.800 (gratis desde <span id="envio-gratis-monto">$60.000</span>)</p>
@@ -710,7 +738,7 @@
                                 <p id="credit-mensaje" class="cupon-mensaje">Iniciá sesión para ver tus créditos</p>
                             </div>
 
-                            <button type="submit" id="submit-btn" class="btn btn-full btn-disabled" disabled>Confirmar Pedido</button>
+                            <button type="submit" id="submit-btn" form="order-form" class="btn btn-full btn-disabled" disabled>Confirmar Pedido</button>
                             <div class="terms-legal-container">
                                 <span>Al confirmar aceptás nuestros</span>
                                 <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px;">
@@ -721,6 +749,13 @@
                         </form>
                     </div>
                 </div>
+            </div>
+            <div id="checkout-v2-mobile-bar" class="checkout-v2-mobile-bar" style="display: none;">
+                <div class="checkout-v2-mobile-total-wrap">
+                    <span id="checkout-v2-mobile-total-label">Total</span>
+                    <strong id="checkout-v2-mobile-total">$0</strong>
+                </div>
+                <button type="button" id="checkout-v2-mobile-submit" class="btn btn-primary checkout-v2-mobile-submit btn-disabled" disabled onclick="document.getElementById('submit-btn')?.click()">Confirmar Pedido</button>
             </div>
         </section>
     </main>
@@ -1287,7 +1322,7 @@
     </button>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=91.0"></script>
+    <script src="script.js?v=92.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

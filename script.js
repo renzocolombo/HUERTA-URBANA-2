@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=121');
+  navigator.serviceWorker.register('sw.js?v=122');
 }
 
 // Constantes y estado de método de pago
@@ -1997,6 +1997,7 @@ function volverAInicio() {
     if (homeView) homeView.style.display = '';
     if (catView) catView.style.display = 'none';
     if (checkoutView) checkoutView.style.display = 'none';
+    aplicarModoCheckoutV2(false);
     closeSidebarMobile();
     renderSidebarDynamic();
     renderCategoryCards();
@@ -2036,6 +2037,7 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
     if (homeView) homeView.style.display = 'none';
     if (catView) catView.style.display = '';
     if (checkoutView) checkoutView.style.display = 'none';
+    aplicarModoCheckoutV2(false);
     closeSidebarMobile();
     renderSidebarDynamic();
     renderFamilyChips();
@@ -2059,6 +2061,80 @@ function entrarCategoria(fam) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function esCheckoutV2() {
+    try {
+        const params = new URLSearchParams(window.location.search || '');
+        return params.get('checkout') === 'v2';
+    } catch (e) {
+        return false;
+    }
+}
+
+let checkoutV2Montado = false;
+
+function aplicarModoCheckoutV2(activar) {
+    const activo = Boolean(activar);
+    if (document.body && document.body.classList) {
+        document.body.classList.toggle('is-checkout-v2', activo);
+    }
+    const ids = [
+        'checkout-v2-topbar',
+        'checkout-v2-products-toggle',
+        'checkout-v2-breakdown',
+        'checkout-v2-right-coupon-slot',
+        'checkout-v2-right-payment-slot',
+        'checkout-v2-mobile-bar'
+    ];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = activo ? '' : 'none';
+    });
+
+    if (activo && !checkoutV2Montado) {
+        const couponSlot = document.getElementById('checkout-v2-right-coupon-slot');
+        const paymentSlot = document.getElementById('checkout-v2-right-payment-slot');
+        const cuponInput = document.getElementById('cupon-input');
+        const cuponGroup = cuponInput ? cuponInput.closest('.cupon-group') : null;
+        const creditGroup = document.getElementById('credit-form-group');
+
+        if (couponSlot) {
+            if (cuponGroup && couponSlot.appendChild) couponSlot.appendChild(cuponGroup);
+            if (creditGroup && couponSlot.appendChild) couponSlot.appendChild(creditGroup);
+        }
+
+        if (paymentSlot && paymentSlot.appendChild) {
+            const paymentIds = [
+                'checkout-payment-options',
+                'selected-payment-banner',
+                'online-inapp-hint',
+                'online-payment-error-box',
+                'checkout-peso-estimado-box',
+                'submit-btn'
+            ];
+            paymentIds.forEach(pid => {
+                const node = document.getElementById(pid);
+                if (node) paymentSlot.appendChild(node);
+            });
+            const termsBox = document.querySelector('#order-form .terms-legal-container');
+            if (termsBox) paymentSlot.appendChild(termsBox);
+        }
+        checkoutV2Montado = true;
+    }
+
+    const summaryItems = document.getElementById('summary-items');
+    const toggleBtn = document.getElementById('checkout-v2-products-toggle');
+    if (summaryItems && summaryItems.classList) summaryItems.classList.remove('is-v2-open');
+    if (toggleBtn && toggleBtn.setAttribute) toggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleCheckoutV2Products() {
+    const summaryItems = document.getElementById('summary-items');
+    const toggleBtn = document.getElementById('checkout-v2-products-toggle');
+    if (!summaryItems || !toggleBtn) return;
+    const isOpen = summaryItems.classList.toggle('is-v2-open');
+    toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
 function mostrarPantallaCheckout() {
     activeView = 'checkout';
     const appShell = document.getElementById('app-shell');
@@ -2066,6 +2142,7 @@ function mostrarPantallaCheckout() {
     const mobileBubble = document.getElementById('mobile-cart-bubble');
     if (appShell) appShell.style.display = 'none';
     if (mobileBubble) mobileBubble.style.display = 'none';
+    aplicarModoCheckoutV2(esCheckoutV2());
     if (checkoutView) {
         checkoutView.style.display = 'block';
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2726,6 +2803,28 @@ function updateSummary() {
     if (pesoBox) pesoBox.style.display = tieneKg ? 'flex' : 'none';
     headerTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
 
+    const v2ProductsText = document.getElementById('checkout-v2-products-toggle-text');
+    if (v2ProductsText) v2ProductsText.textContent = `Ver productos (${cartEntries.length})`;
+    const v2Subtotal = document.getElementById('checkout-v2-subtotal-val');
+    if (v2Subtotal) v2Subtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
+    const v2Shipping = document.getElementById('checkout-v2-shipping-val');
+    if (v2Shipping) {
+        if (total === 0) {
+            v2Shipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
+            if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
+        } else if (costoEnvio === 0) {
+            v2Shipping.textContent = 'Envío GRATIS';
+            if (v2Shipping.classList) v2Shipping.classList.add('shipping-free-green');
+        } else {
+            v2Shipping.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
+        }
+    }
+    const v2MobTotalLabel = document.getElementById('checkout-v2-mobile-total-label');
+    if (v2MobTotalLabel) v2MobTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
+    const v2MobTotal = document.getElementById('checkout-v2-mobile-total');
+    if (v2MobTotal) v2MobTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+
     // Actualizar montos en las tarjetas del selector de pago
     const payOnlineAmountEl = document.getElementById('pay-online-amount');
     const payDeliveryAmountEl = document.getElementById('pay-delivery-amount');
@@ -2970,6 +3069,11 @@ function updateSummary() {
     }
 
     actualizarTextoBotonFinalizar();
+    const v2MobSubmit = document.getElementById('checkout-v2-mobile-submit');
+    if (v2MobSubmit && submitBtn) {
+        v2MobSubmit.disabled = Boolean(submitBtn.disabled);
+        if (v2MobSubmit.classList) v2MobSubmit.classList.toggle('btn-disabled', Boolean(submitBtn.disabled));
+    }
 }
 
 async function handleOrderSubmit(e) {
