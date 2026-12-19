@@ -446,7 +446,7 @@ test("index.html contiene banner arriba del formulario con enlace 'Cambiar forma
 
 test("index.html NO tiene los dos botones de pago debajo del total en el resumen", () => {
   assert(!htmlCode.includes('class="payment-cards-grid"'), "No debe tener payment-cards-grid en resumen");
-  assert(htmlCode.includes('id="btn-summary-checkout"'), "Debe tener botón de finalizar en el resumen");
+  assert(htmlCode.includes('id="checkout-v2-mobile-submit"') && htmlCode.includes('id="submit-btn"'), "Debe tener botón de confirmar en el checkout");
 });
 
 test("index.html contiene modal de confirmación contra entrega con todos los campos requeridos", () => {

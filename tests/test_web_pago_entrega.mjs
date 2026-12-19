@@ -210,8 +210,8 @@ test("Payload de crearPedidoWeb (orderData) tiene exactamente 29 campos en orden
   assert(!scriptCode.includes("hook.us2.make.com/elknbrsvv3n54pb2cm25loxuokw3j4ca"), "No debe enviar pedidos a Make");
   assert(scriptCode.includes("out.codigo_ean = item.codigo_ean"), "Ítems de Market deben enviar codigo_ean");
   assert(scriptCode.includes("accion: 'validarCupon'"), "Debe validar cupones contra el servidor");
-  assert(scriptCode.includes("const COSTO_ENVIO = 1800"), "Debe definir envío $1.800");
-  assert(scriptCode.includes("const ENVIO_GRATIS_DESDE = 60000"), "Debe definir envío gratis desde $60.000");
+  assert(scriptCode.includes("const COSTO_ENVIO = 3500"), "Debe definir envío $3.500");
+  assert(scriptCode.includes("const ENVIO_GRATIS_DESDE = 80000"), "Debe definir envío gratis desde $80.000");
 });
 
 // -----------------------------------------------------------------------------
@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v131 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v131"), "sw.js debe tener cache v131");
-  assert(swCode.includes("style.css?v=99.0"), "sw.js debe cachear style.css?v=99.0");
-  assert(swCode.includes("script.js?v=99.0"), "sw.js debe cachear script.js?v=99.0");
+test("sw.js tiene versión huerta-urbana-static-v132 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v132"), "sw.js debe tener cache v132");
+  assert(swCode.includes("style.css?v=100.0"), "sw.js debe cachear style.css?v=100.0");
+  assert(swCode.includes("script.js?v=100.0"), "sw.js debe cachear script.js?v=100.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=99.0"), "index.html debe usar style.css?v=99.0");
-  assert(htmlCode.includes("script.js?v=99.0"), "index.html debe usar script.js?v=99.0");
+  assert(htmlCode.includes("style.css?v=100.0"), "index.html debe usar style.css?v=100.0");
+  assert(htmlCode.includes("script.js?v=100.0"), "index.html debe usar script.js?v=100.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=99.0"), "terminos.html debe usar style.css?v=99.0");
-  assert(privacidadCode.includes("style.css?v=99.0"), "privacidad.html debe usar style.css?v=99.0");
+  assert(terminosCode.includes("style.css?v=100.0"), "terminos.html debe usar style.css?v=100.0");
+  assert(privacidadCode.includes("style.css?v=100.0"), "privacidad.html debe usar style.css?v=100.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -446,7 +446,7 @@ test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, co
 test("Banners rotativos cada 5 s, 4 banners de respaldo y fila de Ofertas", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(scriptCode.includes("iniciarAutoplayBanners") && scriptCode.includes("5000"), "Banners deben rotar automáticamente cada 5 s");
-  assert(scriptCode.includes("Envío gratis desde $60.000"), "Debe incluir banner de envío gratis desde $60.000");
+  assert(scriptCode.includes("Envío gratis desde $${envioGratisDesdeConfig.toLocaleString('es-AR')}"), "Debe incluir banner dinámico de envío gratis");
   assert(scriptCode.includes("Invitá a un amigo: 10% para él y $5.000 para vos"), "Debe incluir banner de referidos");
   assert(scriptCode.includes("Entregas en Pilar y barrios cerrados: elegí día y horario"), "Debe incluir banner de entregas");
   assert(htmlCode.includes('id="home-offers-section"') && htmlCode.includes('id="home-offers-grid"'), "index.html debe tener la sección de Ofertas");
@@ -562,7 +562,7 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('id="home-delivery-strip"') && htmlCode.includes('id="strip-minima-monto"') && htmlCode.includes('id="strip-envio-monto"') && htmlCode.includes('id="strip-envio-gratis-monto"'), "Debe incluir la franja Entregas con montos dinámicos de getPreciosWeb");
   assert(styleCode.includes("width: 44px;\n    height: 44px;") || styleCode.includes("width: 44px;\r\n    height: 44px;"), "Botón + de tarjetas debe medir 44px para el dedo");
   assert(htmlCode.includes('class="logo-market-tag">MARKET') && htmlCode.includes('id="catalog-search-btn"') && styleCode.includes("font-style: normal") && styleCode.includes("border-bottom: 2.5px solid var(--hu-lime"), "Header debe tener logo grande con MARKET en lima, eslogan Montserrat normal, buscador con botón verde y borde lima");
-  assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="summary-shipping-info"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
+  assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="checkout-v2-shipping-val"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
   assert(!scriptCode.includes("Últimos ${") && !scriptCode.includes("Stock máximo disponible:") && scriptCode.includes("No hay más unidades disponibles"), "No debe mostrar información de stock en la web y debe avisar 'No hay más unidades disponibles' al superar el límite");
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
@@ -864,19 +864,19 @@ test("Precio estimado en productos por kg (carrito, checkout, confirmación y t�
   assert(terminosCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos') && htmlCode.includes('nunca pagás de más; si pesa menos, te cobramos menos'), "Términos y condiciones deben incluir el punto sobre productos por peso");
 });
 
-test("Checkout V2 (?checkout=v2): solo activo con parámetro, forma de pago a la izquierda, Revisar pedido con fotos a la vista y scroll seguro", () => {
+test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con envío dinámico desde Config ($3.500 / $80.000)", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
-  assert(htmlCode.includes('id="checkout-v2-topbar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra superior V2");
-  assert(htmlCode.includes('id="checkout-v2-mobile-bar"') && htmlCode.includes('id="order-summary-title"'), "index.html debe incluir barra móvil V2 y título de resumen");
-  assert(styleCode.includes('body.is-checkout-v2') && styleCode.includes('overflow-y: auto;') && styleCode.includes('summary-item--v2'), "style.css debe permitir scroll si no entra en pantallas bajas y estilizar Revisar pedido con fotos");
+  assert(!scriptCode.includes("checkout=v2") && !scriptCode.includes("esCheckoutV2"), "No debe quedar el flag checkout=v2 en script.js");
+  assert(!styleCode.includes("is-checkout-v2") && styleCode.includes("body.is-checkout-open"), "style.css debe usar body.is-checkout-open en lugar de is-checkout-v2");
+  assert(htmlCode.includes('id="checkout-v2-topbar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra superior del checkout");
+  assert(htmlCode.includes('id="checkout-v2-mobile-bar"') && htmlCode.includes('id="order-summary-title"'), "index.html debe incluir barra móvil y título de resumen");
+  assert(!htmlCode.includes('id="desktop-help"') && !htmlCode.includes('checkout-screen-topbar'), "El checkout viejo debe haberse eliminado de index.html");
+  assert(styleCode.includes('overflow-y: auto;') && styleCode.includes('summary-item--v2'), "style.css debe permitir scroll si no entra y estilizar Revisar pedido con fotos");
 
   const makeEl = (id) => {
     const classes = new Set();
     return {
-      id,
-      style: {},
-      children: [],
-      attrs: {},
+      id, style: {}, children: [], attrs: {},
       classList: {
         add: (c) => classes.add(c),
         remove: (c) => classes.delete(c),
@@ -891,15 +891,18 @@ test("Checkout V2 (?checkout=v2): solo activo con parámetro, forma de pago a la
     };
   };
 
-  // Caso 1: Sin ?checkout=v2 => NO activa is-checkout-v2
-  const els1 = {
-    'checkout-v2-topbar': makeEl('checkout-v2-topbar'),
-    'checkout-v2-mobile-bar': makeEl('checkout-v2-mobile-bar'),
+  const els = {
+    'checkout-v2-subtotal-val': makeEl('checkout-v2-subtotal-val'),
+    'checkout-v2-shipping-val': makeEl('checkout-v2-shipping-val'),
+    'checkout-v2-mobile-total': makeEl('checkout-v2-mobile-total'),
+    'progress-free-text': makeEl('progress-free-text'),
+    'summary-items': makeEl('summary-items'),
+    'summary-total': makeEl('summary-total'),
     'formulario': makeEl('formulario')
   };
-  const body1 = makeEl('body');
-  const d1 = makeEl('d1');
-  const ctx1 = vm.createContext({
+  const body = makeEl('body');
+  const d = makeEl('d');
+  const ctx = vm.createContext({
     console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
@@ -909,88 +912,41 @@ test("Checkout V2 (?checkout=v2): solo activo con parámetro, forma de pago a la
     window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
     document: {
       documentElement: makeEl('html'),
-      body: body1,
+      body,
       addEventListener: () => {},
       querySelectorAll: () => [],
       querySelector: () => null,
-      getElementById: (id) => els1[id] || d1
+      getElementById: (id) => els[id] || d
     }
   });
-  vm.runInContext(scriptCode, ctx1);
-  vm.runInContext('mostrarPantallaCheckout();', ctx1);
-  assert.strictEqual(body1.classList.contains('is-checkout-v2'), false, "Sin ?checkout=v2 no debe activar is-checkout-v2");
-  assert.strictEqual(els1['checkout-v2-topbar'].style.display, 'none', "Sin ?checkout=v2 la barra V2 queda oculta");
-
-  // Caso 2: Con ?checkout=v2 => activa is-checkout-v2, mueve nodos sin duplicar y actualiza totales
-  const els2 = {
-    'checkout-v2-topbar': makeEl('checkout-v2-topbar'),
-    'order-summary-title': makeEl('order-summary-title'),
-    'checkout-v2-breakdown': makeEl('checkout-v2-breakdown'),
-    'checkout-v2-subtotal-val': makeEl('checkout-v2-subtotal-val'),
-    'checkout-v2-shipping-val': makeEl('checkout-v2-shipping-val'),
-    'checkout-v2-right-coupon-slot': makeEl('checkout-v2-right-coupon-slot'),
-    'checkout-v2-right-payment-slot': makeEl('checkout-v2-right-payment-slot'),
-    'checkout-v2-mobile-bar': makeEl('checkout-v2-mobile-bar'),
-    'checkout-v2-mobile-total-label': makeEl('checkout-v2-mobile-total-label'),
-    'checkout-v2-mobile-total': makeEl('checkout-v2-mobile-total'),
-    'checkout-v2-mobile-submit': makeEl('checkout-v2-mobile-submit'),
-    'summary-items': makeEl('summary-items'),
-    'submit-btn': makeEl('submit-btn'),
-    'credit-form-group': makeEl('credit-form-group'),
-    'cupon-input': makeEl('cupon-input'),
-    'checkout-payment-options': makeEl('checkout-payment-options'),
-    'selected-payment-banner': makeEl('selected-payment-banner'),
-    'checkout-peso-estimado-box': makeEl('checkout-peso-estimado-box'),
-    'formulario': makeEl('formulario')
-  };
-  const cuponGroupMock = makeEl('cupon-group');
-  const formContainerMock = makeEl('order-form-container');
-  els2['cupon-input'].closest = () => cuponGroupMock;
-  const body2 = makeEl('body');
-  const d2 = makeEl('d2');
-  const ctx2 = vm.createContext({
-    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
-    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
-    localStorage: { getItem: () => null, setItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {} },
-    Image: function () {}, alert: () => {},
-    window: { location: { search: '?vista=huerta2026&checkout=v2', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
-    document: {
-      documentElement: makeEl('html'),
-      body: body2,
-      addEventListener: () => {},
-      querySelectorAll: () => [],
-      querySelector: (sel) => (sel === '#formulario .order-form-container' ? formContainerMock : null),
-      getElementById: (id) => els2[id] || d2
-    }
-  });
-  vm.runInContext(scriptCode, ctx2);
+  vm.runInContext(scriptCode, ctx);
   vm.runInContext(`
     aplicarDatosCatalogo({
       success: true,
+      costo_envio: 3500,
+      envio_gratis_desde: 80000,
       productos: [
-        { id: 'aceite', nombre: 'Aceite Premium', seccion: 'market', familia: 'Almacén', precio: 65000, disponible: 10, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/aceite', activo: true },
+        { id: 'aceite', nombre: 'Aceite Premium', seccion: 'market', familia: 'Almacén', precio: 50000, disponible: 10, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/aceite', activo: true },
         { id: 'banana', nombre: 'Banana', seccion: 'frutas', precio: 2000, disponible: 10, unidad: 'kg', activo: true }
       ]
     });
     updateCustomQty('aceite-premium', 1, 'market');
     updateCustomQty('banana', 1, 'frutas');
     mostrarPantallaCheckout();
-  `, ctx2);
+  `, ctx);
 
-  assert.strictEqual(body2.classList.contains('is-checkout-v2'), true, "Con ?checkout=v2 debe activar is-checkout-v2");
-  assert.strictEqual(els2['order-summary-title'].textContent, 'Revisar pedido', "Título derecho debe cambiar a Revisar pedido");
-  assert(els2['summary-items'].innerHTML.includes('summary-item--v2') && els2['summary-items'].innerHTML.includes('summary-item-v2-img') && els2['summary-items'].innerHTML.includes('≈ $1.000'), "Revisar pedido debe mostrar productos a la vista con foto y ≈ en kg");
-  assert.strictEqual(els2['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $60.000 debe mostrar Envío GRATIS");
-  assert.strictEqual(els2['checkout-v2-mobile-total'].textContent, '$66.000', "Barra móvil debe mostrar total actualizado");
-  assert(els2['checkout-v2-right-coupon-slot'].children.includes(cuponGroupMock), "Cupón debe montarse en slot izquierdo V2");
-  assert(els2['checkout-v2-right-payment-slot'].children.includes(els2['checkout-peso-estimado-box']), "Caja 🍎 debe montarse en slot izquierdo V2");
-  assert(!els2['checkout-v2-right-payment-slot'].children.includes(els2['checkout-payment-options']), "Forma de pago debe quedar arriba de Datos de Entrega en columna derecha");
+  assert.strictEqual(body.classList.contains('is-checkout-open'), true, "Debe activar is-checkout-open siempre sin ?checkout=v2");
+  assert(els['summary-items'].innerHTML.includes('summary-item--v2') && els['summary-items'].innerHTML.includes('summary-item-v2-img') && els['summary-items'].innerHTML.includes('≈ $1.000'), "Revisar pedido debe mostrar productos con foto y ≈ en kg");
+  assert.strictEqual(els['checkout-v2-shipping-val'].textContent, '$3.500', "Debajo de $80.000 debe sumar $3.500 de envío");
+  assert.strictEqual(els['checkout-v2-mobile-total'].textContent, '$54.500', "$51.000 + $3.500 envío = $54.500");
+  assert(els['progress-free-text'].textContent.includes('$29.000'), "Debe mostrar que faltan $29.000 para $80.000");
 
-  vm.runInContext('volverAInicio();', ctx2);
-  assert.strictEqual(body2.classList.contains('is-checkout-v2'), false, "Al volver al inicio debe desactivar is-checkout-v2");
-  assert.strictEqual(els2['order-summary-title'].textContent, 'Resumen de Pedido', "Al salir de V2 debe restaurar título");
+  vm.runInContext(`updateCustomQty('aceite-premium', 1, 'market');`, ctx);
+  assert.strictEqual(els['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $80.000 debe mostrar Envío GRATIS");
+  assert.strictEqual(els['checkout-v2-mobile-total'].textContent, '$101.000', "Desde $80.000 no suma envío");
+
+  vm.runInContext('volverAInicio();', ctx);
+  assert.strictEqual(body.classList.contains('is-checkout-open'), false, "Al volver al inicio debe desactivar is-checkout-open");
 });
 
 console.log("\n==================================================================");

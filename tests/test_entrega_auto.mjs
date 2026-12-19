@@ -228,15 +228,13 @@ console.log("\n5. Verificación de textos de Pago y Entrega Automática en archi
 
 const TEXTO_PAGO_REQUERIDO = "Pagás al recibir con QR, transferencia, débito o crédito. El monto final puede variar levemente según el peso real de los productos.";
 
-test("index.html contiene el texto de pago en el Resumen", () => {
+test("index.html contiene el texto de pago en el bloque de pago del Checkout", () => {
   const htmlContent = fs.readFileSync(path.resolve("index.html"), "utf8");
-  const summaryStart = htmlContent.indexOf('id="order-summary-card"');
-  assert(summaryStart !== -1, "Debe existir #order-summary-card");
-  const summaryEnd = htmlContent.indexOf('id="desktop-help"', summaryStart);
-  const summaryBlock = htmlContent.substring(summaryStart, summaryEnd !== -1 ? summaryEnd : summaryStart + 1500);
-  const plainText = summaryBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert(plainText.includes(TEXTO_PAGO_REQUERIDO), "El resumen debe contener el texto de pago requerido");
-  assert(summaryBlock.includes('class="payment-policy-box"'), "Debe contener la clase payment-policy-box en resumen");
+  const bannerStart = htmlContent.indexOf('id="selected-payment-banner"');
+  assert(bannerStart !== -1, "Debe existir #selected-payment-banner");
+  const bannerBlock = htmlContent.substring(bannerStart, bannerStart + 1000);
+  const plainText = bannerBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert(plainText.includes("QR, transferencia, débito o crédito"), "El bloque de pago debe contener el texto de pago requerido");
 });
 
 test("index.html contiene el texto de pago en el Modal de Confirmación (#success-modal)", () => {

@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=131');
+  navigator.serviceWorker.register('sw.js?v=132');
 }
 
 // Constantes y estado de método de pago
@@ -247,8 +247,8 @@ if (!PRODUCTS.individual.extras) {
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
 
 let MIN_PURCHASE = 35000;
-const COSTO_ENVIO = 1800;
-const ENVIO_GRATIS_DESDE = 60000;
+const COSTO_ENVIO = 3500;
+const ENVIO_GRATIS_DESDE = 80000;
 let costoEnvioConfig = COSTO_ENVIO;
 let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
 const WHATSAPP_NEGOCIO_DEFAULT = '5491178865740';
@@ -922,6 +922,12 @@ function actualizarTextos() {
   if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
   const elEnvioGratisStrip = document.getElementById('strip-envio-gratis-monto')
   if (elEnvioGratisStrip) elEnvioGratisStrip.textContent = montoEnvioGratis
+  if (Object.keys(cart || {}).length === 0) {
+    const elFreeCart = document.getElementById('progress-free-text')
+    if (elFreeCart) elFreeCart.textContent = `Envío gratis desde ${montoEnvioGratis}`
+    const elFreeModal = document.getElementById('cart-modal-free-text')
+    if (elFreeModal) elFreeModal.textContent = `Envío gratis desde ${montoEnvioGratis}`
+  }
   const step3Title = document.getElementById('how-step-3-title')
   if (step3Title) {
     step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir'
@@ -2000,7 +2006,7 @@ function volverAInicio() {
     if (homeView) homeView.style.display = '';
     if (catView) catView.style.display = 'none';
     if (checkoutView) checkoutView.style.display = 'none';
-    aplicarModoCheckoutV2(false);
+    setCheckoutOpen(false);
     closeSidebarMobile();
     renderSidebarDynamic();
     renderCategoryCards();
@@ -2040,7 +2046,7 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
     if (homeView) homeView.style.display = 'none';
     if (catView) catView.style.display = '';
     if (checkoutView) checkoutView.style.display = 'none';
-    aplicarModoCheckoutV2(false);
+    setCheckoutOpen(false);
     closeSidebarMobile();
     renderSidebarDynamic();
     renderFamilyChips();
@@ -2064,64 +2070,21 @@ function entrarCategoria(fam) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function esCheckoutV2() {
-    try {
-        const params = new URLSearchParams(window.location.search || '');
-        return params.get('checkout') === 'v2';
-    } catch (e) {
-        return false;
-    }
-}
-
-let checkoutV2Montado = false;
-
-function aplicarModoCheckoutV2(activar) {
+function setCheckoutOpen(activar) {
     const activo = Boolean(activar);
     if (document.body && document.body.classList) {
-        document.body.classList.toggle('is-checkout-v2', activo);
+        document.body.classList.toggle('is-checkout-open', activo);
     }
-    const ids = [
-        'checkout-v2-topbar',
-        'checkout-v2-breakdown',
-        'checkout-v2-right-coupon-slot',
-        'checkout-v2-right-payment-slot',
-        'checkout-v2-mobile-bar'
-    ];
-    ids.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = activo ? '' : 'none';
-    });
-
-    const summaryTitle = document.getElementById('order-summary-title');
-    if (summaryTitle) summaryTitle.textContent = activo ? 'Revisar pedido' : 'Resumen de Pedido';
-
-    if (activo && !checkoutV2Montado) {
-        const couponSlot = document.getElementById('checkout-v2-right-coupon-slot');
-        const paymentSlot = document.getElementById('checkout-v2-right-payment-slot');
-        const cuponInput = document.getElementById('cupon-input');
-        const cuponGroup = cuponInput ? cuponInput.closest('.cupon-group') : null;
-        const creditGroup = document.getElementById('credit-form-group');
-
-        if (couponSlot) {
-            if (cuponGroup && couponSlot.appendChild) couponSlot.appendChild(cuponGroup);
-            if (creditGroup && couponSlot.appendChild) couponSlot.appendChild(creditGroup);
-        }
-
-        if (paymentSlot && paymentSlot.appendChild) {
-            const pesoBox = document.getElementById('checkout-peso-estimado-box');
-            if (pesoBox) paymentSlot.appendChild(pesoBox);
-        }
-
+    if (activo) {
         const notesEl = document.getElementById('notes');
         if (notesEl && notesEl.addEventListener && !notesEl.dataset?.v2Autogrow) {
             if (notesEl.dataset) notesEl.dataset.v2Autogrow = '1';
             notesEl.addEventListener('input', () => {
-                if (!document.body?.classList?.contains('is-checkout-v2')) return;
+                if (!document.body?.classList?.contains('is-checkout-open')) return;
                 notesEl.style.height = 'auto';
-                notesEl.style.height = `${Math.min(110, Math.max(34, notesEl.scrollHeight))}px`;
+                notesEl.style.height = `${Math.min(110, Math.max(28, notesEl.scrollHeight))}px`;
             });
         }
-        checkoutV2Montado = true;
     }
 }
 
@@ -2132,7 +2095,7 @@ function mostrarPantallaCheckout() {
     const mobileBubble = document.getElementById('mobile-cart-bubble');
     if (appShell) appShell.style.display = 'none';
     if (mobileBubble) mobileBubble.style.display = 'none';
-    aplicarModoCheckoutV2(esCheckoutV2());
+    setCheckoutOpen(true);
     if (checkoutView) {
         checkoutView.style.display = 'block';
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2292,7 +2255,7 @@ function renderBanners() {
         },
         {
             id: 'b-envio',
-            titulo: 'Envío gratis desde $60.000',
+            titulo: `Envío gratis desde $${envioGratisDesdeConfig.toLocaleString('es-AR')}`,
             subtitulo: 'Armá tu compra semanal de huerta y market sin pagar envío.',
             badge: 'Beneficio',
             imagen: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=1200',
@@ -2745,28 +2708,19 @@ function updateSummary() {
             const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
             const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
-            if (esCheckoutV2()) {
-                const { emoji, bg } = emojiYColorProducto(item);
-                const mediaHtml = item.foto
-                    ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
-                    : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
-                itemsHtml += `
-                    <div class="summary-item summary-item--v2">
-                        <div class="summary-item-v2-left">
-                            ${mediaHtml}
-                            <span class="summary-item-v2-name">${itemText}</span>
-                        </div>
-                        <strong class="summary-item-v2-sub">${subtotalText}</strong>
+            const { emoji, bg } = emojiYColorProducto(item);
+            const mediaHtml = item.foto
+                ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
+                : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
+            itemsHtml += `
+                <div class="summary-item summary-item--v2">
+                    <div class="summary-item-v2-left">
+                        ${mediaHtml}
+                        <span class="summary-item-v2-name">${itemText}</span>
                     </div>
-                `;
-            } else {
-                itemsHtml += `
-                    <div class="summary-item">
-                        <span>${itemText}</span>
-                        <span>${subtotalText}</span>
-                    </div>
-                `;
-            }
+                    <strong class="summary-item-v2-sub">${subtotalText}</strong>
+                </div>
+            `;
         });
     }
 
