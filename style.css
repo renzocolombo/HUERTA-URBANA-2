@@ -8534,3 +8534,52 @@ body.is-checkout-open .checkout-v2-right-slot {
         padding: 0 1px;
     }
 }
+
+/* ── Evitar selección azul al tocar rápido + / − ───────── */
+.market-product-card,
+.market-card-action,
+.market-add-btn,
+.market-qty-pill,
+.market-qty-btn,
+.market-qty-val,
+.floating-cart-item,
+.floating-cart-item-ctrl,
+.floating-cart-item-ctrl button,
+.cart-full-item-row,
+.cart-full-item-actions,
+.cart-full-remove-btn,
+#upsell-modal .upsell-mini-card,
+#upsell-modal .upsell-mini-add,
+#upsell-modal .upsell-qty-control,
+#upsell-modal .upsell-qty-btn,
+#upsell-modal .upsell-qty-val {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.market-add-btn:focus:not(:focus-visible),
+.market-qty-btn:focus:not(:focus-visible),
+.floating-cart-item-ctrl button:focus:not(:focus-visible),
+.cart-full-remove-btn:focus:not(:focus-visible),
+#upsell-modal .upsell-mini-add:focus:not(:focus-visible),
+#upsell-modal .upsell-qty-btn:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.market-add-btn:focus-visible,
+.market-qty-btn:focus-visible,
+.floating-cart-item-ctrl button:focus-visible,
+.cart-full-remove-btn:focus-visible,
+#upsell-modal .upsell-mini-add:focus-visible,
+#upsell-modal .upsell-qty-btn:focus-visible {
+    outline: 2px solid var(--hu-primary, #1b8a3e);
+    outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+    -webkit-user-select: text;
+    user-select: text;
+}
