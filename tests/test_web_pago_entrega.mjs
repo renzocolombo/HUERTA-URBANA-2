@@ -404,16 +404,16 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v135 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v135"), "sw.js debe tener cache v135");
+test("sw.js tiene versión huerta-urbana-static-v136 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v136"), "sw.js debe tener cache v136");
   assert(swCode.includes("style.css?v=102.0"), "sw.js debe cachear style.css?v=102.0");
-  assert(swCode.includes("script.js?v=103.0"), "sw.js debe cachear script.js?v=103.0");
+  assert(swCode.includes("script.js?v=104.0"), "sw.js debe cachear script.js?v=104.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=102.0"), "index.html debe usar style.css?v=102.0");
-  assert(htmlCode.includes("script.js?v=103.0"), "index.html debe usar script.js?v=103.0");
+  assert(htmlCode.includes("script.js?v=104.0"), "index.html debe usar script.js?v=104.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=102.0"), "terminos.html debe usar style.css?v=102.0");
   assert(privacidadCode.includes("style.css?v=102.0"), "privacidad.html debe usar style.css?v=102.0");
@@ -1032,6 +1032,52 @@ test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/
   assert.strictEqual(pdDesc.textContent, 'Dulce y cremosa, ideal para licuados y meriendas saludables.', "El modal de detalle debe mostrar la descripción completa");
   assert.strictEqual(pdDesc.style.display, 'block', "Descripción visible en modal de detalle");
   assert(htmlCode.includes('id="product-detail-modal"'), "index.html debe incluir el modal de detalle de producto");
+});
+
+test("Teléfono del cliente: no usa número del negocio, respeta uid y mantiene autocomplete='tel'", () => {
+  assert(htmlCode.includes('id="phone"') && htmlCode.includes('autocomplete="tel"'), "El campo #phone debe tener autocomplete='tel'");
+  const oldDigits = ['11', '6177', '1376'].join('');
+  for (const file of ['index.html', 'script.js', 'auth.js', 'tests/test_entrega_auto.mjs']) {
+    const content = fs.readFileSync(file, 'utf8').replace(/\D/g, '');
+    assert(!content.includes(oldDigits), `${file} no debe contener el número viejo del negocio`);
+  }
+
+  let savedRaw = null;
+  const phoneEl = { value: '', readOnly: false, disabled: false };
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => savedRaw, setItem: (_k, v) => { savedRaw = v; } },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'uid-A' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: (id) => id === 'phone' ? phoneEl : d }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  // 1) Número del negocio guardado accidentalmente -> NO se precarga y se limpia
+  savedRaw = JSON.stringify({ uid: 'uid-A', phone: '5491178865740' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '', "No debe precargar el número del negocio en #phone");
+  assert(!JSON.parse(savedRaw).phone, "Debe limpiar el número del negocio de localStorage");
+
+  // 2) Teléfono de otro cliente -> NO se precarga
+  savedRaw = JSON.stringify({ uid: 'uid-B', phone: '11 5555 4444' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '', "No debe precargar el teléfono de otro cliente");
+
+  // 3) Teléfono propio del mismo cliente -> se precarga y queda editable
+  savedRaw = JSON.stringify({ uid: 'uid-A', phone: '11 4444 3333' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '11 4444 3333', "Debe precargar el teléfono del mismo cliente");
+  assert.strictEqual(phoneEl.readOnly, false, "El campo #phone debe seguir siendo editable");
+  assert.strictEqual(phoneEl.disabled, false, "El campo #phone no debe estar deshabilitado");
 });
 
 console.log("\n==================================================================");

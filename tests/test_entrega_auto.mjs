@@ -59,7 +59,7 @@ function construirPayloadSimulado({ diaEntrega, horarioEntrega }) {
     "numero_pedido": "HU-999999",
     "fecha": "2026-10-27 20:00:00",
     "nombre": "Cliente Huerta",
-    "telefono": "11 6177 1376",
+    "telefono": "11 0000 0000",
     "email": "cliente@huertaurbana.com.ar",
     "direccion": "Calle Falsa 123",
     "localidad": "Pilar",

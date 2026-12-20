@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=135');
+  navigator.serviceWorker.register('sw.js?v=136');
 }
 
 // Constantes y estado de método de pago
@@ -1689,15 +1689,45 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+function normalizarDigitosTel(val) {
+    return String(val || '').replace(/\D/g, '');
+}
+
+function esNumeroDelNegocio(tel) {
+    const d = normalizarDigitosTel(tel);
+    if (!d) return false;
+    const neg = normalizarDigitosTel(typeof obtenerWhatsappNegocio === 'function' ? obtenerWhatsappNegocio() : '5491178865740');
+    if (!neg) return false;
+    const negLocal = neg.length >= 10 ? neg.slice(-10) : neg;
+    const telLocal = d.length >= 10 ? d.slice(-10) : d;
+    return telLocal === negLocal;
+}
+
 function loadCustomerData() {
     try {
         const savedData = localStorage.getItem('customer_data');
         if (savedData) {
             const data = JSON.parse(savedData);
-            if (data.fullname) document.getElementById('fullname').value = data.fullname;
-            if (data.email) document.getElementById('email').value = data.email;
-            if (data.address) document.getElementById('address').value = data.address;
-            if (data.phone) document.getElementById('phone').value = data.phone;
+            const uidActual = (typeof window !== 'undefined' && window.userUID) ? String(window.userUID) : '';
+            const mismoCliente = !data.uid || !uidActual || String(data.uid) === uidActual;
+            if (mismoCliente) {
+                if (data.fullname) document.getElementById('fullname').value = data.fullname;
+                if (data.email) document.getElementById('email').value = data.email;
+                if (data.address) document.getElementById('address').value = data.address;
+                if (data.phone && !esNumeroDelNegocio(data.phone)) {
+                    const phoneEl = document.getElementById('phone');
+                    if (phoneEl) {
+                        phoneEl.value = data.phone;
+                        phoneEl.readOnly = false;
+                        phoneEl.disabled = false;
+                    }
+                } else if (data.phone && esNumeroDelNegocio(data.phone)) {
+                    // Limpiar si quedó guardado accidentalmente el número del negocio
+                    const cleaned = { ...data };
+                    delete cleaned.phone;
+                    localStorage.setItem('customer_data', JSON.stringify(cleaned));
+                }
+            }
             if (data.deliveryDay) {
                 const deliverySelect = document.getElementById('delivery-day');
                 if (deliverySelect) {
@@ -1722,11 +1752,14 @@ function saveCustomerData() {
     try {
         const deliveryDayEl = document.getElementById('delivery-day');
         const deliveryTimeEl = document.getElementById('delivery-time');
+        const phoneVal = document.getElementById('phone').value;
+        const uidActual = (typeof window !== 'undefined' && window.userUID) ? String(window.userUID) : '';
         const data = {
+            uid: uidActual,
             fullname: document.getElementById('fullname').value,
             email: document.getElementById('email').value,
             address: document.getElementById('address').value,
-            phone: document.getElementById('phone').value,
+            phone: esNumeroDelNegocio(phoneVal) ? '' : phoneVal,
             deliveryDay: deliveryDayEl ? deliveryDayEl.value : '',
             deliveryTime: deliveryTimeEl ? deliveryTimeEl.value : ''
         };
