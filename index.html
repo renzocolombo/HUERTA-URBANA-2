@@ -129,7 +129,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=110.0">
+    <link rel="stylesheet" href="style.css?v=111.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -677,10 +677,23 @@
                             </div>
 
                             <div class="form-row">
-                                <div class="form-group">
-                                    <label for="address">Dirección</label>
-                                    <input type="text" id="address" name="direccion"
-                                        placeholder="Ej: Av. Siempreviva 123" required autocomplete="street-address">
+                                <div class="form-group address-structured-group">
+                                    <label>Dirección de entrega</label>
+                                    <div class="addr-type-toggle" role="group" aria-label="Tipo de dirección">
+                                        <button type="button" id="addr-type-calle" class="addr-type-btn active" onclick="seleccionarTipoDireccion('calle')">Calle</button>
+                                        <button type="button" id="addr-type-barrio" class="addr-type-btn" onclick="seleccionarTipoDireccion('barrio')">Barrio cerrado</button>
+                                    </div>
+                                    <div id="addr-fields-calle" class="addr-fields-grid addr-fields-calle">
+                                        <input type="text" id="addr-calle" placeholder="Calle (ej: Av. Siempreviva)" autocomplete="address-line1">
+                                        <input type="text" id="addr-altura" inputmode="numeric" placeholder="Altura / N°" autocomplete="off">
+                                    </div>
+                                    <div id="addr-fields-barrio" class="addr-fields-grid addr-fields-barrio" style="display: none;">
+                                        <input type="text" id="addr-barrio" placeholder="Nombre del barrio" autocomplete="off">
+                                        <input type="text" id="addr-lote" placeholder="Lote / Casa" autocomplete="off">
+                                        <input type="text" id="addr-manzana" placeholder="Mz (opcional)" autocomplete="off">
+                                    </div>
+                                    <input type="text" id="addr-ref" class="addr-ref-input" placeholder="Referencias / Entre calles (opcional)" autocomplete="off">
+                                    <input type="hidden" id="address" name="direccion" value="">
                                 </div>
                                 <div class="form-group">
                                     <label for="locality">Localidad</label>
@@ -1383,7 +1396,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=111.0"></script>
+    <script src="script.js?v=112.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

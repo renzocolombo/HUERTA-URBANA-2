@@ -1,9 +1,9 @@
-const CACHE_NAME = 'huerta-urbana-static-v145';
+const CACHE_NAME = 'huerta-urbana-static-v146';
 const ASSETS = [
   './',
-  './style.css?v=110.0',
+  './style.css?v=111.0',
   './entregaCalendario.js?v=1.0',
-  './script.js?v=111.0',
+  './script.js?v=112.0',
   './auth.js?v=55.0',
   './img/favicon.png',
   './img/categorias/frutas.webp',
@@ -69,7 +69,13 @@ self.addEventListener('fetch', (e) => {
       fetch(e.request)
         .catch(() => {
           console.log('[SW] Modo offline: sirviendo desde caché', url.pathname);
-          return caches.match(e.request, { ignoreSearch: true });
+          return caches.match(e.request, { ignoreSearch: true }).then((cached) => {
+            if (cached) return cached;
+            if (e.request.mode === 'navigate') {
+              return caches.match('./');
+            }
+            return cached;
+          });
         })
     );
     return;

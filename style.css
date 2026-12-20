@@ -8145,6 +8145,43 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open #order-form .form-group:has(#email) { order: 3; }
     body.is-checkout-open #order-form .form-group:has(#locality) { order: 4; }
     body.is-checkout-open #order-form .form-group:has(#address) { order: 5; grid-column: 1 / -1; }
+    body.is-checkout-open .addr-type-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 3px;
+    }
+    body.is-checkout-open .addr-type-btn {
+        height: 25px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 0.74rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0 8px;
+    }
+    body.is-checkout-open .addr-type-btn.active {
+        background: #e8f5ec;
+        border-color: var(--hu-primary, #1b8a3e);
+        color: var(--hu-primary-dark, #146c30);
+    }
+    body.is-checkout-open .addr-fields-calle {
+        display: grid;
+        grid-template-columns: 1.9fr 0.9fr;
+        gap: 6px;
+        margin-bottom: 3px;
+    }
+    body.is-checkout-open .addr-fields-barrio {
+        display: grid;
+        grid-template-columns: 1.35fr 0.9fr 0.75fr;
+        gap: 6px;
+        margin-bottom: 3px;
+    }
+    body.is-checkout-open .addr-ref-input {
+        width: 100%;
+    }
     body.is-checkout-open #order-form #delivery-section { order: 6; grid-column: 1 / -1; }
     body.is-checkout-open #order-form .form-group:has(#notes) { order: 7; grid-column: 1 / -1; }
     body.is-checkout-open #order-form .checkout-confirm-sticky {
@@ -8325,6 +8362,38 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open .checkout-confirm-sticky,
     body.is-checkout-open #submit-btn {
         display: none;
+    }
+
+    .addr-type-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .addr-type-btn {
+        min-height: 40px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .addr-type-btn.active {
+        background: #e8f5ec;
+        border-color: var(--hu-primary, #1b8a3e);
+        color: var(--hu-primary-dark, #146c30);
+    }
+    .addr-fields-calle,
+    .addr-fields-barrio {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .addr-ref-input {
+        width: 100%;
     }
 
     body.is-checkout-open .checkout-v2-mobile-bar {

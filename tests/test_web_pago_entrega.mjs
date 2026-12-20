@@ -404,19 +404,31 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v145 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v145"), "sw.js debe tener cache v145");
-  assert(swCode.includes("style.css?v=110.0"), "sw.js debe cachear style.css?v=110.0");
-  assert(swCode.includes("script.js?v=111.0"), "sw.js debe cachear script.js?v=111.0");
+test("sw.js tiene versión huerta-urbana-static-v146 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v146"), "sw.js debe tener cache v146");
+  assert(swCode.includes("style.css?v=111.0"), "sw.js debe cachear style.css?v=111.0");
+  assert(swCode.includes("script.js?v=112.0"), "sw.js debe cachear script.js?v=112.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=110.0"), "index.html debe usar style.css?v=110.0");
-  assert(htmlCode.includes("script.js?v=111.0"), "index.html debe usar script.js?v=111.0");
+  assert(htmlCode.includes("style.css?v=111.0"), "index.html debe usar style.css?v=111.0");
+  assert(htmlCode.includes("script.js?v=112.0"), "index.html debe usar script.js?v=112.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=110.0"), "terminos.html debe usar style.css?v=110.0");
-  assert(privacidadCode.includes("style.css?v=110.0"), "privacidad.html debe usar style.css?v=110.0");
+  assert(terminosCode.includes("style.css?v=111.0"), "terminos.html debe usar style.css?v=111.0");
+  assert(privacidadCode.includes("style.css?v=111.0"), "privacidad.html debe usar style.css?v=111.0");
+});
+
+test("Pre-lanzamiento: total sin doble envío, bypassCache, timeout 30s, id_token, TTL caché, dirección estructurada y SW fallback", () => {
+  assert(!scriptCode.includes("Number(resData.total) + costoEnvio"), "processOrder no debe volver a sumar costoEnvio a resData.total");
+  assert(scriptCode.includes("cargarPrecios(true, true)"), "processOrder debe pedir precios sin caché");
+  assert(scriptCode.includes("async function fetchPreciosWeb(bypassCache = false)"), "fetchPreciosWeb debe aceptar bypassCache");
+  assert(scriptCode.includes("30000") && scriptCode.includes("No pudimos confirmar si tu pedido entró. Revisá tu mail o escribinos por WhatsApp antes de volver a intentar."), "processOrder debe tener AbortController 30s y mensaje exacto");
+  assert(scriptCode.includes("obtenerIdTokenWeb(true)"), "processOrder debe renovar id_token si viene vacío");
+  assert(scriptCode.includes("CATALOGO_CACHE_TTL_MS = 30 * 60 * 1000") && scriptCode.includes("cachedAt: Date.now()"), "huerta_catalogo_cache_v1 debe tener TTL de 30 min");
+  assert(htmlCode.includes('id="addr-type-calle"') && htmlCode.includes('id="addr-type-barrio"') && htmlCode.includes('id="addr-calle"') && htmlCode.includes('id="addr-altura"') && htmlCode.includes('id="addr-barrio"') && htmlCode.includes('id="addr-lote"'), "Checkout debe tener selector Calle / Barrio cerrado");
+  assert(scriptCode.includes("telDigitos.length < 10"), "Debe validar al menos 10 dígitos en teléfono");
+  assert(swCode.includes("caches.match('./')"), "sw.js debe caer a caches.match('./') en navegación offline");
 });
 
 test("Vuelta de Mercado Pago en /pedido/*: rewrite Vercel, base href, bypass Próximamente y parseo de ruta", () => {
