@@ -8593,7 +8593,7 @@ select {
 .preview-access-toggle {
     background: transparent;
     border: none;
-    color: rgba(255, 255, 255, 0.52);
+    color: #6b7280;
     font-size: 0.78rem;
     text-decoration: underline;
     cursor: pointer;
@@ -8601,7 +8601,7 @@ select {
 }
 
 .preview-access-toggle:hover {
-    color: rgba(255, 255, 255, 0.85);
+    color: #1f2937;
 }
 
 .preview-access-form {
@@ -8613,34 +8613,42 @@ select {
 }
 
 .preview-access-input {
-    width: 150px;
-    height: 34px;
+    width: 160px;
+    height: 36px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-    font-size: 0.85rem;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1a1a1a;
+    caret-color: #1a1a1a;
+    font-size: 0.88rem;
+    outline: none;
+}
+
+.preview-access-input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
 }
 
 .preview-access-input::placeholder {
-    color: rgba(255, 255, 255, 0.5);
+    color: #6b7280;
 }
 
 .preview-access-submit {
-    height: 34px;
-    padding: 0 12px;
+    height: 36px;
+    padding: 0 14px;
     border-radius: 8px;
     border: none;
-    background: #22c55e;
-    color: #052e16;
-    font-size: 0.82rem;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.84rem;
     font-weight: 700;
     cursor: pointer;
 }
 
 .preview-access-error {
     margin: 6px 0 0;
-    font-size: 0.78rem;
-    color: #fca5a5;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #dc2626;
 }
