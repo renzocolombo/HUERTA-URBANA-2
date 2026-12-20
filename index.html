@@ -106,7 +106,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=100.0">
+    <link rel="stylesheet" href="style.css?v=101.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -1287,8 +1287,25 @@
         <span id="mobile-bubble-full-btn" class="mobile-bubble-full-btn" role="button" tabindex="0" onclick="event.stopPropagation(); showCartModal();" style="display: none;">Ver pedido completo (0 productos)</span>
     </button>
 
+    <!-- Modal Detalle de Producto -->
+    <div id="product-detail-modal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="pd-title" onclick="if(event.target===this) cerrarDetalleProducto();">
+        <div class="modal-content product-detail-content">
+            <button type="button" class="close-modal" onclick="cerrarDetalleProducto()" aria-label="Cerrar"><ion-icon name="close-outline"></ion-icon></button>
+            <div id="pd-media" class="pd-media"></div>
+            <div class="pd-body">
+                <h3 id="pd-title" class="pd-title"></h3>
+                <p id="pd-sub" class="pd-sub"></p>
+                <p id="pd-desc" class="pd-desc" style="display: none;"></p>
+                <div class="pd-footer">
+                    <strong id="pd-price" class="pd-price"></strong>
+                    <button type="button" id="pd-add-btn" class="btn btn-primary pd-add-btn">+ Agregar al carrito</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=101.0"></script>
+    <script src="script.js?v=102.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

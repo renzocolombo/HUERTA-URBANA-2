@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v133 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v133"), "sw.js debe tener cache v133");
-  assert(swCode.includes("style.css?v=100.0"), "sw.js debe cachear style.css?v=100.0");
-  assert(swCode.includes("script.js?v=101.0"), "sw.js debe cachear script.js?v=101.0");
+test("sw.js tiene versión huerta-urbana-static-v134 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v134"), "sw.js debe tener cache v134");
+  assert(swCode.includes("style.css?v=101.0"), "sw.js debe cachear style.css?v=101.0");
+  assert(swCode.includes("script.js?v=102.0"), "sw.js debe cachear script.js?v=102.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=100.0"), "index.html debe usar style.css?v=100.0");
-  assert(htmlCode.includes("script.js?v=101.0"), "index.html debe usar script.js?v=101.0");
+  assert(htmlCode.includes("style.css?v=101.0"), "index.html debe usar style.css?v=101.0");
+  assert(htmlCode.includes("script.js?v=102.0"), "index.html debe usar script.js?v=102.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=100.0"), "terminos.html debe usar style.css?v=100.0");
-  assert(privacidadCode.includes("style.css?v=100.0"), "privacidad.html debe usar style.css?v=100.0");
+  assert(terminosCode.includes("style.css?v=101.0"), "terminos.html debe usar style.css?v=101.0");
+  assert(privacidadCode.includes("style.css?v=101.0"), "privacidad.html debe usar style.css?v=101.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -988,6 +988,50 @@ test("Deduplicación de productos (Banana $0 vs $170 EAN) y bloqueo de precio $0
   assert(kiwi && kiwiCard.includes('Próximamente') && !kiwiCard.includes('market-add-btn'), "Producto con precio $0 y stock debe mostrarse como Próximamente");
   vm.runInContext('updateCustomQty("kiwi-sin-precio", 1, "frutas")', ctx);
   assert.strictEqual(vm.runInContext('Boolean(cart["kiwi-sin-precio"])', ctx), false, "No se debe poder agregar al carrito un producto con precio $0");
+});
+
+test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/detalle", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const pdDesc = { style: {}, textContent: '' };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: (id) => id === 'pd-desc' ? pdDesc : d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { nombre: 'Banana ecuador', seccion: 'frutas', unidad: 'kg', precio: 2100, disponible: 15, foto_slug: 'banana', descripcion: 'Dulce y cremosa, ideal para licuados y meriendas saludables.' },
+        { nombre: 'Banana dashboard', seccion: 'frutas', unidad: 'kg', precio: 2200, disponible: 10, foto: 'https://lh3.googleusercontent.com/d/abc123', foto_slug: 'banana' },
+        { nombre: 'Pera Williams', seccion: 'frutas', unidad: 'kg', precio: 1800, disponible: 10 }
+      ]
+    });
+  `, ctx);
+
+  const ec = vm.runInContext('buscarProductoCatalogo("banana-ecuador")', ctx);
+  assert.strictEqual(ec.foto, 'img/productos/banana.webp', "Debe usar foto_slug cuando no hay URL de dashboard");
+  assert.strictEqual(ec.categoria, 'frutas', "Banana ecuador debe quedar en frutas");
+  const ecCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("banana-ecuador"))', ctx);
+  assert(ecCard.includes('market-card-desc') && ecCard.includes('Dulce y cremosa'), "Debe mostrar descripción corta debajo del nombre");
+
+  const dash = vm.runInContext('buscarProductoCatalogo("banana-dashboard")', ctx);
+  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w400', "URL de dashboard debe tener prioridad sobre foto_slug");
+
+  const peraCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("pera-williams"))', ctx);
+  assert(!peraCard.includes('market-card-desc'), "Si no hay descripción, no debe ocupar lugar");
+
+  vm.runInContext('abrirDetalleProducto("banana-ecuador")', ctx);
+  assert.strictEqual(pdDesc.textContent, 'Dulce y cremosa, ideal para licuados y meriendas saludables.', "El modal de detalle debe mostrar la descripción completa");
+  assert.strictEqual(pdDesc.style.display, 'block', "Descripción visible en modal de detalle");
+  assert(htmlCode.includes('id="product-detail-modal"'), "index.html debe incluir el modal de detalle de producto");
 });
 
 console.log("\n==================================================================");

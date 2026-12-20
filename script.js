@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=133');
+  navigator.serviceWorker.register('sw.js?v=134');
 }
 
 // Constantes y estado de método de pago
@@ -1136,6 +1136,13 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'huevos n 1': 'img/productos/huevos.webp'
 };
 
+function fotoPorSlug(slug) {
+  const raw = String(slug || '').trim().toLowerCase().replace(/\.webp$/i, '');
+  const clean = raw.replace(/[^a-z0-9-_]/g, '');
+  if (!clean) return '';
+  return `img/productos/${clean}.webp`;
+}
+
 function fotoLocalDeProducto(nombre) {
   const k = normalizarTextoCatalogo(nombre);
   return FOTOS_LOCALES_PRODUCTOS[k] || '';
@@ -1219,7 +1226,7 @@ function unificarProductosDuplicados(productosData) {
       merged.sin_stock = false;
     }
     // Completar metadatos faltantes desde la otra fila
-    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'emoji', 'color_fondo']) {
+    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
       if ((merged[k] === undefined || merged[k] === null || String(merged[k]).trim() === '') &&
           otro[k] !== undefined && otro[k] !== null && String(otro[k]).trim() !== '') {
         merged[k] = otro[k];
@@ -1300,6 +1307,10 @@ function actualizarProductos(productosData) {
       return;
     }
 
+    const fotoUrlDashboard = optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400);
+    const fotoSlugVal = String(p.foto_slug || p.fotoSlug || '').trim();
+    const fotoFinal = fotoUrlDashboard || fotoPorSlug(fotoSlugVal) || fotoLocalDeProducto(p.nombre) || '';
+
     PRODUCTS.individual[categoria].push({
       id: normalizarIdProducto(p.nombre),
       rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
@@ -1309,7 +1320,9 @@ function actualizarProductos(productosData) {
       marca: String(p.marca || '').trim(),
       variedad: String(p.variedad || '').trim(),
       contenido: String(p.contenido || '').trim(),
-      foto: optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400) || fotoLocalDeProducto(p.nombre) || '',
+      foto_slug: fotoSlugVal,
+      descripcion: String(p.descripcion || '').trim(),
+      foto: fotoFinal,
       disponible,
       sin_stock: Boolean(p.sin_stock),
       name: titulo,
@@ -2581,14 +2594,21 @@ function renderCardProducto(prod) {
         ? `<del class="offer-old-price">$${Math.floor(prod.precio_anterior).toLocaleString('es-AR')}</del>`
         : '';
 
+    const descText = String(prod.descripcion || '').trim();
+    const descEsc = descText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const descHtml = descText
+        ? `<p class="market-card-desc" title="${descEsc}">${descEsc}</p>`
+        : '';
+
     return `
         <article class="market-product-card" data-product-id="${prod.id}">
-            <div class="market-card-media">
+            <div class="market-card-media" onclick="abrirDetalleProducto('${prod.id}')" style="cursor:pointer;">
                 ${mediaHtml}
                 ${offerBadge}
             </div>
             <div class="market-card-body">
-                <h4 class="market-card-title">${prod.name}</h4>
+                <h4 class="market-card-title" onclick="abrirDetalleProducto('${prod.id}')" style="cursor:pointer;">${prod.name}</h4>
+                ${descHtml}
                 <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
@@ -4119,6 +4139,60 @@ function showComboDetails(id) {
     };
 
     document.getElementById('combo-modal').style.display = 'flex';
+}
+
+function abrirDetalleProducto(id) {
+    const prod = buscarProductoCatalogo(id, 'custom');
+    if (!prod) return;
+    const modal = document.getElementById('product-detail-modal');
+    if (!modal) return;
+    const imgWrap = document.getElementById('pd-media');
+    const titleEl = document.getElementById('pd-title');
+    const subEl = document.getElementById('pd-sub');
+    const descEl = document.getElementById('pd-desc');
+    const priceEl = document.getElementById('pd-price');
+    const addBtn = document.getElementById('pd-add-btn');
+
+    const { emoji, bg } = emojiYColorProducto(prod);
+    if (imgWrap) {
+        imgWrap.innerHTML = prod.foto
+            ? `<img src="${prod.foto}" alt="${prod.name}" width="320" height="320" referrerpolicy="no-referrer" class="pd-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="pd-emoji" style="display:none; background:${bg};">${emoji}</div>`
+            : `<div class="pd-emoji" style="background:${bg};">${emoji}</div>`;
+    }
+    if (titleEl) titleEl.textContent = prod.name;
+    if (subEl) subEl.textContent = prod.subtituloTipo || prod.familia || '';
+    if (descEl) {
+        const d = String(prod.descripcion || '').trim();
+        descEl.textContent = d;
+        descEl.style.display = d ? 'block' : 'none';
+    }
+    const unitLower = (prod.unit || 'kg').toLowerCase();
+    const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
+    if (priceEl) priceEl.textContent = prod.price > 0 ? `$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}` : 'Próximamente';
+    if (addBtn) {
+        if (sinStock) {
+            addBtn.disabled = true;
+            addBtn.textContent = 'Próximamente';
+            addBtn.onclick = null;
+        } else {
+            addBtn.disabled = false;
+            addBtn.textContent = '+ Agregar al carrito';
+            addBtn.onclick = () => {
+                updateCustomQty(prod.id, 1, prod.categoria);
+                cerrarDetalleProducto();
+            };
+        }
+    }
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarDetalleProducto() {
+    const modal = document.getElementById('product-detail-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
 }
 
 function closeComboModal() {
