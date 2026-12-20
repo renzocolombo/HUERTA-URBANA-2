@@ -6,6 +6,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 
 console.log("==================================================================");
 console.log("SUITE DE PRUEBAS: PAGO CONTRA ENTREGA Y LOGIN OBLIGATORIO");
@@ -48,10 +49,14 @@ const swCode = fs.readFileSync('sw.js', 'utf8');
 // -----------------------------------------------------------------------------
 console.log("\n1. Verificación del Interruptor PAGO_ONLINE_HABILITADO y Forma de Pago:");
 
-test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desbloqueada (?vista=huerta2026) y la URL tiene ?prueba=online", () => {
+test("script.js habilita pago online cuando pago_online_habilitado es true o ?prueba=online", () => {
   assert(
     scriptCode.includes("new URLSearchParams(window.location.search).get('prueba') === 'online'"),
     "Debe evaluar ?prueba=online en window.location.search"
+  );
+  assert(
+    scriptCode.includes("pagoOnlineHabilitadoServidor") && scriptCode.includes("esPagoOnlineHabilitado"),
+    "Debe evaluar pago_online_habilitado desde getPreciosWeb o ?prueba=online"
   );
   assert(
     scriptCode.includes("new URLSearchParams(window.location.search).get('vista') === 'huerta2026'"),
@@ -61,28 +66,6 @@ test("script.js habilita PAGO_ONLINE_HABILITADO solo cuando la tienda está desb
     scriptCode.includes("sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026'"),
     "Debe leer sesión desbloqueada desde sessionStorage"
   );
-
-  const matchUnlocked = scriptCode.match(/const TIENDA_VISTA_DESBLOQUEADA\s*=([\s\S]*?);/);
-  const matchOnline = scriptCode.match(/const PAGO_ONLINE_HABILITADO\s*=([\s\S]*?);/);
-  assert(matchUnlocked && matchOnline, "Debe declarar TIENDA_VISTA_DESBLOQUEADA y PAGO_ONLINE_HABILITADO");
-
-  const evalSwitch = (search, sessionVal = null) => {
-    const fn = new Function(
-      'window',
-      'sessionStorage',
-      `const TIENDA_VISTA_DESBLOQUEADA = (${matchUnlocked[1]}); return (${matchOnline[1]});`
-    );
-    return fn(
-      { location: { search } },
-      { getItem: (k) => (k === 'huerta_vista_sesion' ? sessionVal : null) }
-    );
-  };
-
-  assert.strictEqual(evalSwitch(''), false, "Sin query params debe ser false");
-  assert.strictEqual(evalSwitch('?prueba=online'), false, "?prueba=online sin ?vista=huerta2026 debe ser false");
-  assert.strictEqual(evalSwitch('?vista=huerta2026'), false, "?vista=huerta2026 sin ?prueba=online debe ser false");
-  assert.strictEqual(evalSwitch('?vista=huerta2026&prueba=online'), true, "?vista=huerta2026&prueba=online debe ser true");
-  assert.strictEqual(evalSwitch('?prueba=online', 'huerta2026'), true, "?prueba=online con sesión desbloqueada debe ser true");
 });
 
 test("index.html tiene pantalla Próximamente con textos, orden, fecha única, cuenta regresiva, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
@@ -180,11 +163,11 @@ test("Con switch en false: banner arriba del formulario tiene texto fijo y ocult
   const PAGO_ONLINE_HABILITADO = false;
   function simularActualizarBanner() {
     if (!PAGO_ONLINE_HABILITADO) {
-      elements['selected-payment-name'].textContent = 'Pago contra entrega:';
-      elements['selected-payment-sub'].textContent = 'pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.';
+      elements['selected-payment-name'].textContent = 'Pagar al recibir:';
+      elements['selected-payment-sub'].textContent = 'Pagás al recibir con QR, transferencia, débito o crédito.';
       elements['btn-change-payment'].style.display = 'none';
       elements['selected-payment-label'].style.display = 'none';
-      elements['payment-policy-text'].innerHTML = '<strong>Pago al recibir:</strong> pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.';
+      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final se calcula con el peso real de los productos.';
       return;
     }
     elements['btn-change-payment'].style.display = '';
@@ -192,19 +175,18 @@ test("Con switch en false: banner arriba del formulario tiene texto fijo y ocult
 
   simularActualizarBanner();
   const bannerCompleto = `${elements['selected-payment-name'].textContent} ${elements['selected-payment-sub'].textContent}`;
-  assert(bannerCompleto.includes("Pago contra entrega: pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos."));
+  assert(bannerCompleto.includes("Pagar al recibir: Pagás al recibir con QR, transferencia, débito o crédito."));
   assert.strictEqual(elements['btn-change-payment'].style.display, 'none', "El botón 'Cambiar forma de pago' debe estar oculto");
 });
 
-test("Payload de Make (orderData) tiene exactamente 27 campos en orden y metodo_pago 'efectivo'", () => {
+test("Payload de crearPedidoWeb (orderData) tiene exactamente 29 campos en orden y envia detalle_json", () => {
   const CAMPOS_ESPERADOS = [
-    "numero_pedido", "fecha", "nombre", "telefono", "email",
+    "accion", "id_token", "numero_pedido", "fecha", "nombre", "telefono", "email",
     "direccion", "localidad", "dia_entrega", "horario_entrega",
-    "metodo_pago", "producto", "cantidad", "total", "cupon",
+    "metodo_pago", "producto", "cantidad", "costo_envio", "total", "cupon",
     "cupon_codigo", "cupon_descuento", "uid", "credito_usado",
-    "codigo_referido_usado", "descuento", "acepto_tc_publicidad",
-    "estado", "observaciones", "fecha_entrega", "ficha_entrega",
-    "external_reference", "notification_url"
+    "codigo_referido_usado", "descuento", "acepto_tyc", "acepto_publicidad",
+    "observaciones", "fecha_entrega", "ficha_entrega", "detalle_json"
   ];
 
   const regexOrderData = /const\s+orderData\s*=\s*\{([\s\S]*?)\};/;
@@ -220,10 +202,16 @@ test("Payload de Make (orderData) tiene exactamente 27 campos en orden y metodo_
     return keyMatch ? keyMatch[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(camposEncontrados.length, 27, `Debe contener 27 campos (obtenidos: ${camposEncontrados.length})`);
+  assert.strictEqual(camposEncontrados.length, 29, `Debe contener 29 campos (obtenidos: ${camposEncontrados.length})`);
   camposEncontrados.forEach((campo, i) => {
     assert.strictEqual(campo, CAMPOS_ESPERADOS[i], `Campo en índice ${i} debe ser '${CAMPOS_ESPERADOS[i]}', obtenido '${campo}'`);
   });
+
+  assert(!scriptCode.includes("hook.us2.make.com/elknbrsvv3n54pb2cm25loxuokw3j4ca"), "No debe enviar pedidos a Make");
+  assert(scriptCode.includes("out.codigo_ean = item.codigo_ean"), "Ítems de Market deben enviar codigo_ean");
+  assert(scriptCode.includes("accion: 'validarCupon'"), "Debe validar cupones contra el servidor");
+  assert(scriptCode.includes("const COSTO_ENVIO = 3500"), "Debe definir envío $3.500");
+  assert(scriptCode.includes("const ENVIO_GRATIS_DESDE = 80000"), "Debe definir envío gratis desde $80.000");
 });
 
 // -----------------------------------------------------------------------------
@@ -351,35 +339,36 @@ test("index.html contiene el aviso 'Abrí esta página en Chrome o Safari para i
 });
 
 // -----------------------------------------------------------------------------
-// 4. Clientes en Google Sheets (guardarCliente y Reintento)
+// 4. Mi Cuenta y Login Firebase (getMiCuenta desde Google Sheets, sin Firestore)
 // -----------------------------------------------------------------------------
-console.log("\n4. Verificación de Sincronización de Clientes (guardarCliente):");
+console.log("\n4. Verificación de Mi Cuenta (getMiCuenta) y Firebase solo login:");
 
-test("auth.js contiene función guardarClienteEnSheets idempotente y con reintento", () => {
-  assert(authCode.includes("function guardarClienteEnSheets"), "Debe definir guardarClienteEnSheets");
-  assert(authCode.includes("guardarCliente"), "Debe llamar accion guardarCliente");
+test("auth.js NO usa Firestore y obtiene cuenta desde getMiCuenta en Apps Script", () => {
+  assert(!authCode.includes("firebase-firestore.js"), "Firebase debe usarse solo para login, sin Firestore");
+  assert(authCode.includes("async function cargarMiCuenta"), "Debe definir cargarMiCuenta");
+  assert(authCode.includes("accion: 'getMiCuenta'"), "Debe llamar accion getMiCuenta");
   assert(authCode.includes("intento <= 2"), "Debe contemplar hasta 2 intentos (1 reintento)");
 });
 
-test("onAuthStateChanged llama siempre a guardarClienteEnSheets para clientes nuevos y existentes", () => {
-  assert(authCode.includes("guardarClienteEnSheets(user.uid, user.email, user.displayName, codigoReferido)"), 
-    "Debe llamar a guardarClienteEnSheets siempre con los 4 parámetros");
+test("onAuthStateChanged llama a cargarMiCuenta y guarda ?ref= en sessionStorage", () => {
+  assert(authCode.includes("await cargarMiCuenta(user)"), "Debe llamar a cargarMiCuenta(user)");
+  assert(scriptCode.includes("huerta_ref_pendiente"), "Debe capturar ?ref=CODIGO en sessionStorage");
 });
 
-asyncTest("guardarClienteEnSheets reintenta una vez si la primera llamada falla y devuelve el resultado exitoso", async () => {
+asyncTest("cargarMiCuenta reintenta una vez si la primera llamada falla y devuelve el resultado exitoso", async () => {
   let callCount = 0;
-  async function mockFetch(url) {
+  async function mockFetch() {
     callCount++;
     if (callCount === 1) {
       throw new Error("Conexión perdida temporalmente");
     }
     return {
       ok: true,
-      json: async () => ({ success: true, mensaje: "Cliente guardado en intento 2" })
+      json: async () => ({ ok: true, saldo_credito: 5000, codigo_referido: "HU-1234", tope_credito_pct: 70 })
     };
   }
 
-  async function testGuardar(fetchFn) {
+  async function testCargar(fetchFn) {
     for (let intento = 1; intento <= 2; intento++) {
       try {
         const res = await fetchFn("https://script.google.com/test");
@@ -394,10 +383,10 @@ asyncTest("guardarClienteEnSheets reintenta una vez si la primera llamada falla 
     return null;
   }
 
-  const res = await testGuardar(mockFetch);
+  const res = await testCargar(mockFetch);
   assert.strictEqual(callCount, 2, "Debe haber llamado exactamente 2 veces (1 fallo + 1 reintento)");
-  assert.strictEqual(res.success, true);
-  assert.strictEqual(res.mensaje, "Cliente guardado en intento 2");
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.codigo_referido, "HU-1234");
 });
 
 // -----------------------------------------------------------------------------
@@ -405,28 +394,714 @@ asyncTest("guardarClienteEnSheets reintenta una vez si la primera llamada falla 
 // -----------------------------------------------------------------------------
 console.log("\n5. Verificación de Términos, Textos y Caché:");
 
-test("terminos.html Sección 5 indica pago al recibir y pago online no disponible por ahora", () => {
+test("terminos.html Sección 5 indica pago al recibir y pago online cuando esté habilitado, sin avisos de no efectivo", () => {
   assert(terminosCode.includes("Pago al recibir"), "Debe mencionar 'Pago al recibir'");
-  assert(terminosCode.includes("El servicio de pago online no está disponible por ahora"), "Debe indicar que pago online no está disponible por ahora");
+  assert(!terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe decir que no se acepta efectivo");
 });
 
-test("index.html resumen indica pago al recibir y pago online no disponible por ahora", () => {
-  assert(htmlCode.includes("El pago online no está disponible por ahora"), "Resumen debe indicar que el pago online no está disponible por ahora");
+test("index.html resumen indica pago al recibir con QR, transferencia, débito o crédito", () => {
+  assert(htmlCode.includes("Pagás al recibir con QR, transferencia, débito o crédito"), "Resumen debe indicar pago al recibir con QR, transferencia, débito o crédito");
+  assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v91 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v91"), "sw.js debe tener cache v91");
-  assert(swCode.includes("style.css?v=66.0"), "sw.js debe cachear style.css?v=66.0");
-  assert(swCode.includes("script.js?v=65.0"), "sw.js debe cachear script.js?v=65.0");
-  assert(swCode.includes("auth.js?v=54.0"), "sw.js debe cachear auth.js?v=54.0");
+test("sw.js tiene versión huerta-urbana-static-v140 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v140"), "sw.js debe tener cache v140");
+  assert(swCode.includes("style.css?v=106.0"), "sw.js debe cachear style.css?v=106.0");
+  assert(swCode.includes("script.js?v=108.0"), "sw.js debe cachear script.js?v=108.0");
+  assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=66.0"), "index.html debe usar style.css?v=66.0");
-  assert(htmlCode.includes("script.js?v=65.0"), "index.html debe usar script.js?v=65.0");
-  assert(htmlCode.includes("auth.js?v=54.0"), "index.html debe usar auth.js?v=54.0");
-  assert(terminosCode.includes("style.css?v=66.0"), "terminos.html debe usar style.css?v=66.0");
-  assert(privacidadCode.includes("style.css?v=66.0"), "privacidad.html debe usar style.css?v=66.0");
+  assert(htmlCode.includes("style.css?v=106.0"), "index.html debe usar style.css?v=106.0");
+  assert(htmlCode.includes("script.js?v=108.0"), "index.html debe usar script.js?v=108.0");
+  assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
+  assert(terminosCode.includes("style.css?v=106.0"), "terminos.html debe usar style.css?v=106.0");
+  assert(privacidadCode.includes("style.css?v=106.0"), "privacidad.html debe usar style.css?v=106.0");
+});
+
+test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
+  const apiCode = fs.readFileSync('api/catalogo.js', 'utf8');
+  const vercelJson = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert(apiCode.includes("s-maxage=45, stale-while-revalidate=45"), "api/catalogo.js debe setear s-maxage=45 y stale-while-revalidate=45 (< 2 min)");
+  assert(apiCode.includes("10000"), "api/catalogo.js debe tener timeout de 10 s");
+  assert(apiCode.includes("ultimaCopia"), "api/catalogo.js debe devolver la última copia si Google falla");
+  assert(scriptCode.includes("fetch('/api/catalogo'"), "script.js debe consultar /api/catalogo en Vercel");
+  assert(scriptCode.includes("esGithubPages"), "script.js debe caer al Apps Script directo en GitHub Pages o si /api/catalogo falla");
+  assert(Array.isArray(vercelJson.headers) && vercelJson.headers.length >= 2, "vercel.json debe configurar headers de caché");
+});
+
+test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, columnas y breakpoint 1280px", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(scriptCode.includes("p.foto || p.foto_url"), "Debe leer tanto foto como foto_url");
+  assert(scriptCode.includes('referrerpolicy="no-referrer"'), "Las imágenes deben usar referrerpolicy=no-referrer");
+  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w400/=w1200");
+  assert(scriptCode.includes('loading="lazy"') && scriptCode.includes('decoding="async"'), "Imágenes deben usar lazy y async");
+  assert(scriptCode.includes("precargarPrimerasFotos"), "Debe precargar las primeras 6 fotos");
+  assert(scriptCode.includes("huerta_catalogo_cache_v1"), "Debe usar caché en localStorage");
+  assert(scriptCode.includes("mostrarEsqueletosCatalogo"), "Debe mostrar esqueletos en primera visita sin caché");
+  assert(styleCode.includes("grid-template-columns: 240px minmax(0, 1fr) 320px"), "Columnas fijas 240px / flexible / 320px");
+  assert(styleCode.includes("@media (max-width: 1279px)"), "Por debajo de 1280px el carrito pasa a flotante");
+});
+
+test("Banners rotativos cada 5 s, 4 banners de respaldo y fila de Ofertas", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(scriptCode.includes("iniciarAutoplayBanners") && scriptCode.includes("5000"), "Banners deben rotar automáticamente cada 5 s");
+  assert(scriptCode.includes("Envío gratis desde $${envioGratisDesdeConfig.toLocaleString('es-AR')}"), "Debe incluir banner dinámico de envío gratis");
+  assert(scriptCode.includes("Invitá a un amigo: 10% para él y $5.000 para vos"), "Debe incluir banner de referidos");
+  assert(scriptCode.includes("Entregas en Pilar y barrios cerrados: elegí día y horario"), "Debe incluir banner de entregas");
+  assert(htmlCode.includes('id="home-offers-section"') && htmlCode.includes('id="home-offers-grid"'), "index.html debe tener la sección de Ofertas");
+  assert(scriptCode.includes("renderOffersRow") && scriptCode.includes("offer-badge-pct") && scriptCode.includes("offer-old-price"), "script.js debe renderizar ofertas con descuento y precio anterior tachado");
+  assert(styleCode.includes(".home-offers-grid") && styleCode.includes(".offer-badge-pct"), "style.css debe estilizar la fila de ofertas y la etiqueta -X%");
+});
+
+test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y banner ~200px sin pisar flechas", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(styleCode.includes(".app-shell section"), "style.css debe resetear padding y min-height de <section> dentro de .app-shell");
+  assert(styleCode.includes("min-height: 148px") && styleCode.includes("padding: 18px 56px"), "Banner debe dejar ver banner + 4 categorías + ofertas en la primera pantalla");
+  assert(styleCode.includes("width: 28px;") && styleCode.includes("height: 28px;"), "Flechas del banner deben ser más chicas (28px)");
+  assert(htmlCode.indexOf('id="category-cards-grid"') < htmlCode.indexOf('id="home-offers-section"'), "Ofertas/Destacados debe ir debajo de las 4 categorías");
+  assert(!htmlCode.includes('id="home-category-rows"'), "No debe mostrar filas de productos por categoría en el inicio");
+  assert(scriptCode.includes("iniciarAutoplayOfertas") && scriptCode.includes("Destacados"), "Debe deslizarse sola y mostrar Destacados si no hay rebajas");
+  assert(scriptCode.includes("fotoLocalDeProducto") && scriptCode.includes("emojiYColorProducto"), "Debe usar prioridad: dashboard -> foto local -> emoji con color");
+  assert(htmlCode.includes("Cómo funciona") && htmlCode.includes("¿No encontrás lo que buscás? Armá tu lista y te la compramos") && !htmlCode.includes('class="home-referral-banner"') && !htmlCode.includes('class="home-family-section"') && htmlCode.includes('class="footer-family-tagline"'), "Debe incluir Cómo funciona, Hacenos tu pedido minimalista y Compromiso familiar en el footer");
+  assert(htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Quiero%20armar%20mi%20lista") && htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan"), "Debe usar los enlaces reales de WhatsApp");
+
+  const catGridEl = { innerHTML: '', querySelector: () => null };
+  const offersSecEl = { style: { display: 'none' } };
+  const offersGridEl = { innerHTML: '', dataset: {}, addEventListener: () => {} };
+  const catRowsEl = { innerHTML: '' };
+  const dummyEl = {
+    style: {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+    addEventListener: () => {},
+    setAttribute: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    innerHTML: '',
+    innerText: '',
+    value: ''
+  };
+  const ctx = vm.createContext({
+    console,
+    Math,
+    Date,
+    JSON,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Map,
+    Set,
+    URLSearchParams,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    performance: { now: () => 0 },
+    navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {} },
+    document: {
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => {
+        if (id === 'category-cards-grid') return catGridEl;
+        if (id === 'home-offers-section') return offersSecEl;
+        if (id === 'home-offers-grid') return offersGridEl;
+        if (id === 'home-category-rows') return catRowsEl;
+        return dummyEl;
+      }
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const fakeProductos = [];
+  for (let i = 1; i <= 10; i++) {
+    fakeProductos.push({
+      id: `alm-${i}`,
+      nombre: `Producto Almacén ${i}`,
+      seccion: 'market',
+      familia: 'Almacén',
+      precio: 1000 + i * 100,
+      precio_anterior: i === 1 ? 1500 : 0,
+      rebaja: i === 1,
+      disponible: 5,
+      unidad: 'unidad',
+      activo: true
+    });
+  }
+  fakeProductos.push(
+    { id: 'fru-1', nombre: 'Banana', seccion: 'frutas', familia: 'Banana', precio: 2200, disponible: 5, unidad: 'kg', activo: true },
+    { id: 'ver-1', nombre: 'Papa', seccion: 'verduras', familia: 'Papa', precio: 1400, disponible: 5, unidad: 'kg', activo: true },
+    { id: 'hue-1', nombre: 'Huevos blancos', seccion: 'conservas', familia: 'Huevos blancos', precio: 3500, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'beb-1', nombre: 'Agua Mineral 2L', seccion: 'market', familia: 'Bebidas', precio: 1800, disponible: 10, unidad: 'unidad', activo: true }
+  );
+
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({
+    success: true,
+    subcategorias: ['Almacén', 'Bebidas'],
+    productos: fakeProductos
+  })})`, ctx);
+
+  const tarjetasCat = (catGridEl.innerHTML.match(/class="category-photo-card"/g) || []).length;
+  assert.strictEqual(tarjetasCat, 4, "El inicio debe mostrar exactamente 4 categorías (Frutas, Verduras, Huevos, Market)");
+  assert(catGridEl.innerHTML.includes('img/categorias/frutas.webp') && catGridEl.innerHTML.includes('img/categorias/verduras.webp') && catGridEl.innerHTML.includes('img/categorias/huevos.webp') && catGridEl.innerHTML.includes('img/categorias/market.webp'), "Cada categoría debe usar su foto general webp en img/categorias/");
+  assert(catGridEl.innerHTML.includes('Frutas') && catGridEl.innerHTML.includes('Verduras') && catGridEl.innerHTML.includes('Huevos') && catGridEl.innerHTML.includes('Market'), "Debe mostrar las 4 categorías: Frutas, Verduras, Huevos y Market");
+  assert(!catGridEl.innerHTML.includes('Huevos blancos'), "Huevos blancos NO debe aparecer como categoría");
+  assert(offersSecEl.style.display === 'block' && offersGridEl.innerHTML.includes('offer-badge-pct'), "Debe mostrar sección Ofertas con descuento cuando hay rebajas");
+  assert(htmlCode.includes('<span>Volver</span>'), "La vista de categoría debe tener el botón Volver");
+  assert(!/\.category-cards-grid\s*\{[^}]*repeat\(2/.test(styleCode) && styleCode.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'), "Las 4 categorías deben entrar en una fila también en celular");
+  assert(scriptCode.includes("esModoVistaPrevia") && scriptCode.includes("market-proximamente-pill"), "Sin stock debe ocultarse al público y mostrarse como Próximamente en vista previa");
+  assert(scriptCode.includes("sincronizarAlturaHeader") && styleCode.includes("calc(var(--hu-header-h, 118px) + 16px)"), "Carrito y sidebar deben calcular su top dinámico con la altura real del header + 16 px");
+  assert(styleCode.includes(".custom-order-card:hover"), "Las tarjetas de Hacenos tu pedido deben tener hover con elevación y fondo verde suave");
+  assert(htmlCode.includes("Huerta Urbana Market. Todos los derechos reservados. Desarrollado por Renzo Alejandro Colombo.") && terminosCode.includes("Desarrollado por Renzo Alejandro Colombo.") && privacidadCode.includes("Desarrollado por Renzo Alejandro Colombo."), "Footer legal debe estar en inicio, términos y privacidad");
+  assert(htmlCode.includes('id="home-delivery-strip"') && htmlCode.includes('id="strip-minima-monto"') && htmlCode.includes('id="strip-envio-monto"') && htmlCode.includes('id="strip-envio-gratis-monto"'), "Debe incluir la franja Entregas con montos dinámicos de getPreciosWeb");
+  assert(styleCode.includes("width: 44px;\n    height: 44px;") || styleCode.includes("width: 44px;\r\n    height: 44px;"), "Botón + de tarjetas debe medir 44px para el dedo");
+  assert(htmlCode.includes('class="logo-market-tag">MARKET') && htmlCode.includes('id="catalog-search-btn"') && styleCode.includes("font-style: normal") && styleCode.includes("border-bottom: 2.5px solid var(--hu-lime"), "Header debe tener logo grande con MARKET en lima, eslogan Montserrat normal, buscador con botón verde y borde lima");
+  assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="checkout-v2-shipping-val"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
+  assert(!scriptCode.includes("Últimos ${") && !scriptCode.includes("Stock máximo disponible:") && scriptCode.includes("No hay más unidades disponibles"), "No debe mostrar información de stock en la web y debe avisar 'No hay más unidades disponibles' al superar el límite");
+  assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
+});
+
+test("Pago online en checkout, web_url, pantallas de vuelta (back_urls) y Reintentar 30 min", () => {
+  assert(htmlCode.includes("Pagar al recibir") && htmlCode.includes("Pagar online con Mercado Pago"), "Checkout debe mostrar ambas opciones");
+  assert(htmlCode.includes('id="mp-return-modal"') && htmlCode.includes("Reintentar pago") && htmlCode.includes('id="mp-whatsapp-btn"'), "Debe incluir modal de vuelta con Reintentar pago y WhatsApp");
+  assert(scriptCode.includes("orderData.web_url") && scriptCode.includes("Te llevamos a Mercado Pago..."), "Online debe mandar web_url y mostrar Te llevamos a Mercado Pago...");
+  assert(scriptCode.includes("manejarRetornoMercadoPago") && scriptCode.includes("MP_RETRY_TTL_MS"), "Debe manejar pantallas de vuelta y reintento válido 30 min");
+
+  // Simular pantallas de vuelta: approved, pending, failure
+  const createReturnCtx = (search, retryData = null) => {
+    const modal = { style: { display: 'none' } };
+    const iconWrap = { className: '' };
+    const iconEl = { setAttribute: () => {} };
+    const titleEl = { textContent: '' };
+    const msgEl = { textContent: '' };
+    const retryBtn = { style: { display: 'none' } };
+    const waBtn = { style: { display: 'none' }, href: '' };
+    const step3 = { textContent: '' };
+    const payOpts = { style: { display: 'none' } };
+    const dummy = {
+      style: {}, classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+      addEventListener: () => {}, setAttribute: () => {}, querySelectorAll: () => [], querySelector: () => null,
+      innerHTML: '', innerText: '', textContent: '', value: '', dataset: {}
+    };
+    const store = retryData ? { huerta_mp_retry_v1: JSON.stringify(retryData) } : {};
+    const ctx = vm.createContext({
+      console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams, URL, encodeURIComponent,
+      setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+      performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+      localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      Image: function () {},
+      window: { location: { search, origin: 'https://huertaurbana.com.ar', href: `https://huertaurbana.com.ar/${search}` }, history: { replaceState: () => {} }, scrollTo: () => {}, addEventListener: () => {} },
+      document: {
+        documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+        body: { style: {} },
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        getElementById: (id) => {
+          if (id === 'mp-return-modal') return modal;
+          if (id === 'mp-return-icon-wrap') return iconWrap;
+          if (id === 'mp-return-icon') return iconEl;
+          if (id === 'mp-return-title') return titleEl;
+          if (id === 'mp-return-message') return msgEl;
+          if (id === 'mp-retry-btn') return retryBtn;
+          if (id === 'mp-whatsapp-btn') return waBtn;
+          if (id === 'how-step-3-title') return step3;
+          if (id === 'checkout-payment-options') return payOpts;
+          return dummy;
+        }
+      }
+    });
+    vm.runInContext(scriptCode, ctx);
+    return { ctx, modal, titleEl, msgEl, retryBtn, waBtn, step3, payOpts };
+  };
+
+  // 1) Éxito
+  const ok = createReturnCtx('?status=approved&external_reference=HU-123456');
+  vm.runInContext('manejarRetornoMercadoPago();', ok.ctx);
+  assert.strictEqual(ok.modal.style.display, 'flex');
+  assert(ok.msgEl.textContent.includes('¡Pago recibido! Tu pedido #HU-123456 está confirmado (puede tardar unos minutos en figurar como pagado)'), "Mensaje de éxito exacto");
+
+  // 2) Pendiente
+  const pend = createReturnCtx('?status=pending&external_reference=HU-123456');
+  vm.runInContext('manejarRetornoMercadoPago();', pend.ctx);
+  assert.strictEqual(pend.titleEl.textContent, 'Tu pago está pendiente');
+
+  // 3) Error con init_point vigente (< 30 min)
+  const errValid = createReturnCtx('?status=failure&external_reference=HU-123456', {
+    numeroPedido: 'HU-123456',
+    initPoint: 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=123',
+    createdAt: Date.now() - 5 * 60 * 1000
+  });
+  vm.runInContext('manejarRetornoMercadoPago();', errValid.ctx);
+  assert.strictEqual(errValid.titleEl.textContent, 'El pago no se completó');
+  assert.strictEqual(errValid.retryBtn.style.display, 'inline-flex', "Debe mostrar Reintentar pago dentro de 30 min");
+  assert.strictEqual(errValid.waBtn.style.display, 'inline-flex', "Debe mostrar botón WhatsApp");
+
+  // 4) Error con init_point vencido (> 30 min)
+  const errExp = createReturnCtx('?status=failure&external_reference=HU-123456', {
+    numeroPedido: 'HU-123456',
+    initPoint: 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=123',
+    createdAt: Date.now() - 35 * 60 * 1000
+  });
+  vm.runInContext('manejarRetornoMercadoPago();', errExp.ctx);
+  assert.strictEqual(errExp.retryBtn.style.display, 'none', "No debe mostrar Reintentar pago si pasaron más de 30 min");
+
+  // 5) Cómo funciona paso 3 solo "Pagás al recibir u online" si pago_online_habilitado es true
+  const pasoTest = createReturnCtx('?prueba=online');
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({ success: true, pago_online_habilitado: false, productos: [] })});`, pasoTest.ctx);
+  assert.strictEqual(pasoTest.payOpts.style.display, 'grid', "?prueba=online debe mostrar opciones en checkout");
+  assert.strictEqual(pasoTest.step3.textContent, 'Pagás al recibir', "Con ?prueba=online pero pago_online_habilitado=false, paso 3 sigue siendo Pagás al recibir");
+  vm.runInContext(`aplicarDatosCatalogo(${JSON.stringify({ success: true, pago_online_habilitado: true, productos: [{ id: '1', nombre: 'Papa', seccion: 'verduras', precio: 1000, disponible: 5, activo: true }] })});`, pasoTest.ctx);
+  assert.strictEqual(pasoTest.step3.textContent, 'Pagás al recibir u online', "Con pago_online_habilitado=true, paso 3 cambia a Pagás al recibir u online");
+});
+
+test("Pop-up ¿Te olvidaste de algo? antes del checkout, 1 vez por compra, prioridad rebajas/impulso", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(htmlCode.includes('id="upsell-modal"') && htmlCode.includes("¿Te olvidaste de algo?"), "index.html debe tener el modal ¿Te olvidaste de algo?");
+  assert(htmlCode.includes("Seguir al pago →"), "Debe incluir el botón Seguir al pago →");
+  assert(styleCode.includes("max-width: min(1220px, 94vw)") && styleCode.includes("grid-template-columns: repeat(6, minmax(0, 1fr))") && styleCode.includes("height: 90px") && styleCode.includes("max-height: 100dvh"), "PC 6 cols con miniatura 90px; celular 2 cols pantalla completa");
+  assert(scriptCode.includes("upsellMostradoEnCompra") && scriptCode.includes("obtenerProductosUpsell"), "Debe mostrarse una sola vez por compra");
+
+  const upsellModalEl = { style: { display: 'none' } };
+  const upsellGridEl = { innerHTML: '' };
+  const upsellSubEl = { textContent: '' };
+  const upsellMsgEl = { textContent: '' };
+  const upsellBarEl = { style: { width: '0%' } };
+  const formEl = { style: { display: 'none' } };
+  const dummyEl = {
+    style: {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+    addEventListener: () => {},
+    setAttribute: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    innerHTML: '',
+    innerText: '',
+    textContent: '',
+    value: '',
+    dataset: {}
+  };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+      body: { style: {} },
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => {
+        if (id === 'upsell-modal') return upsellModalEl;
+        if (id === 'upsell-products-grid') return upsellGridEl;
+        if (id === 'upsell-subtotal-val') return upsellSubEl;
+        if (id === 'upsell-shipping-msg') return upsellMsgEl;
+        if (id === 'upsell-progress-bar') return upsellBarEl;
+        if (id === 'formulario') return formEl;
+        return dummyEl;
+      }
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const prods = [
+    { id: 'base-1', nombre: 'Compra Base', seccion: 'market', familia: 'Almacén', precio: 40000, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/base', activo: true },
+    { id: 'reb-1', nombre: 'Galletita Oferta', seccion: 'market', familia: 'Galletitas', precio: 900, precio_anterior: 1500, rebaja: true, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/reb1', activo: true },
+    { id: 'snk-no-foto', nombre: 'Snack Sin Foto', seccion: 'market', familia: 'Snacks', precio: 550, disponible: 5, unidad: 'unidad', activo: true },
+    { id: 'snk-1', nombre: 'Maní Barato', seccion: 'market', familia: 'Snacks', precio: 600, disponible: 5, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/snk1', activo: true },
+    { id: 'out-1', nombre: 'Sin Stock', seccion: 'market', familia: 'Snacks', precio: 500, disponible: 0, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/out1', activo: true }
+  ];
+  for (let i = 1; i <= 14; i++) {
+    prods.push({ id: `imp-${i}`, nombre: `Snack ${i}`, seccion: 'market', familia: 'Snacks', precio: 700 + i * 50, disponible: 5, unidad: 'unidad', foto: `https://lh3.googleusercontent.com/d/imp${i}`, activo: true });
+  }
+  vm.runInContext(`
+    aplicarDatosCatalogo(${JSON.stringify({ success: true, productos: prods })});
+    updateCustomQty('compra-base', 1, 'market');
+    abrirEleccionPago('floating');
+  `, ctx);
+
+  assert.strictEqual(upsellModalEl.style.display, 'flex', "Al tocar Finalizar debe abrir #upsell-modal");
+  assert(!upsellGridEl.innerHTML.includes('Compra Base') && !upsellGridEl.innerHTML.includes('Sin Stock') && !upsellGridEl.innerHTML.includes('Snack Sin Foto'), "No debe mostrar productos en carrito, sin stock ni sin foto");
+  assert(!upsellGridEl.innerHTML.includes('upsell-card-emoji'), "Nunca debe mostrar emojis en ¿Te olvidaste de algo?");
+  assert(upsellGridEl.innerHTML.includes('Galletita Oferta'), "Debe priorizar productos con rebaja");
+  const totalUpsellCards = (upsellGridEl.innerHTML.match(/class="upsell-mini-card/g) || []).length;
+  assert.strictEqual(totalUpsellCards, 12, "Debe mostrar máximo 12 productos");
+
+  assert(upsellGridEl.innerHTML.includes('+ Agregar'), "Debe mostrar botón ancho + Agregar antes de sumar");
+  vm.runInContext(`agregarDesdeUpsell('galletita-oferta', 'market');`, ctx);
+  assert(upsellGridEl.innerHTML.includes('upsell-qty-control') && upsellGridEl.innerHTML.includes('>1<'), "Al agregar debe pasar a control − 1 +");
+  assert(upsellSubEl.textContent.includes('40.900'), "Debe actualizar el total en vivo al sumar desde el pop-up");
+  vm.runInContext(`continuarDesdeUpsell();`, ctx);
+  assert.strictEqual(upsellModalEl.style.display, 'none', "Seguir al pago debe cerrar el pop-up");
+  assert.strictEqual(formEl.style.display, 'block', "Seguir al pago debe abrir el checkout");
+
+  formEl.style.display = 'none';
+  vm.runInContext(`abrirEleccionPago('floating');`, ctx);
+  assert.strictEqual(upsellModalEl.style.display, 'none', "No debe mostrarse por segunda vez en la misma compra");
+  assert.strictEqual(formEl.style.display, 'block', "Segunda vez debe ir directo al checkout");
+  assert(htmlCode.includes('id="btn-floating-full-cart"') && htmlCode.includes('id="mobile-bubble-full-btn"') && scriptCode.includes("quitarDelCarrito") && scriptCode.includes("cart-full-item-row"), "Debe incluir Ver pedido completo en carrito flotante y burbuja móvil, y modal completo con quitar");
+  assert(scriptCode.includes('cart-full-item-main') && scriptCode.includes('cart-full-item-right'), "Tu pedido completo debe separar nombre/unitario en línea 1 y −/+ subtotal/quitar en línea 2");
+  assert(!styleCode.includes('background-color: #0088cc') && !styleCode.includes('background-color: #0099ff'), "Los botones principales no deben usar azul #0088cc/#0099ff sino verde de la marca");
+  assert(styleCode.includes("padding: 12px 18px 14px") && styleCode.includes("padding: 10px 12px 10px") && styleCode.includes("flex-shrink: 0;"), "La grilla compacta debe ajustar sin tapar el botón +");
+
+  // Reemplazo automático si una imagen falla (onerror -> reemplazarUpsellRoto)
+  const primerRoto = vm.runInContext(`upsellItemsActuales[0].id`, ctx);
+  vm.runInContext(`reemplazarUpsellRoto(${JSON.stringify(primerRoto)});`, ctx);
+  const idsTrasReemplazo = vm.runInContext(`upsellItemsActuales.map(p => p.id)`, ctx);
+  assert(!idsTrasReemplazo.includes(primerRoto), "Si una imagen falla, esa tarjeta debe quitarse");
+  assert.strictEqual(idsTrasReemplazo.length, 12, "Al quitar una tarjeta rota debe reemplazarse por otro producto con foto hasta mantener 12");
+  assert.strictEqual(vm.runInContext(`esFotoValidaUpsell('null')`, ctx), false, "No debe aceptar string 'null' como foto válida");
+  assert.strictEqual(vm.runInContext(`esFotoValidaUpsell('img/productos/papa.webp')`, ctx), true, "Debe aceptar foto local válida");
+});
+
+test("Precio estimado en productos por kg (carrito, checkout, confirmación y términos)", () => {
+  const makeEl = (id) => ({ id, style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {} }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null });
+  const els = {
+    'floating-cart-items': makeEl('floating-cart-items'),
+    'floating-cart-total-label': makeEl('floating-cart-total-label'),
+    'summary-items': makeEl('summary-items'),
+    'summary-total-label': makeEl('summary-total-label'),
+    'cart-modal-items': makeEl('cart-modal-items'),
+    'cart-modal-total-label': makeEl('cart-modal-total-label'),
+    'mobile-bubble-est': makeEl('mobile-bubble-est'),
+    'checkout-peso-estimado-box': makeEl('checkout-peso-estimado-box'),
+    'success-peso-note': makeEl('success-peso-note'),
+    'success-order-products': makeEl('success-order-products'),
+  };
+  const dummyEl = makeEl('dummy');
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {},
+    alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+      body: { style: {} },
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => els[id] || dummyEl
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  const floatingItems = els['floating-cart-items'];
+  const floatingLabel = els['floating-cart-total-label'];
+  const summaryItems = els['summary-items'];
+  const summaryLabel = els['summary-total-label'];
+  const modalItems = els['cart-modal-items'];
+  const modalLabel = els['cart-modal-total-label'];
+  const bubbleEst = els['mobile-bubble-est'];
+  const pesoBox = els['checkout-peso-estimado-box'];
+  const successNote = els['success-peso-note'];
+  const successProducts = els['success-order-products'];
+
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { id: 'manzana', nombre: 'Manzana Roja', seccion: 'frutas', precio: 2400, disponible: 10, unidad: 'kg', activo: true },
+        { id: 'aceite', nombre: 'Aceite Girasol', seccion: 'market', familia: 'Almacén', precio: 3500, disponible: 10, unidad: 'unidad', activo: true }
+      ]
+    });
+    updateCustomQty('aceite-girasol', 1, 'market');
+    updateCartModalContent();
+  `, ctx);
+
+  assert(!floatingItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en carrito flotante");
+  assert(!modalItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en modal completo");
+  assert(!summaryItems.innerHTML.includes('≈'), "Sin productos por kg no debe mostrar ≈ en resumen");
+  assert.strictEqual(floatingLabel.textContent, 'Total', "Sin kg debe decir Total en carrito flotante");
+  assert.strictEqual(modalLabel.textContent, 'Total', "Sin kg debe decir Total en modal");
+  assert.strictEqual(summaryLabel.textContent, 'Total:', "Sin kg debe decir Total: en resumen");
+  assert.strictEqual(bubbleEst.style.display, 'none', "Sin kg la burbuja no muestra Total estimado");
+  assert.strictEqual(pesoBox.style.display, 'none', "Sin kg la caja de peso estimado está oculta");
+
+  vm.runInContext(`
+    updateCustomQty('manzana-roja', 1, 'frutas');
+    updateCartModalContent();
+  `, ctx);
+
+  assert(floatingItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en carrito flotante");
+  assert(modalItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en modal completo");
+  assert(summaryItems.innerHTML.includes('≈ $1.200'), "Producto por kg debe mostrar ≈ en resumen");
+  assert(!summaryItems.innerHTML.includes('≈ $3.500'), "Producto por unidad no debe llevar ≈");
+  assert.strictEqual(floatingLabel.textContent, 'Total estimado', "Con kg debe decir Total estimado en carrito flotante");
+  assert.strictEqual(modalLabel.textContent, 'Total estimado', "Con kg debe decir Total estimado en modal");
+  assert.strictEqual(summaryLabel.textContent, 'Total estimado:', "Con kg debe decir Total estimado: en resumen");
+  assert.strictEqual(bubbleEst.style.display, 'inline-block', "Con kg la burbuja muestra Total estimado");
+  assert.strictEqual(pesoBox.style.display, 'flex', "Con kg la caja de peso estimado es visible en checkout");
+
+  vm.runInContext(`
+    mostrarConfirmacionAlRecibir('HU-999', 5900, '2026-12-21', '10 a 13', 'Calle 123', 'Pilar', cart);
+  `, ctx);
+  assert.strictEqual(successNote.style.display, 'block', "Confirmación con kg debe mostrar nota corta");
+  assert(successProducts.innerHTML.includes('≈ $1.200'), "Confirmación debe mostrar ≈ en producto por kg");
+
+  vm.runInContext(`
+    mostrarConfirmacionAlRecibir('HU-1000', 3500, '2026-12-21', '10 a 13', 'Calle 123', 'Pilar', { aceite: { id: 'aceite', name: 'Aceite Girasol', price: 3500, qty: 1, unit: 'unidad' } });
+  `, ctx);
+  assert.strictEqual(successNote.style.display, 'none', "Confirmación sin kg no debe mostrar nota corta");
+
+  assert(htmlCode.includes('id="checkout-peso-estimado-box"') && htmlCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos'), "Checkout debe incluir la caja de precio estimado");
+  assert(htmlCode.includes('id="mp-return-peso-note"') && htmlCode.includes('Si al pesar da menos, pagás menos o te devolvemos la diferencia.'), "Modal MP y confirmación deben incluir la nota corta");
+  assert(terminosCode.includes('Nunca pagás de más: si pesa menos, te cobramos menos') && htmlCode.includes('nunca pagás de más; si pesa menos, te cobramos menos'), "Términos y condiciones deben incluir el punto sobre productos por peso");
+});
+
+test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con envío dinámico desde Config ($3.500 / $80.000)", () => {
+  const styleCode = fs.readFileSync('style.css', 'utf8');
+  assert(!scriptCode.includes("checkout=v2") && !scriptCode.includes("esCheckoutV2"), "No debe quedar el flag checkout=v2 en script.js");
+  assert(!styleCode.includes("is-checkout-v2") && styleCode.includes("body.is-checkout-open"), "style.css debe usar body.is-checkout-open en lugar de is-checkout-v2");
+  assert(htmlCode.includes('id="checkout-v2-topbar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra superior del checkout");
+  assert(htmlCode.includes('id="checkout-v2-mobile-bar"') && htmlCode.includes('id="order-summary-title"'), "index.html debe incluir barra móvil y título de resumen");
+  assert(!htmlCode.includes('id="desktop-help"') && !htmlCode.includes('checkout-screen-topbar'), "El checkout viejo debe haberse eliminado de index.html");
+  assert(styleCode.includes('overflow-y: auto;') && styleCode.includes('summary-item--v2'), "style.css debe permitir scroll si no entra y estilizar Revisar pedido con fotos");
+
+  const makeEl = (id) => {
+    const classes = new Set();
+    return {
+      id, style: {}, children: [], attrs: {},
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        toggle: (c, f) => { const next = f !== undefined ? f : !classes.has(c); if (next) classes.add(c); else classes.delete(c); return next; },
+        contains: (c) => classes.has(c)
+      },
+      setAttribute: function (k, v) { this.attrs[k] = v; },
+      appendChild: function (child) { this.children.push(child); return child; },
+      closest: () => null,
+      innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, disabled: false,
+      addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null
+    };
+  };
+
+  const els = {
+    'checkout-v2-subtotal-val': makeEl('checkout-v2-subtotal-val'),
+    'checkout-v2-shipping-val': makeEl('checkout-v2-shipping-val'),
+    'checkout-v2-mobile-total': makeEl('checkout-v2-mobile-total'),
+    'progress-free-text': makeEl('progress-free-text'),
+    'summary-items': makeEl('summary-items'),
+    'summary-total': makeEl('summary-total'),
+    'formulario': makeEl('formulario')
+  };
+  const body = makeEl('body');
+  const d = makeEl('d');
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: {
+      documentElement: makeEl('html'),
+      body,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => els[id] || d
+    }
+  });
+  vm.runInContext(scriptCode, ctx);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      costo_envio: 3500,
+      envio_gratis_desde: 80000,
+      productos: [
+        { id: 'aceite', nombre: 'Aceite Premium', seccion: 'market', familia: 'Almacén', precio: 50000, disponible: 10, unidad: 'unidad', foto: 'https://lh3.googleusercontent.com/d/aceite', activo: true },
+        { id: 'banana', nombre: 'Banana', seccion: 'frutas', precio: 2000, disponible: 10, unidad: 'kg', activo: true }
+      ]
+    });
+    updateCustomQty('aceite-premium', 1, 'market');
+    updateCustomQty('banana', 1, 'frutas');
+    mostrarPantallaCheckout();
+  `, ctx);
+
+  assert.strictEqual(body.classList.contains('is-checkout-open'), true, "Debe activar is-checkout-open siempre sin ?checkout=v2");
+  assert(els['summary-items'].innerHTML.includes('summary-item--v2') && els['summary-items'].innerHTML.includes('summary-item-v2-img') && els['summary-items'].innerHTML.includes('≈ $1.000'), "Revisar pedido debe mostrar productos con foto y ≈ en kg");
+  assert.strictEqual(els['checkout-v2-shipping-val'].textContent, '$3.500', "Debajo de $80.000 debe sumar $3.500 de envío");
+  assert.strictEqual(els['checkout-v2-mobile-total'].textContent, '$54.500', "$51.000 + $3.500 envío = $54.500");
+  assert(els['progress-free-text'].textContent.includes('$29.000'), "Debe mostrar que faltan $29.000 para $80.000");
+
+  vm.runInContext(`updateCustomQty('aceite-premium', 1, 'market');`, ctx);
+  assert.strictEqual(els['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $80.000 debe mostrar Envío GRATIS");
+  assert.strictEqual(els['checkout-v2-mobile-total'].textContent, '$101.000', "Desde $80.000 no suma envío");
+
+  vm.runInContext('volverAInicio();', ctx);
+  assert.strictEqual(body.classList.contains('is-checkout-open'), false, "Al volver al inicio debe desactivar is-checkout-open");
+});
+
+test("Deduplicación de productos (Banana $0 vs $170 EAN) y bloqueo de precio $0 como Próximamente", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { nombre: 'Banana', categoriaPrincipal: 'Frutas', categoria: 'Frutas', unidad: 'kg', precio: 0, disponible: 24.525, seccion: 'frutas', familia: 'Banana', sin_stock: true },
+        { nombre: 'Banana', precio: 170, disponible: 24.525, codigo_ean: '2900000000018', id: '2900000000018', familia: 'Banana', sin_stock: false },
+        { nombre: 'Kiwi Sin Precio', seccion: 'frutas', unidad: 'kg', precio: 0, disponible: 10, sin_stock: false }
+      ]
+    });
+  `, ctx);
+
+  const todos = vm.runInContext('obtenerTodosLosProductos()', ctx);
+  const bananas = todos.filter(p => p.name.toLowerCase().includes('banana'));
+  assert.strictEqual(bananas.length, 1, "Debe unificar las dos filas de Banana en una sola");
+  assert.strictEqual(bananas[0].price, 170, "Debe conservar el precio $170");
+  assert.strictEqual(bananas[0].codigo_ean, '2900000000018', "Debe conservar el EAN");
+  assert.strictEqual(bananas[0].categoria, 'frutas', "Debe conservar la sección frutas");
+  assert.strictEqual(bananas[0].unit, 'kg', "Debe conservar la unidad kg");
+  assert.strictEqual(bananas[0].sin_stock, false, "Debe conservar sin_stock false");
+
+  const kiwi = todos.find(p => p.id === 'kiwi-sin-precio');
+  const kiwiCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("kiwi-sin-precio"))', ctx);
+  assert(kiwi && kiwiCard.includes('Próximamente') && !kiwiCard.includes('market-add-btn'), "Producto con precio $0 y stock debe mostrarse como Próximamente");
+  vm.runInContext('updateCustomQty("kiwi-sin-precio", 1, "frutas")', ctx);
+  assert.strictEqual(vm.runInContext('Boolean(cart["kiwi-sin-precio"])', ctx), false, "No se debe poder agregar al carrito un producto con precio $0");
+});
+
+test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/detalle", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const pdDesc = { style: {}, textContent: '' };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: (id) => id === 'pd-desc' ? pdDesc : d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { nombre: 'Banana ecuador', seccion: 'frutas', unidad: 'kg', precio: 2100, disponible: 15, foto_slug: 'banana', descripcion: 'Dulce y cremosa, ideal para licuados y meriendas saludables.' },
+        { nombre: 'Banana dashboard', seccion: 'frutas', unidad: 'kg', precio: 2200, disponible: 10, foto: 'https://lh3.googleusercontent.com/d/abc123', foto_slug: 'banana' },
+        { nombre: 'Pera Williams', seccion: 'frutas', unidad: 'kg', precio: 1800, disponible: 10 }
+      ]
+    });
+  `, ctx);
+
+  const ec = vm.runInContext('buscarProductoCatalogo("banana-ecuador")', ctx);
+  assert.strictEqual(ec.foto, 'img/productos/banana.webp', "Debe usar foto_slug cuando no hay URL de dashboard");
+  assert.strictEqual(ec.categoria, 'frutas', "Banana ecuador debe quedar en frutas");
+  const ecCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("banana-ecuador"))', ctx);
+  assert(ecCard.includes('market-card-desc') && ecCard.includes('Dulce y cremosa'), "Debe mostrar descripción corta debajo del nombre");
+
+  const dash = vm.runInContext('buscarProductoCatalogo("banana-dashboard")', ctx);
+  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w400', "URL de dashboard debe tener prioridad sobre foto_slug");
+
+  const peraCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("pera-williams"))', ctx);
+  assert(!peraCard.includes('market-card-desc'), "Si no hay descripción, no debe ocupar lugar");
+
+  vm.runInContext('abrirDetalleProducto("banana-ecuador")', ctx);
+  assert.strictEqual(pdDesc.textContent, 'Dulce y cremosa, ideal para licuados y meriendas saludables.', "El modal de detalle debe mostrar la descripción completa");
+  assert.strictEqual(pdDesc.style.display, 'block', "Descripción visible en modal de detalle");
+  assert(htmlCode.includes('id="product-detail-modal"'), "index.html debe incluir el modal de detalle de producto");
+});
+
+test("Teléfono del cliente: no usa número del negocio, respeta uid y mantiene autocomplete='tel'", () => {
+  assert(htmlCode.includes('id="phone"') && htmlCode.includes('autocomplete="tel"'), "El campo #phone debe tener autocomplete='tel'");
+  const oldDigits = ['11', '6177', '1376'].join('');
+  for (const file of ['index.html', 'script.js', 'auth.js', 'tests/test_entrega_auto.mjs']) {
+    const content = fs.readFileSync(file, 'utf8').replace(/\D/g, '');
+    assert(!content.includes(oldDigits), `${file} no debe contener el número viejo del negocio`);
+  }
+
+  let savedRaw = null;
+  const phoneEl = { value: '', readOnly: false, disabled: false };
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => savedRaw, setItem: (_k, v) => { savedRaw = v; } },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'uid-A' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: (id) => id === 'phone' ? phoneEl : d }
+  });
+  vm.runInContext(scriptCode, ctx);
+
+  // 1) Número del negocio guardado accidentalmente -> NO se precarga y se limpia
+  savedRaw = JSON.stringify({ uid: 'uid-A', phone: '5491178865740' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '', "No debe precargar el número del negocio en #phone");
+  assert(!JSON.parse(savedRaw).phone, "Debe limpiar el número del negocio de localStorage");
+
+  // 2) Teléfono de otro cliente -> NO se precarga
+  savedRaw = JSON.stringify({ uid: 'uid-B', phone: '11 5555 4444' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '', "No debe precargar el teléfono de otro cliente");
+
+  // 3) Teléfono propio del mismo cliente -> se precarga y queda editable
+  savedRaw = JSON.stringify({ uid: 'uid-A', phone: '11 4444 3333' });
+  phoneEl.value = '';
+  vm.runInContext('loadCustomerData()', ctx);
+  assert.strictEqual(phoneEl.value, '11 4444 3333', "Debe precargar el teléfono del mismo cliente");
+  assert.strictEqual(phoneEl.readOnly, false, "El campo #phone debe seguir siendo editable");
+  assert.strictEqual(phoneEl.disabled, false, "El campo #phone no debe estar deshabilitado");
+});
+
+test("Cantidad clara con unidad: ½ kg, 1 kg, 1½ kg, 1 atado, 1 u y Market sin cambios", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(0.5, { unit: 'kg', categoria: 'frutas' })", ctx), '½ kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'kg', categoria: 'frutas' })", ctx), '1 kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1.5, { unit: 'kg', categoria: 'frutas' })", ctx), '1½ kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'kg', categoria: 'frutas' })", ctx), '2 kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'atado', categoria: 'verduras' })", ctx), '1 atado');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'atado', categoria: 'verduras' })", ctx), '2 atados');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'frutas' })", ctx), '1 u');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'unidad', categoria: 'frutas' })", ctx), '2 u');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'market' })", ctx), '1');
 });
 
 console.log("\n==================================================================");

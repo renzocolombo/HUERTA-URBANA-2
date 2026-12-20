@@ -36,7 +36,9 @@ async function asyncTest(name, fn) {
   }
 }
 
-const EXPECTED_27_FIELDS = [
+const EXPECTED_29_FIELDS = [
+  "accion",
+  "id_token",
   "numero_pedido",
   "fecha",
   "nombre",
@@ -49,6 +51,7 @@ const EXPECTED_27_FIELDS = [
   "metodo_pago",
   "producto",
   "cantidad",
+  "costo_envio",
   "total",
   "cupon",
   "cupon_codigo",
@@ -57,13 +60,12 @@ const EXPECTED_27_FIELDS = [
   "credito_usado",
   "codigo_referido_usado",
   "descuento",
-  "acepto_tc_publicidad",
-  "estado",
+  "acepto_tyc",
+  "acepto_publicidad",
   "observaciones",
   "fecha_entrega",
   "ficha_entrega",
-  "external_reference",
-  "notification_url"
+  "detalle_json"
 ];
 
 const scriptCode = fs.readFileSync(path.resolve("script.js"), "utf8");
@@ -74,12 +76,12 @@ const htmlCode = fs.readFileSync(path.resolve("index.html"), "utf8");
 // -----------------------------------------------------------------------------
 console.log("\n1. Constantes y estructura de Payload con cada opción:");
 
-test("script.js define METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
-  assert(scriptCode.includes("const METODO_PAGO_ONLINE = 'mercadopago'"), "Debe definir METODO_PAGO_ONLINE = 'mercadopago'");
+test("script.js define METODO_PAGO_ONLINE ('online') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
+  assert(scriptCode.includes("const METODO_PAGO_ONLINE = 'online'"), "Debe definir METODO_PAGO_ONLINE = 'online'");
   assert(scriptCode.includes("const METODO_PAGO_AL_RECIBIR = 'efectivo'"), "Debe definir METODO_PAGO_AL_RECIBIR = 'efectivo'");
 });
 
-test("orderData en script.js mantiene exactamente 27 campos en orden", () => {
+test("orderData en script.js mantiene exactamente 29 campos en orden para crearPedidoWeb", () => {
   const match = scriptCode.match(/const orderData = \{([\s\S]*?)\n\s*\};/);
   assert(match !== null, "Debe existir orderData");
   const lines = match[1].split("\n").map(l => l.trim()).filter(l => l.startsWith('"') || l.startsWith("'"));
@@ -88,13 +90,15 @@ test("orderData en script.js mantiene exactamente 27 campos en orden", () => {
     return m ? m[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(keys.length, 27, "Debe tener 27 campos");
-  assert.deepStrictEqual(keys, EXPECTED_27_FIELDS, "Los campos deben coincidir en orden");
+  assert.strictEqual(keys.length, 29, "Debe tener 29 campos");
+  assert.deepStrictEqual(keys, EXPECTED_29_FIELDS, "Los campos deben coincidir en orden");
 });
 
 test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_RECIBIR ('efectivo')", () => {
   function makePayload(metodo) {
     return {
+      "accion": "crearPedidoWeb",
+      "id_token": "tok_123",
       "numero_pedido": "HU-123456",
       "fecha": "2026-10-29 12:00:00",
       "nombre": "Cliente Test",
@@ -107,7 +111,8 @@ test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_R
       "metodo_pago": metodo,
       "producto": "1 KILO TOMATE",
       "cantidad": 1,
-      "total": 35000,
+      "costo_envio": 1800,
+      "total": 36800,
       "cupon": "",
       "cupon_codigo": "",
       "cupon_descuento": 0,
@@ -115,23 +120,22 @@ test("Payload simulado con METODO_PAGO_ONLINE ('mercadopago') y METODO_PAGO_AL_R
       "credito_usado": 0,
       "codigo_referido_usado": "",
       "descuento": 0,
-      "acepto_tc_publicidad": "SI",
-      "estado": "Pendiente",
+      "acepto_tyc": "SI",
+      "acepto_publicidad": "SI",
       "observaciones": "Sin observaciones",
       "fecha_entrega": "Miércoles 04/11/2026 Tarde (14 a 17 hs)",
       "ficha_entrega": "https://www.huertaurbana.com.ar/pedido/HU-123456",
-      "external_reference": "HU-123456",
-      "notification_url": "https://hook.us2.make.com/uwcvtbynbitqnxvm5ekx75by8jyuljxr"
+      "detalle_json": []
     };
   }
 
   const pOnline = makePayload("mercadopago");
   assert.strictEqual(pOnline.metodo_pago, "mercadopago");
-  assert.deepStrictEqual(Object.keys(pOnline), EXPECTED_27_FIELDS);
+  assert.deepStrictEqual(Object.keys(pOnline), EXPECTED_29_FIELDS);
 
   const pRecibir = makePayload("efectivo");
   assert.strictEqual(pRecibir.metodo_pago, "efectivo");
-  assert.deepStrictEqual(Object.keys(pRecibir), EXPECTED_27_FIELDS);
+  assert.deepStrictEqual(Object.keys(pRecibir), EXPECTED_29_FIELDS);
 });
 
 // -----------------------------------------------------------------------------
@@ -298,7 +302,7 @@ test("Al elegir una opción se actualiza el banner, el botón del form y el mét
     } else {
       elements['selected-payment-name'].textContent = 'Pago contra entrega (al recibir tu pedido)';
       elements['submit-btn'].innerText = 'Confirmar pedido';
-      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.';
+      elements['payment-policy-text'].innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final puede variar levemente según el peso real de los productos.';
     }
     elements['payment-choice-modal'].style.display = 'none';
   }
@@ -308,7 +312,7 @@ test("Al elegir una opción se actualiza el banner, el botón del form y el mét
   assert.strictEqual(metodoPagoSeleccionado, 'efectivo');
   assert.strictEqual(elements['selected-payment-name'].textContent, 'Pago contra entrega (al recibir tu pedido)');
   assert.strictEqual(elements['submit-btn'].innerText, 'Confirmar pedido');
-  assert(elements['payment-policy-text'].innerHTML.includes('QR, transferencia, tarjeta de débito o crédito (no efectivo)'));
+  assert(elements['payment-policy-text'].innerHTML.includes('QR, transferencia, débito o crédito'));
 
   // Cambiar forma de pago a online
   seleccionarMetodoPago('mercadopago');
@@ -346,7 +350,7 @@ ${prodsTexto}
 
 Por favor confírmenme la recepción. ¡Muchas gracias!`;
 
-    elements['success-whatsapp-btn'].href = `https://wa.me/5491161771376?text=${encodeURIComponent(msgWa)}`;
+    elements['success-whatsapp-btn'].href = `https://wa.me/5491178865740?text=${encodeURIComponent(msgWa)}`;
     elements['success-modal'].style.display = 'flex';
     cart = {};
   }
@@ -370,7 +374,7 @@ Por favor confírmenme la recepción. ¡Muchas gracias!`;
   assert(elements['success-order-products'].innerHTML.includes("Banana Ecuador"));
 
   // Verificación de URL de WhatsApp y codificación
-  assert(elements['success-whatsapp-btn'].href.startsWith("https://wa.me/5491161771376?text="));
+  assert(elements['success-whatsapp-btn'].href.startsWith("https://wa.me/5491178865740?text="));
   const decodedWaText = decodeURIComponent(elements['success-whatsapp-btn'].href.split("?text=")[1]);
   assert(decodedWaText.includes("HU-654321"), "Debe incluir número de pedido");
   assert(decodedWaText.includes("Tomate Redondo"), "Debe incluir productos");
@@ -426,10 +430,10 @@ test("index.html contiene el modal de elección con las 2 tarjetas y textos soli
   assert(htmlCode.includes('id="btn-choice-delivery"'), "Debe existir #btn-choice-delivery");
   assert(htmlCode.includes('id="choice-online-amount"'), "Debe existir #choice-online-amount");
   assert(htmlCode.includes('id="choice-delivery-amount"'), "Debe existir #choice-delivery-amount");
-  assert(htmlCode.includes("Pago online"), "Debe tener 'Pago online'");
+  assert(htmlCode.includes("Pagar online con Mercado Pago"), "Debe tener 'Pagar online con Mercado Pago'");
   assert(htmlCode.includes("Pagás ahora de forma segura con Mercado Pago"), "Debe tener descripción de pago online");
-  assert(htmlCode.includes("Pago contra entrega"), "Debe tener 'Pago contra entrega'");
-  assert(htmlCode.includes("Pagás al recibir tu pedido con QR, transferencia, tarjeta de débito o crédito. No se acepta efectivo."), "Debe tener descripción de contra entrega");
+  assert(htmlCode.includes("Pagar al recibir"), "Debe tener 'Pagar al recibir'");
+  assert(htmlCode.includes("Pagás al recibir con QR, transferencia, débito o crédito."), "Debe tener descripción de contra entrega");
   assert(htmlCode.includes("estimado: puede variar según el peso real"), "Debe tener leyenda de peso estimado");
 });
 
@@ -442,7 +446,7 @@ test("index.html contiene banner arriba del formulario con enlace 'Cambiar forma
 
 test("index.html NO tiene los dos botones de pago debajo del total en el resumen", () => {
   assert(!htmlCode.includes('class="payment-cards-grid"'), "No debe tener payment-cards-grid en resumen");
-  assert(htmlCode.includes('id="btn-summary-checkout"'), "Debe tener botón de finalizar en el resumen");
+  assert(htmlCode.includes('id="checkout-v2-mobile-submit"') && htmlCode.includes('id="submit-btn"'), "Debe tener botón de confirmar en el checkout");
 });
 
 test("index.html contiene modal de confirmación contra entrega con todos los campos requeridos", () => {
@@ -454,7 +458,7 @@ test("index.html contiene modal de confirmación contra entrega con todos los ca
   assert(htmlCode.includes('id="success-order-address"'), "Debe existir #success-order-address");
   assert(htmlCode.includes('id="success-order-delivery"'), "Debe existir #success-order-delivery");
   assert(htmlCode.includes('id="success-order-products"'), "Debe existir #success-order-products");
-  assert(htmlCode.includes("11 6177-1376"), "Debe contener contacto WhatsApp 11 6177-1376");
+  assert(htmlCode.includes("11 7886-5740"), "Debe contener contacto WhatsApp 11 7886-5740");
   assert(htmlCode.includes('id="success-whatsapp-btn"'), "Debe existir #success-whatsapp-btn");
   assert(htmlCode.includes("Enviar mi pedido por WhatsApp"), "Debe tener texto 'Enviar mi pedido por WhatsApp'");
   assert(htmlCode.includes("Volver a la tienda"), "Debe tener botón 'Volver a la tienda'");

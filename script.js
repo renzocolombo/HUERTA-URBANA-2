@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=91');
+  navigator.serviceWorker.register('sw.js?v=140');
 }
 
 // Constantes y estado de método de pago
@@ -9,11 +9,30 @@ const TIENDA_VISTA_DESBLOQUEADA =
   typeof window !== 'undefined' &&
   typeof sessionStorage !== 'undefined' &&
   (new URLSearchParams(window.location.search).get('vista') === 'huerta2026' ||
-   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026');
+   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+   (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026'));
 
-const PAGO_ONLINE_HABILITADO =
-  TIENDA_VISTA_DESBLOQUEADA &&
+const PRUEBA_ONLINE_URL =
+  typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('prueba') === 'online';
+
+let pagoOnlineHabilitadoServidor = false;
+
+function esPagoOnlineHabilitado() {
+  return Boolean(pagoOnlineHabilitadoServidor || PRUEBA_ONLINE_URL);
+}
+
+const MP_RETRY_STORAGE_KEY = 'huerta_mp_retry_v1';
+const MP_RETRY_TTL_MS = 30 * 60 * 1000;
+
+function esNavegadorInternoMP() {
+  try {
+    const ua = (navigator && navigator.userAgent) ? navigator.userAgent.toLowerCase() : '';
+    return ua.includes('instagram') || ua.includes('fbav') || ua.includes('fban') || ua.includes('whatsapp');
+  } catch (e) {
+    return false;
+  }
+}
 
 function estaTiendaBloqueada() {
   try {
@@ -21,6 +40,9 @@ function estaTiendaBloqueada() {
       return true;
     }
     if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
+      return false;
+    }
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') {
       return false;
     }
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026') {
@@ -31,9 +53,21 @@ function estaTiendaBloqueada() {
     return true;
   }
 }
-const METODO_PAGO_ONLINE = 'mercadopago';
-const METODO_PAGO_AL_RECIBIR = 'efectivo'; // TODO: cambiar si en Make se define otro valor
-let metodoPagoSeleccionado = PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR;
+function esModoVistaPrevia() {
+  try {
+    return (
+      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') ||
+      (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') ||
+      (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026')
+    );
+  } catch (e) {
+    return false;
+  }
+}
+
+const METODO_PAGO_ONLINE = 'online';
+const METODO_PAGO_AL_RECIBIR = 'efectivo';
+let metodoPagoSeleccionado = METODO_PAGO_AL_RECIBIR;
 let orderSubmitting = false;
 let openedFromCart = false;
 
@@ -218,6 +252,50 @@ if (!PRODUCTS.individual.extras) {
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
 
 let MIN_PURCHASE = 35000;
+const COSTO_ENVIO = 3500;
+const ENVIO_GRATIS_DESDE = 80000;
+let costoEnvioConfig = COSTO_ENVIO;
+let envioGratisDesdeConfig = ENVIO_GRATIS_DESDE;
+const WHATSAPP_NEGOCIO_DEFAULT = '5491178865740';
+let whatsappNegocioConfig = WHATSAPP_NEGOCIO_DEFAULT;
+
+function obtenerWhatsappNegocio() {
+    const limpio = String(whatsappNegocioConfig || WHATSAPP_NEGOCIO_DEFAULT).replace(/\D/g, '');
+    return limpio || WHATSAPP_NEGOCIO_DEFAULT;
+}
+
+function formatearTelefonoLegible(wa) {
+    const d = String(wa || '').replace(/\D/g, '');
+    if (d === '5491178865740') return '11 7886-5740';
+    if (d.startsWith('54911') && d.length === 13) {
+        return `11 ${d.slice(5, 9)}-${d.slice(9)}`;
+    }
+    return d || '11 7886-5740';
+}
+
+function actualizarLinksWhatsappNegocio() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const wa = obtenerWhatsappNegocio();
+    const legible = formatearTelefonoLegible(wa);
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(a => {
+        const href = a.getAttribute('href') || '';
+        const qIdx = href.indexOf('?');
+        const query = qIdx >= 0 ? href.slice(qIdx) : '';
+        a.setAttribute('href', `https://wa.me/${wa}${query}`);
+        const span = a.querySelector('span');
+        if (span && /11\s*\d{4}-\d{4}/.test(span.textContent || '')) {
+            span.textContent = span.textContent.replace(/11\s*\d{4}-\d{4}/, legible);
+        }
+    });
+}
+let bannersCatalogo = [];
+let seccionesDashboard = [];
+let subcategoriasDashboard = [];
+let activeSection = 'Todas';
+let activeFamily = 'Todas';
+let activeView = 'home'; // 'home' | 'category' | 'checkout'
+let floatingCartMinimized = false;
+let catalogSearchTerm = '';
 let cart = {};
 try {
     const savedCart = sessionStorage.getItem('huerta_cart');
@@ -229,14 +307,38 @@ try {
 }
 let activeCategory = 'verduras';
 
-const CUPONES_VALIDOS = {
-  'BIENVENIDO10': { tipo: 'porcentaje', valor: 10, descripcion: '10% de descuento de bienvenida' }
-}
 let cuponAplicado = null;
-let cupon_codigo = '';         // cupón de bienvenida → campo U del webhook
-let codigo_referido_usado = ''; // código de referido  → campo V del webhook
+let cupon_codigo = '';         // cupón de bienvenida (ej: BIENVENIDO10)
+let codigo_referido_usado = ''; // código de referido (HU-XXXX)
 let creditoAplicado = 0; // v5.5
 let credito_usado = 0;   // v5.6 - monto real aplicado al pedido
+
+// Capturar ?ref=CODIGO de la URL y guardarlo en sessionStorage
+try {
+    const refUrl = new URLSearchParams(window.location.search).get('ref');
+    if (refUrl && refUrl.trim()) {
+        sessionStorage.setItem('huerta_ref_pendiente', refUrl.trim().toUpperCase());
+    }
+} catch (e) {}
+
+function calcularTotalesCarrito(baseTotal) {
+    let descuentoCupon = 0;
+    if (cuponAplicado) {
+        if (cuponAplicado.tipo === 'monto') {
+            descuentoCupon = Math.min(baseTotal, Math.round(Number(cuponAplicado.valor) || 0));
+        } else if (cuponAplicado.tipo === 'porcentaje') {
+            descuentoCupon = Math.floor(baseTotal * cuponAplicado.valor / 100);
+        }
+    }
+    const subtotalPostCupon = Math.max(0, baseTotal - descuentoCupon);
+    let actualDescuentoCredito = 0;
+    if (creditoAplicado > 0) {
+        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
+    }
+    const costoEnvio = (baseTotal > 0 && baseTotal < envioGratisDesdeConfig) ? costoEnvioConfig : 0;
+    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito + costoEnvio);
+    return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, costoEnvio, totalFinal };
+}
 
 // ==================== CALENDARIO Y ENTREGAS (v2) ====================
 let serverTimeOffset = 0;
@@ -450,7 +552,7 @@ function buscarProductoCatalogo(id, type) {
   if (type === 'combo') {
     return PRODUCTS.combos?.find(c => c.id === id) || null;
   }
-  for (const cat of ['verduras', 'frutas', 'market']) {
+  for (const cat of ['verduras', 'frutas', 'huevos', 'market']) {
     const prod = PRODUCTS.individual[cat]?.find(p => p.id === id);
     if (prod) return prod;
   }
@@ -569,6 +671,27 @@ function ocultarAvisoErrorPrecios() {
 }
 
 async function fetchPreciosWeb() {
+  const host = (typeof window !== 'undefined' && window.location && window.location.hostname) ? window.location.hostname : '';
+  const proto = (typeof window !== 'undefined' && window.location && window.location.protocol) ? window.location.protocol : '';
+  const esGithubPages = /\.github\.io$/i.test(host);
+
+  if (!esGithubPages && proto.startsWith('http')) {
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 11000) : null;
+      const respApi = await fetch('/api/catalogo', controller ? { signal: controller.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (respApi.ok) {
+        const dataApi = await respApi.json();
+        if (dataApi && dataApi.success) {
+          return dataApi;
+        }
+      }
+    } catch (eApi) {
+      console.warn('[PRECIOS] /api/catalogo no disponible, usando fallback Apps Script:', eApi?.message || eApi);
+    }
+  }
+
   const response = await fetch(APPS_SCRIPT_URL + '?accion=getPreciosWeb&t=' + Date.now());
   if (!response.ok) {
     throw new Error('HTTP ' + response.status);
@@ -578,6 +701,137 @@ async function fetchPreciosWeb() {
     throw new Error((data && data.error) ? data.error : 'Respuesta sin éxito de getPreciosWeb');
   }
   return data;
+}
+
+const CATALOGO_CACHE_KEY = 'huerta_catalogo_cache_v1';
+let ultimaFirmaCatalogo = '';
+const perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+
+function optimizarUrlFoto(url, ancho = 400) {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  if (u.includes('lh3.googleusercontent.com/d/') && !/[=?](w|s)\d+/i.test(u)) {
+    return `${u}=w${ancho}`;
+  }
+  return u;
+}
+
+function precargarPrimerasFotos(listaProductos, cantidad = 6) {
+  if (typeof document === 'undefined' || !Array.isArray(listaProductos)) return;
+  let cargadas = 0;
+  for (let i = 0; i < listaProductos.length && cargadas < cantidad; i++) {
+    const f = listaProductos[i]?.foto;
+    if (!f) continue;
+    cargadas++;
+    try {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.decoding = 'async';
+      img.src = f;
+    } catch (e) {}
+  }
+}
+
+function mostrarEsqueletosCatalogo() {
+  const catGrid = document.getElementById('category-cards-grid');
+  if (catGrid) {
+    catGrid.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="category-photo-card skeleton-card" aria-hidden="true">
+        <div class="cat-card-media skeleton-box"></div>
+        <div class="cat-card-info">
+          <div class="skeleton-line skeleton-line--md"></div>
+          <div class="skeleton-line skeleton-line--sm"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+  const prodCont = document.getElementById('custom-products-container');
+  if (prodCont) {
+    prodCont.innerHTML = `<div class="market-products-grid">${Array.from({ length: 6 }).map(() => `
+      <div class="market-product-card skeleton-card" aria-hidden="true">
+        <div class="market-card-media skeleton-box"></div>
+        <div class="market-card-body">
+          <div class="skeleton-line skeleton-line--lg"></div>
+          <div class="skeleton-line skeleton-line--sm"></div>
+          <div class="skeleton-line skeleton-line--md" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    `).join('')}</div>`;
+  }
+}
+
+function aplicarDatosCatalogo(data) {
+  if (!data || !data.success) return;
+  const firmaNueva = JSON.stringify({
+    m: data.pedido_minimo ?? data.monto_minimo ?? null,
+    ce: data.costo_envio ?? null,
+    eg: data.envio_gratis_desde ?? null,
+    po: data.pago_online_habilitado ?? null,
+    b: data.banners || [],
+    s: data.secciones || [],
+    sc: data.subcategorias || [],
+    p: data.productos || [],
+    c: data.combos || []
+  });
+  if (firmaNueva === ultimaFirmaCatalogo) return;
+  ultimaFirmaCatalogo = firmaNueva;
+
+  if (data.pago_online_habilitado !== undefined) {
+    pagoOnlineHabilitadoServidor = Boolean(data.pago_online_habilitado);
+  }
+
+  const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
+  if (minRaw !== undefined && minRaw !== null && !isNaN(Number(minRaw))) {
+    MIN_PURCHASE = Number(minRaw);
+  }
+  if (data.costo_envio !== undefined && data.costo_envio !== null && !isNaN(Number(data.costo_envio))) {
+    costoEnvioConfig = Number(data.costo_envio);
+  }
+  if (data.envio_gratis_desde !== undefined && data.envio_gratis_desde !== null && !isNaN(Number(data.envio_gratis_desde))) {
+    envioGratisDesdeConfig = Number(data.envio_gratis_desde);
+  }
+  const waRaw = data.whatsapp_negocio || data.telefono_negocio || '';
+  if (waRaw && String(waRaw).replace(/\D/g, '').length >= 8) {
+    whatsappNegocioConfig = String(waRaw).replace(/\D/g, '');
+    actualizarLinksWhatsappNegocio();
+  }
+  if (Array.isArray(data.banners)) {
+    bannersCatalogo = data.banners.filter(b => b && (b.imagen || b.titulo));
+  }
+  if (Array.isArray(data.secciones)) {
+    seccionesDashboard = data.secciones;
+  }
+  if (Array.isArray(data.subcategorias)) {
+    subcategoriasDashboard = data.subcategorias;
+  }
+  if (data.productos) actualizarProductos(data.productos);
+  if (data.combos) actualizarCombos(data.combos);
+  actualizarTextos();
+  actualizarVisibilidadPagoOnline();
+  renderBanners();
+  renderCombos();
+  preciosCargadosOk = true;
+  ocultarAvisoErrorPrecios();
+}
+
+function hidratarCatalogoDesdeCache() {
+  try {
+    const raw = localStorage.getItem(CATALOGO_CACHE_KEY);
+    if (!raw) {
+      mostrarEsqueletosCatalogo();
+      return false;
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.success && Array.isArray(parsed.productos) && parsed.productos.length > 0) {
+      aplicarDatosCatalogo(parsed);
+      recalcularCarrito();
+      const tMs = Math.round(((performance?.now ? performance.now() : Date.now()) - perfT0));
+      window.__huertaPerf = { ...(window.__huertaPerf || {}), renderConCacheMs: tMs };
+      return true;
+    }
+  } catch (e) {}
+  mostrarEsqueletosCatalogo();
+  return false;
 }
 
 async function cargarPrecios(force = false) {
@@ -611,21 +865,35 @@ async function cargarPrecios(force = false) {
     }
 
     if (data && data.success) {
-      if (data.monto_minimo !== undefined && data.monto_minimo !== null && !isNaN(Number(data.monto_minimo))) {
-        MIN_PURCHASE = Number(data.monto_minimo);
-      }
-      if (data.productos) actualizarProductos(data.productos);
-      if (data.combos) actualizarCombos(data.combos);
-      actualizarTextos();
-      renderCombos();
+      aplicarDatosCatalogo(data);
+      try {
+        localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({
+          success: true,
+          monto_minimo: data.monto_minimo,
+          pedido_minimo: data.pedido_minimo,
+          costo_envio: data.costo_envio,
+          envio_gratis_desde: data.envio_gratis_desde,
+          pago_online_habilitado: data.pago_online_habilitado,
+          telefono_negocio: data.telefono_negocio,
+          whatsapp_negocio: data.whatsapp_negocio,
+          banners: data.banners,
+          secciones: data.secciones,
+          subcategorias: data.subcategorias,
+          productos: data.productos,
+          combos: data.combos
+        }));
+      } catch (eCache) {}
+      const tNetMs = Math.round(((performance?.now ? performance.now() : Date.now()) - perfT0));
+      window.__huertaPerf = { ...(window.__huertaPerf || {}), renderRedMs: tNetMs };
       cargoExitoso = true;
-      preciosCargadosOk = true;
-      ocultarAvisoErrorPrecios();
     } else {
-      // Si vuelve a fallar tras el reintento: mostrar aviso claro y deshabilitar botón de finalizar
-      cargoExitoso = false;
-      preciosCargadosOk = false;
-      mostrarAvisoErrorPrecios();
+      // Si vuelve a fallar tras el reintento: solo mostrar error si tampoco teníamos caché cargado
+      if (!preciosCargadosOk) {
+        cargoExitoso = false;
+        mostrarAvisoErrorPrecios();
+      } else {
+        cargoExitoso = true;
+      }
     }
 
     const res = recalcularCarrito();
@@ -644,14 +912,31 @@ async function cargarPrecios(force = false) {
 
 function actualizarTextos() {
   const monto = '$' + MIN_PURCHASE.toLocaleString('es-AR')
+  const montoEnvio = '$' + costoEnvioConfig.toLocaleString('es-AR')
+  const montoEnvioGratis = '$' + envioGratisDesdeConfig.toLocaleString('es-AR')
   console.log(`[TEXTOS] Sincronizando con MIN_PURCHASE: ${MIN_PURCHASE}`);
-  console.log('monto_minimo:', MIN_PURCHASE, 'elemento:', document.getElementById('header-minima-monto'));
   
-  const ids = ['envio-gratis-monto', 'compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto']
+  const ids = ['compra-minima-monto', 'footer-minima-monto', 'header-minima-monto', 'terms-minima-monto', 'strip-minima-monto']
   ids.forEach(id => {
     const el = document.getElementById(id)
     if (el) el.textContent = monto
   })
+  const elEnvioStrip = document.getElementById('strip-envio-monto')
+  if (elEnvioStrip) elEnvioStrip.textContent = montoEnvio
+  const elEnvioGratis = document.getElementById('envio-gratis-monto')
+  if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
+  const elEnvioGratisStrip = document.getElementById('strip-envio-gratis-monto')
+  if (elEnvioGratisStrip) elEnvioGratisStrip.textContent = montoEnvioGratis
+  if (Object.keys(cart || {}).length === 0) {
+    const elFreeCart = document.getElementById('progress-free-text')
+    if (elFreeCart) elFreeCart.textContent = `Envío gratis desde ${montoEnvioGratis}`
+    const elFreeModal = document.getElementById('cart-modal-free-text')
+    if (elFreeModal) elFreeModal.textContent = `Envío gratis desde ${montoEnvioGratis}`
+  }
+  const step3Title = document.getElementById('how-step-3-title')
+  if (step3Title) {
+    step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir'
+  }
 }
 
 function pluralizar(cantidad, palabra) {
@@ -669,108 +954,401 @@ function pluralizar(cantidad, palabra) {
   return palabra + 'es';
 }
 
-// Subcategorías internas de Market
-const SUBCATEGORIAS_MARKET = ['Almacén', 'Bebidas', 'Enlatados', 'Lácteos', 'Otros'];
-let activeMarketSubcategory = 'Todos'; // Mostrar todos los productos de Market por defecto
+// Familias del catálogo Market (orden oficial, sin Enlatados/Lácteos/Otros)
+const FAMILIAS_CATALOGO = [
+  { id: 'Todas', label: 'Todo', icon: 'grid-outline' },
+  { id: 'Frutas', label: 'Frutas', icon: 'nutrition-outline' },
+  { id: 'Verduras', label: 'Verduras', icon: 'leaf-outline' },
+  { id: 'Almacén', label: 'Almacén', icon: 'basket-outline' },
+  { id: 'Bebidas', label: 'Bebidas', icon: 'wine-outline' },
+  { id: 'Galletitas', label: 'Galletitas', icon: 'cafe-outline' },
+  { id: 'Snacks', label: 'Snacks', icon: 'sparkles-outline' },
+  { id: 'Limpieza', label: 'Limpieza', icon: 'water-outline' },
+  { id: 'Higiene personal', label: 'Higiene personal', icon: 'heart-outline' }
+];
+const FAMILIAS_ORDEN = FAMILIAS_CATALOGO.filter(f => f.id !== 'Todas').map(f => f.id);
+let activeMarketSubcategory = 'Todos';
+
+function normalizarTextoCatalogo(txt) {
+  return String(txt || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 
 function determinarCategoria(p) {
-  // 1. Leer categoría real si viene asignada desde Google Sheet / Apps Script / Dashboard
-  const cat = (p.categoria || p.categoriaPrincipal || p.category || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const sec = normalizarTextoCatalogo(p.seccion);
+  if (sec.includes('fruta')) return 'frutas';
+  if (sec.includes('verdura')) return 'verduras';
+  if (sec.includes('conserva') || sec.includes('huevo')) return 'huevos';
+  if (sec.includes('market') || sec.includes('almacen')) return 'market';
+
+  const cat = normalizarTextoCatalogo(p.categoria || p.categoriaPrincipal || p.category || '');
   if (cat.includes('verdura')) return 'verduras';
   if (cat.includes('fruta')) return 'frutas';
+  if (cat.includes('conserva') || cat.includes('huevo')) return 'huevos';
   if (cat.includes('almacen') || cat.includes('market') || cat.includes('extra')) return 'market';
 
-  // Si tiene subcategoría asignada de almacén/market
-  if (p.subcategoria || p.subCategory) return 'market';
+  if (p.subcategoria || p.subCategory || p.familia || p.codigo_ean || p.ean) return 'market';
 
-  // 2. Fallback de contingencia (por si la API aún no tiene el campo categoria poblado)
-  const n = (p.nombre || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (n.includes('miel') || n.includes('huevo') || n.includes('maple')) return 'market';
+  const n = normalizarTextoCatalogo(p.nombre || '');
+  if (n.includes('huevo') || n.includes('maple')) return 'huevos';
+  if (n.includes('miel')) return 'market';
 
-  // Frutas naturales (no procesadas / no latas)
-  const frutasConocidas = ['palta', 'manzana', 'banana', 'naranja', 'limon', 'durazno', 'pomelo', 'uva', 'arandano'];
+  const frutasConocidas = ['palta', 'manzana', 'banana', 'naranja', 'limon', 'durazno', 'pomelo', 'uva', 'arandano', 'pera', 'frutilla', 'mandarina', 'kiwi', 'ciruela', 'melon', 'sandia'];
   if (frutasConocidas.some(f => n.includes(f))) return 'frutas';
-  // Verduras naturales (Choclo es verdura, no fruta)
   if (n === 'choclo' || n.startsWith('choclo ')) return 'verduras';
 
-  // Productos de almacén/market comunes
   const marketKeywords = [
-    'fideos', 'arroz', 'aceite', 'azucar', 'harina', 'yerba', 'atun', 
-    'pure de tomate', 'arveja', 'mayonesa', 'lata', 'coca', 'agua mineral', 
-    'soda', 'jugo', 'leche', 'yogur', 'queso', 'manteca', 'dulce de leche', 
-    'galletita', 'alfajor', 'snack', 'detergente', 'lavandina', 'jabon', 'papel'
+    'fideos', 'arroz', 'aceite', 'azucar', 'harina', 'yerba', 'atun',
+    'pure de tomate', 'arveja', 'mayonesa', 'lata', 'coca', 'agua mineral',
+    'soda', 'jugo', 'leche', 'yogur', 'queso', 'manteca', 'dulce de leche',
+    'galletita', 'alfajor', 'snack', 'detergente', 'lavandina', 'jabon', 'papel',
+    'shampoo', 'desodorante'
   ];
   if (marketKeywords.some(k => n.includes(k))) return 'market';
 
   return 'verduras';
 }
 
-function determinarSubcategoriaMarket(p) {
-  // Leer subcategoría real del Google Sheet / Apps Script / Dashboard
-  const sub = (p.subcategoria || p.subCategory || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (sub.includes('bebida')) return 'Bebidas';
-  if (sub.includes('enlatado') || sub.includes('conserva')) return 'Enlatados';
-  if (sub.includes('lacteo')) return 'Lácteos';
-  if (sub.includes('otro')) return 'Otros';
-  if (sub.includes('almacen')) return 'Almacén';
+const ICONOS_POR_FAMILIA = {
+  'todas': 'grid-outline',
+  'frutas': 'nutrition-outline',
+  'verduras': 'leaf-outline',
+  'huevos': 'egg-outline',
+  'market': 'storefront-outline',
+  'almacen': 'basket-outline',
+  'bebidas': 'wine-outline',
+  'galletitas': 'cafe-outline',
+  'snacks': 'sparkles-outline',
+  'limpieza': 'water-outline',
+  'higiene personal': 'heart-outline'
+};
 
-  // Huevo y miel siempre en subcategoría Otros
-  const n = (p.nombre || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (n.includes('miel') || n.includes('huevo') || n.includes('maple')) return 'Otros';
+function iconoDeFamilia(nombre) {
+  const k = normalizarTextoCatalogo(nombre);
+  if (ICONOS_POR_FAMILIA[k]) return ICONOS_POR_FAMILIA[k];
+  if (k.includes('fruta')) return 'nutrition-outline';
+  if (k.includes('verdura')) return 'leaf-outline';
+  if (k.includes('bebida')) return 'wine-outline';
+  if (k.includes('galletit')) return 'cafe-outline';
+  if (k.includes('snack')) return 'sparkles-outline';
+  if (k.includes('limpieza')) return 'water-outline';
+  if (k.includes('higiene')) return 'heart-outline';
+  return 'pricetag-outline';
+}
 
-  // Asignación por tipo de producto si la subcategoría viniese vacía
-  if (n.includes('lata') || n.includes('atun') || n.includes('arveja')) return 'Enlatados';
-  if (n.includes('coca') || n.includes('agua') || n.includes('soda') || n.includes('jugo')) return 'Bebidas';
-  if (n.includes('leche') || n.includes('yogur') || n.includes('queso') || n.includes('manteca') || n.includes('dulce de leche')) return 'Lácteos';
+function determinarFamiliaProducto(p, categoriaBase) {
+  if (categoriaBase === 'frutas') return 'Frutas';
+  if (categoriaBase === 'verduras') return 'Verduras';
+  if (categoriaBase === 'huevos') return 'Huevos';
 
+  const rawOriginal = String(p.familia || p.subcategoria || p.subCategory || '').trim();
+  if (rawOriginal) {
+    return rawOriginal.charAt(0).toUpperCase() + rawOriginal.slice(1);
+  }
+
+  const rawFam = normalizarTextoCatalogo(p.categoria || '');
+  const n = normalizarTextoCatalogo(p.nombre || '');
+  const fuente = rawFam + ' ' + n;
+
+  if (/\b(coca|pepsi|sprite|fanta|agua|soda|jugo|gaseosa|cerveza|vino|fernet|levite|aquarius|cepita|baggio)\b/.test(fuente)) {
+    return 'Bebidas';
+  }
+  if (/\b(galletit|oreo|chocolinas|pepitos|sonrisas|rumba|traviata|criollitas|bizcocho|vainilla|oblea)\b/.test(fuente)) {
+    return 'Galletitas';
+  }
+  if (/\b(snack|papas fritas|lays|doritos|cheetos|mani|nachos|palitos|tutuca|barrita|frutos secos|mix)\b/.test(fuente)) {
+    return 'Snacks';
+  }
+  if (/\b(limpieza|detergente|lavandina|desinfectante|suavizante|limpiador|esponja|cif|ayudin|ala|skip|ariel)\b/.test(fuente)) {
+    return 'Limpieza';
+  }
+  if (/\b(higiene|shampoo|acondicionador|desodorante|pasta dental|cepillo|jabon de tocador|papel higienico|pañuelo|toallita|crema)\b/.test(fuente)) {
+    return 'Higiene personal';
+  }
   return 'Almacén';
 }
 
-function actualizarProductos(productosData) {
-  // Resetear las tres categorías: verduras, frutas y market
-  PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'market': [] };
-
-  productosData.forEach((p, i) => {
-    if (p.activo === false) return;
-    const categoria = determinarCategoria(p);
-    const subcategoria = (categoria === 'market') ? determinarSubcategoriaMarket(p) : '';
-
-    // Detectar unidad dinámica v4.1
-    let unit = p.unit || p.unidad || 'kg';
-    let step = (unit === 'kg') ? 0.5 : 1;
-    let min = (unit === 'kg') ? 0.5 : 1;
-
-    const nombreCrudo = p.nombre.toLowerCase();
-    const nombreCapitalizado = nombreCrudo.charAt(0).toUpperCase() + nombreCrudo.slice(1);
-    
-    PRODUCTS.individual[categoria].push({
-      id: normalizarIdProducto(p.nombre),
-      name: nombreCapitalizado,
-      price: p.precio,
-      unit, step, min,
-      categoria,
-      subcategoria
-    });
+function capitalizarTituloProducto(texto) {
+  const str = String(texto || '').trim();
+  if (!str) return '';
+  return str.replace(/\S+/g, (word) => {
+    if (/^\d+([.,]\d+)?$/.test(word) || /^(ml|cc|gr|g|kg|l|lt|lts|u|un)$/i.test(word)) {
+      return word.toUpperCase() === 'L' ? 'L' : word.toLowerCase();
+    }
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
   });
+}
 
-  console.log('[PRODUCTOS] Clasificados:', {
-    verduras: PRODUCTS.individual.verduras.length,
-    frutas: PRODUCTS.individual.frutas.length,
-    market: PRODUCTS.individual.market.length
-  });
+function construirTituloYSubtitulo(p, familia) {
+  const marca = String(p.marca || '').trim();
+  const variedad = String(p.variedad || '').trim();
+  const contenido = String(p.contenido || (p.contenido_valor && p.contenido_medida ? `${p.contenido_valor} ${p.contenido_medida}` : '') || '').trim();
+  const nombreOriginal = String(p.nombre || '').trim();
 
-  // Ocultar pestaña Market si no hay productos
-  const tabMarket = document.getElementById('tab-market') || document.getElementById('tab-extras');
-  if (tabMarket) {
-    if (PRODUCTS.individual.market.length === 0) {
-      tabMarket.style.display = 'none';
-      if (activeCategory === 'market' || activeCategory === 'extras') switchCategory('verduras');
+  let titulo = capitalizarTituloProducto(nombreOriginal);
+  if (marca && !normalizarTextoCatalogo(nombreOriginal).includes(normalizarTextoCatalogo(marca))) {
+    titulo = [marca, variedad || nombreOriginal, contenido].filter(Boolean).join(' ');
+  } else if (contenido && !normalizarTextoCatalogo(nombreOriginal).includes(normalizarTextoCatalogo(contenido))) {
+    titulo = `${titulo} ${contenido}`.trim();
+  }
+
+  const subRaw = String(p.subcategoria || p.subCategory || p.tipo || p.variedad || '').trim();
+  let subtitulo = subRaw;
+  if (!subtitulo || normalizarTextoCatalogo(subtitulo) === normalizarTextoCatalogo(titulo)) {
+    subtitulo = familia;
+  } else {
+    subtitulo = subtitulo.charAt(0).toUpperCase() + subtitulo.slice(1);
+  }
+  return { titulo, subtitulo };
+}
+
+const FOTOS_LOCALES_PRODUCTOS = {
+  'banana': 'img/productos/banana.webp',
+  'manzana roja': 'img/productos/manzana-roja.webp',
+  'manzana verde': 'img/productos/manzana-verde.webp',
+  'pera': 'img/productos/pera.webp',
+  'naranja': 'img/productos/naranja.webp',
+  'limon': 'img/productos/limon.webp',
+  'frutilla': 'img/productos/frutilla.webp',
+  'durazno': 'img/productos/durazno.webp',
+  'ciruela': 'img/productos/ciruela.webp',
+  'uva': 'img/productos/uva.webp',
+  'cereza': 'img/productos/cereza.webp',
+  'kiwi': 'img/productos/kiwi.webp',
+  'palta': 'img/productos/palta.webp',
+  'sandia': 'img/productos/sandia.webp',
+  'melon': 'img/productos/melon.webp',
+  'papa': 'img/productos/papa.webp',
+  'batata': 'img/productos/batata.webp',
+  'cebolla': 'img/productos/cebolla.webp',
+  'zanahoria': 'img/productos/zanahoria.webp',
+  'tomate': 'img/productos/tomate.webp',
+  'tomate redondo': 'img/productos/tomate.webp',
+  'tomate perita': 'img/productos/tomate-perita.webp',
+  'tomate cherry': 'img/productos/tomate-cherry.webp',
+  'lechuga': 'img/productos/lechuga.webp',
+  'rucula': 'img/productos/rucula.webp',
+  'espinaca': 'img/productos/espinaca.webp',
+  'zapallito': 'img/productos/zapallito.webp',
+  'zapallo anco': 'img/productos/zapallo-anco.webp',
+  'morron rojo': 'img/productos/morron-rojo.webp',
+  'pepino': 'img/productos/pepino.webp',
+  'choclo': 'img/productos/choclo.webp',
+  'ajo': 'img/productos/ajo.webp',
+  'huevos': 'img/productos/huevos.webp',
+  'huevos blancos': 'img/productos/huevos.webp',
+  'huevos de color': 'img/productos/huevos.webp',
+  'huevos n°1': 'img/productos/huevos.webp',
+  'huevos n 1': 'img/productos/huevos.webp'
+};
+
+function fotoPorSlug(slug) {
+  const raw = String(slug || '').trim().toLowerCase().replace(/\.webp$/i, '');
+  const clean = raw.replace(/[^a-z0-9-_]/g, '');
+  if (!clean) return '';
+  return `img/productos/${clean}.webp`;
+}
+
+function fotoLocalDeProducto(nombre) {
+  const k = normalizarTextoCatalogo(nombre);
+  return FOTOS_LOCALES_PRODUCTOS[k] || '';
+}
+
+function emojiYColorProducto(prod) {
+  const n = normalizarTextoCatalogo(prod.rawName || prod.name || '');
+  const map = [
+    ['manzana verde', '🍏', '#ecfdf5'],
+    ['manzana', '🍎', '#fef2f2'],
+    ['banana', '🍌', '#fefce8'],
+    ['pera', '🍐', '#f7fee7'],
+    ['naranja', '🍊', '#fff7ed'],
+    ['limon', '🍋', '#fefce8'],
+    ['frutilla', '🍓', '#fef2f2'],
+    ['durazno', '🍑', '#fff7ed'],
+    ['ciruela', '🟣', '#faf5ff'],
+    ['uva', '🍇', '#faf5ff'],
+    ['cereza', '🍒', '#fef2f2'],
+    ['kiwi', '🥝', '#f0fdf4'],
+    ['palta', '🥑', '#ecfccb'],
+    ['sandia', '🍉', '#fef2f2'],
+    ['melon', '🍈', '#fefce8'],
+    ['papa', '🥔', '#fef3c7'],
+    ['batata', '🍠', '#fdf2f8'],
+    ['cebolla', '🧅', '#fffbeb'],
+    ['zanahoria', '🥕', '#fff7ed'],
+    ['tomate', '🍅', '#fef2f2'],
+    ['lechuga', '🥬', '#f0fdf4'],
+    ['rucula', '🥬', '#ecfdf5'],
+    ['espinaca', '🥬', '#ecfdf5'],
+    ['zapallito', '🥒', '#f0fdf4'],
+    ['zapallo', '🎃', '#fff7ed'],
+    ['morron', '🫑', '#fef2f2'],
+    ['pepino', '🥒', '#f0fdf4'],
+    ['choclo', '🌽', '#fefce8'],
+    ['ajo', '🧄', '#f8fafc'],
+    ['huevo', '🥚', '#fef9c3']
+  ];
+  for (const [key, emoji, bg] of map) {
+    if (n.includes(key)) return { emoji, bg };
+  }
+  if (prod.categoria === 'frutas') return { emoji: '🍎', bg: '#fef2f2' };
+  if (prod.categoria === 'verduras') return { emoji: '🥬', bg: '#f0fdf4' };
+  if (prod.categoria === 'huevos') return { emoji: '🥚', bg: '#fef9c3' };
+  return { emoji: '🛒', bg: '#f1f5f9' };
+}
+
+function unificarProductosDuplicados(productosData) {
+  if (!Array.isArray(productosData)) return [];
+
+  const getEan = (p) => String(p?.codigo_ean || p?.ean || '').trim();
+  const getPrecio = (p) => {
+    const n = Number(p?.precio);
+    return isNaN(n) ? 0 : n;
+  };
+  const getSeccionRaw = (p) => normalizarTextoCatalogo(p?.seccion || p?.categoriaPrincipal || p?.categoria || '');
+  const scoreFila = (p) => {
+    let s = 0;
+    if (getEan(p)) s += 4;
+    if (getPrecio(p) > 0) s += 2;
+    if (p?.sin_stock === false) s += 1;
+    return s;
+  };
+  const combinar = (a, b) => {
+    const aWins = scoreFila(a) >= scoreFila(b);
+    const ganador = aWins ? a : b;
+    const otro = aWins ? b : a;
+    const merged = { ...otro, ...ganador };
+
+    // Nunca dejar precio 0 si la otra fila tiene precio > 0
+    if (!(getPrecio(merged) > 0) && getPrecio(otro) > 0) {
+      merged.precio = otro.precio;
+    }
+    // Conservar EAN si alguna fila lo tiene
+    if (!getEan(merged) && getEan(otro)) {
+      merged.codigo_ean = getEan(otro);
+    }
+    // Preferir sin_stock false si alguna fila con precio tiene stock
+    if (ganador.sin_stock === true && otro.sin_stock === false) {
+      merged.sin_stock = false;
+    }
+    // Completar metadatos faltantes desde la otra fila
+    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
+      if ((merged[k] === undefined || merged[k] === null || String(merged[k]).trim() === '') &&
+          otro[k] !== undefined && otro[k] !== null && String(otro[k]).trim() !== '') {
+        merged[k] = otro[k];
+      }
+    }
+    const dispA = a.disponible !== undefined && a.disponible !== null ? a.disponible : a.stock;
+    const dispB = b.disponible !== undefined && b.disponible !== null ? b.disponible : b.stock;
+    if ((merged.disponible === undefined || merged.disponible === null || merged.disponible === '') && dispB !== undefined && dispB !== null && dispB !== '') {
+      merged.disponible = dispB;
+    } else if ((merged.disponible === undefined || merged.disponible === null || merged.disponible === '') && dispA !== undefined && dispA !== null && dispA !== '') {
+      merged.disponible = dispA;
+    }
+    return merged;
+  };
+
+  const resultado = [];
+  const porEan = new Map();
+
+  for (const p of productosData) {
+    if (!p || p.activo === false) continue;
+    const ean = getEan(p);
+    const nombreNorm = normalizarTextoCatalogo(p.nombre || '');
+    const secNorm = getSeccionRaw(p);
+
+    let idx = -1;
+    if (ean && porEan.has(ean)) {
+      idx = porEan.get(ean);
+    } else if (nombreNorm) {
+      idx = resultado.findIndex(existing => {
+        const exNombre = normalizarTextoCatalogo(existing.nombre || '');
+        if (exNombre !== nombreNorm) return false;
+        const exEan = getEan(existing);
+        const exSec = getSeccionRaw(existing);
+        // Mismo nombre: unificar si mismo EAN, o misma sección, o si a alguna fila le falta sección
+        if (ean && exEan && ean !== exEan) return false;
+        return (!secNorm || !exSec || secNorm === exSec);
+      });
+    }
+
+    if (idx !== -1) {
+      const merged = combinar(resultado[idx], p);
+      resultado[idx] = merged;
+      const mergedEan = getEan(merged);
+      if (mergedEan) porEan.set(mergedEan, idx);
     } else {
-      tabMarket.style.display = 'inline-block';
+      const newIdx = resultado.length;
+      resultado.push({ ...p });
+      if (ean) porEan.set(ean, newIdx);
     }
   }
 
-  // Refrescar lista de productos en pantalla
+  return resultado;
+}
+
+function actualizarProductos(productosData) {
+  PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'huevos': [], 'market': [] };
+  destacadosIdsCache = [];
+
+  const productosUnificados = unificarProductosDuplicados(productosData);
+
+  productosUnificados.forEach((p) => {
+    if (p.activo === false) return;
+    const categoria = determinarCategoria(p);
+    const familia = determinarFamiliaProducto(p, categoria);
+    const { titulo, subtitulo } = construirTituloYSubtitulo(p, familia);
+
+    let unit = String(p.unit || p.unidad || 'kg').trim() || 'kg';
+    const esPorKilo = unit.toLowerCase() === 'kg' || unit.toLowerCase() === 'kilo';
+    let step = esPorKilo ? 0.5 : 1;
+    let min = esPorKilo ? 0.5 : 1;
+
+    const dispRaw = p.disponible !== undefined && p.disponible !== null ? p.disponible : p.stock;
+    const disponible = (dispRaw !== undefined && dispRaw !== null && dispRaw !== '' && !isNaN(Number(dispRaw)))
+      ? Math.max(0, Number(dispRaw))
+      : null;
+
+    if (disponible !== null && disponible <= 0 && !esModoVistaPrevia()) {
+      return;
+    }
+
+    const fotoUrlDashboard = optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400);
+    const fotoSlugVal = String(p.foto_slug || p.fotoSlug || '').trim();
+    const fotoFinal = fotoUrlDashboard || fotoPorSlug(fotoSlugVal) || fotoLocalDeProducto(p.nombre) || '';
+
+    PRODUCTS.individual[categoria].push({
+      id: normalizarIdProducto(p.nombre),
+      rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
+      rawName: p.nombre,
+      codigo_ean: String(p.codigo_ean || p.ean || '').trim(),
+      seccion: p.seccion || '',
+      marca: String(p.marca || '').trim(),
+      variedad: String(p.variedad || '').trim(),
+      contenido: String(p.contenido || '').trim(),
+      foto_slug: fotoSlugVal,
+      descripcion: String(p.descripcion || '').trim(),
+      foto: fotoFinal,
+      disponible,
+      sin_stock: Boolean(p.sin_stock),
+      name: titulo,
+      subtituloTipo: subtitulo,
+      price: Number(p.precio) || 0,
+      precio_anterior: Number(p.precio_anterior) || 0,
+      rebaja: Boolean(p.rebaja),
+      unit,
+      step,
+      min,
+      categoria,
+      familia,
+      subcategoria: familia
+    });
+  });
+
+  precargarPrimerasFotos(obtenerTodosLosProductos(), 6);
+  renderSidebarDynamic();
+  renderCategoryCards();
+  renderOffersRow();
+  renderFamilyChips();
   renderCustomProducts();
 }
 
@@ -795,22 +1373,70 @@ function actualizarCombos(combosData) {
     })
 }
 
-// Inicialización
-document.addEventListener('DOMContentLoaded', async () => {
-    // Sincronizar feriados, hora de servidor y catálogo en paralelo
-    await Promise.all([
-        sincronizarFeriadosYReloj(),
-        cargarPrecios()
-    ]);
+function sincronizarAlturaHeader() {
+    try {
+        const header = document.getElementById('header');
+        if (!header || !document.documentElement || !document.documentElement.style) return;
+        const rect = typeof header.getBoundingClientRect === 'function' ? header.getBoundingClientRect() : null;
+        const h = Math.ceil((rect && rect.height) || header.offsetHeight || 118);
+        if (h > 0) {
+            document.documentElement.style.setProperty('--hu-header-h', `${h}px`);
+        }
+    } catch (e) {}
+}
+
+// Inicialización (render instantáneo desde caché + carga en segundo plano sin bloquear por Firebase/red)
+document.addEventListener('DOMContentLoaded', () => {
+    const qtyBtnSelector = '.market-qty-btn, .market-add-btn, .floating-cart-item-ctrl button, .upsell-mini-add, .upsell-qty-btn, .cart-full-remove-btn';
+    document.addEventListener('mousedown', (e) => {
+        if (e.target && typeof e.target.closest === 'function' && e.target.closest(qtyBtnSelector)) {
+            e.preventDefault();
+        }
+    });
+    document.addEventListener('dblclick', (e) => {
+        if (e.target && typeof e.target.closest === 'function' && e.target.closest(qtyBtnSelector)) {
+            e.preventDefault();
+            try {
+                if (window.getSelection) window.getSelection().removeAllRanges();
+            } catch (err) {}
+        }
+    });
+    document.querySelectorAll('.js-current-year').forEach(el => {
+        el.textContent = String(new Date().getFullYear());
+    });
+    sincronizarAlturaHeader();
+    window.addEventListener('resize', sincronizarAlturaHeader);
+    if (typeof ResizeObserver !== 'undefined') {
+        const headerEl = document.getElementById('header');
+        if (headerEl) {
+            new ResizeObserver(() => sincronizarAlturaHeader()).observe(headerEl);
+        }
+    }
+    const tuvoCache = hidratarCatalogoDesdeCache();
     actualizarSelectorEntregas();
     loadCustomerData();
 
     initUI();
-    seleccionarMetodoPago(PAGO_ONLINE_HABILITADO ? METODO_PAGO_ONLINE : METODO_PAGO_AL_RECIBIR);
-    renderCombos();
-    renderCustomProducts();
+    actualizarVisibilidadPagoOnline();
+    seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
+    manejarRetornoMercadoPago();
+    if (tuvoCache) {
+        renderCombos();
+        renderCategoryCards();
+        renderOffersRow();
+        renderCustomProducts();
+    } else {
+        renderBanners();
+        renderSidebarDynamic();
+    }
     actualizarTextos();
     updateSummary();
+
+    // Actualizar catálogo y reloj/feriados en segundo plano sin bloquear el primer render
+    cargarPrecios(true).catch(() => {});
+    sincronizarFeriadosYReloj().then(() => {
+        actualizarSelectorEntregas();
+    }).catch(() => {});
 
     const deliveryDaySelect = document.getElementById('delivery-day');
     if (deliveryDaySelect) {
@@ -835,6 +1461,52 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    // Buscador del catálogo en vivo
+    const searchInput = document.getElementById('catalog-search-input');
+    const searchClear = document.getElementById('catalog-search-clear');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            catalogSearchTerm = e.target.value || '';
+            if (searchClear) searchClear.style.display = catalogSearchTerm.trim() ? 'flex' : 'none';
+            if (catalogSearchTerm.trim()) {
+                mostrarVistaCategoria('Todas', false);
+            } else if (activeView === 'category' && activeFamily === 'Todas') {
+                volverAInicio();
+                return;
+            }
+            renderCustomProducts();
+        });
+    }
+    if (searchClear && searchInput) {
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            catalogSearchTerm = '';
+            searchClear.style.display = 'none';
+            volverAInicio();
+            searchInput.focus();
+        });
+    }
+    const searchSubmitBtn = document.getElementById('catalog-search-btn');
+    if (searchSubmitBtn && searchInput) {
+        searchSubmitBtn.addEventListener('click', () => {
+            catalogSearchTerm = searchInput.value || '';
+            if (catalogSearchTerm.trim()) {
+                mostrarVistaCategoria('Todas', false);
+                renderCustomProducts();
+            } else {
+                searchInput.focus();
+            }
+        });
+    }
+
+    renderBanners();
+    renderSidebarDynamic();
+    if (tuvoCache || preciosCargadosOk || obtenerTodosLosProductos().length > 0) {
+        renderCategoryCards();
+        renderOffersRow();
+    }
+    renderFamilyChips();
+
     // Corrección automática de desfasaje de scroll en carga inicial (v50.0)
     if (!estaTiendaBloqueada() && window.location.hash === '#formulario') {
         setTimeout(() => {
@@ -845,46 +1517,122 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, 100); // Mucho más rápido para que sea casi imperceptible
     }
 
-    // Lógica de Cupón
-    document.getElementById('btn-aplicar-cupon')?.addEventListener('click', () => {
-      const codigo = document.getElementById('cupon-input').value.trim().toUpperCase()
-      const mensaje = document.getElementById('cupon-mensaje')
-      
+    // Validar cupón o referido contra el servidor (validarCupon en Apps Script)
+    async function validarCuponEnServidor(codigoRaw) {
+      const codigo = String(codigoRaw || '').trim().toUpperCase();
+      const mensaje = document.getElementById('cupon-mensaje');
+      const btnAplicar = document.getElementById('btn-aplicar-cupon');
+
       if (!codigo) {
-        mensaje.textContent = 'Ingresá un código de cupón'
-        mensaje.className = 'cupon-mensaje error'
-        return
+        if (mensaje) {
+          mensaje.textContent = 'Ingresá un código de cupón';
+          mensaje.className = 'cupon-mensaje error';
+        }
+        return;
       }
-      
-      // Caso 1: Cupón de bienvenida BIENVENIDO10 → campo U (cupon_codigo)
-      if (CUPONES_VALIDOS[codigo]) {
-        cuponAplicado = { codigo, ...CUPONES_VALIDOS[codigo] }
-        cupon_codigo = codigo          // solo en campo U
-        codigo_referido_usado = ''     // campo V vacío
-        mensaje.textContent = `✅ Cupón aplicado — ${cuponAplicado.descripcion}`
-        mensaje.className = 'cupon-mensaje exito'
-        updateSummary()
-        return
+
+      const idToken = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb() : '';
+      if (!window.userUID || !idToken) {
+        if (mensaje) {
+          mensaje.textContent = 'Iniciá sesión con Google para validar tu cupón o código de referido.';
+          mensaje.className = 'cupon-mensaje error';
+        }
+        if (typeof window.solicitarLoginGoogle === 'function') {
+          window.solicitarLoginGoogle('Ingresá con Google para validar y aplicar tu cupón o código de referido.');
+        }
+        return;
       }
-      
-      // Caso 2: Código de referido HU-XXXX → campo V (codigo_referido_usado)
-      if (/^HU-.{4}$/.test(codigo)) {
-        cuponAplicado = { codigo, tipo: 'porcentaje', valor: 10, descripcion: '10% de descuento por referido' }
-        codigo_referido_usado = codigo // solo en campo V
-        cupon_codigo = ''              // campo U vacío
-        mensaje.textContent = `Código de referido aplicado ✅`
-        mensaje.className = 'cupon-mensaje exito'
-        updateSummary()
-        return
+
+      const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+      if (btnAplicar) {
+        btnAplicar.disabled = true;
+        btnAplicar.textContent = 'Validando...';
       }
-      
-      cuponAplicado = null
-      cupon_codigo = ''
-      codigo_referido_usado = ''
-      mensaje.textContent = '❌ Cupón inválido o expirado'
-      mensaje.className = 'cupon-mensaje error'
-      updateSummary()
-    })
+
+      try {
+        const resp = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({
+            accion: 'validarCupon',
+            id_token: idToken,
+            codigo,
+            telefono: document.querySelector('[name="telefono"]')?.value?.trim() || '',
+            direccion: document.querySelector('[name="direccion"]')?.value?.trim() || '',
+            localidad: document.querySelector('[name="localidad"]')?.value || '',
+            subtotal: baseTotal
+          })
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+
+        if (res && res.ok) {
+          if (res.tipo === 'referido') {
+            cuponAplicado = { codigo, tipo: 'monto', valor: Number(res.descuento) || 0, descripcion: res.motivo || 'Descuento por referido' };
+            codigo_referido_usado = codigo;
+            cupon_codigo = '';
+          } else {
+            cuponAplicado = { codigo, tipo: 'monto', valor: Number(res.descuento) || 0, descripcion: res.motivo || 'Cupón aplicado' };
+            cupon_codigo = codigo;
+            codigo_referido_usado = '';
+          }
+          try { sessionStorage.removeItem('huerta_ref_pendiente'); } catch (e) {}
+          if (mensaje) {
+            mensaje.textContent = `✅ ${cuponAplicado.descripcion} (-$${Math.round(cuponAplicado.valor).toLocaleString('es-AR')})`;
+            mensaje.className = 'cupon-mensaje exito';
+          }
+        } else {
+          cuponAplicado = null;
+          cupon_codigo = '';
+          codigo_referido_usado = '';
+          if (mensaje) {
+            mensaje.textContent = `❌ ${(res && res.motivo) || 'Cupón inválido o no aplicable'}`;
+            mensaje.className = 'cupon-mensaje error';
+          }
+        }
+      } catch (err) {
+        console.error('[CUPON] Error al validar cupón:', err);
+        if (mensaje) {
+          mensaje.textContent = 'No pudimos validar el cupón ahora. Reintentá en unos segundos.';
+          mensaje.className = 'cupon-mensaje error';
+        }
+      } finally {
+        if (btnAplicar) {
+          btnAplicar.disabled = false;
+          btnAplicar.textContent = 'Aplicar';
+        }
+        updateSummary();
+      }
+    }
+
+    window.aplicarReferidoPendiente = function() {
+      try {
+        const refPend = sessionStorage.getItem('huerta_ref_pendiente');
+        const inputCupon = document.getElementById('cupon-input');
+        if (refPend && inputCupon) {
+          inputCupon.value = refPend;
+          const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+          if (window.userUID && baseTotal > 0 && !cuponAplicado) {
+            validarCuponEnServidor(refPend);
+          }
+        }
+      } catch (e) {}
+    };
+
+    // Precargar ?ref=CODIGO si existe en sessionStorage
+    try {
+      const refPend = sessionStorage.getItem('huerta_ref_pendiente');
+      const inputCupon = document.getElementById('cupon-input');
+      if (refPend && inputCupon && !inputCupon.value) {
+        inputCupon.value = refPend;
+      }
+    } catch (e) {}
+
+    // Lógica de Cupón (validado en servidor con validarCupon)
+    document.getElementById('btn-aplicar-cupon')?.addEventListener('click', () => {
+      const codigo = document.getElementById('cupon-input')?.value?.trim().toUpperCase() || '';
+      validarCuponEnServidor(codigo);
+    });
 
     // Lógica de Crédito Referido v5.7
     const creditConfirmModal = document.getElementById('credit-confirm-modal');
@@ -936,42 +1684,69 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      // Calcular 90% del total actual (después de cupones)
+      // Calcular tope de crédito desde el servidor (por defecto 70% del total post-cupón)
       const subtotalBase = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
-      let descuentoCupon = 0;
-      if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-          descuentoCupon = Math.floor(subtotalBase * cuponAplicado.valor / 100);
-      }
-      const totalCarrito = Math.round(subtotalBase - descuentoCupon);
-      const threshold = Math.floor(totalCarrito * 0.9); // Redondeo v6.0 (a favor del cliente)
+      const { subtotalPostCupon } = calcularTotalesCarrito(subtotalBase);
+      const topePct = Number(window.userTopeCreditoPct) > 0 ? Number(window.userTopeCreditoPct) : 70;
+      const threshold = Math.floor(subtotalPostCupon * topePct / 100);
 
       if (window.userCredits <= threshold) {
-        // El crédito es menor o igual al 90% del total -> se aplica todo
+        // El crédito es menor o igual al tope permitido -> se aplica todo
         finalizeCreditApplication(window.userCredits);
       } else {
-        // El crédito supera el 90% -> mostrar popup de confirmación personalizado
-        const aplicar90 = threshold;
-        const aPagar = Math.ceil(totalCarrito - aplicar90);
-        const restante = Math.ceil(window.userCredits - aplicar90);
+        // El crédito supera el tope -> mostrar popup de confirmación personalizado
+        const aplicarMax = threshold;
+        const aPagar = Math.ceil(subtotalPostCupon - aplicarMax);
+        const restante = Math.ceil(window.userCredits - aplicarMax);
         
-        pendingCreditAmount = aplicar90;
+        pendingCreditAmount = aplicarMax;
         if (creditModalText) {
-            creditModalText.innerHTML = `Tu crédito cubre más del 90% de tu compra<br><br>Se aplicarán <strong>$${formatPesos(aplicar90)}</strong> de crédito<br>Pagarás <strong>$${formatPesos(aPagar)}</strong><br>Te quedarán <strong>$${formatPesos(restante)}</strong> de crédito`;
+            creditModalText.innerHTML = `Tu crédito cubre más del ${topePct}% de tu compra<br><br>Se aplicarán <strong>$${formatPesos(aplicarMax)}</strong> de crédito<br>Pagarás <strong>$${formatPesos(aPagar)}</strong><br>Te quedarán <strong>$${formatPesos(restante)}</strong> de crédito`;
         }
         if (creditConfirmModal) creditConfirmModal.style.display = 'flex';
       }
     });
 });
 
+function normalizarDigitosTel(val) {
+    return String(val || '').replace(/\D/g, '');
+}
+
+function esNumeroDelNegocio(tel) {
+    const d = normalizarDigitosTel(tel);
+    if (!d) return false;
+    const neg = normalizarDigitosTel(typeof obtenerWhatsappNegocio === 'function' ? obtenerWhatsappNegocio() : '5491178865740');
+    if (!neg) return false;
+    const negLocal = neg.length >= 10 ? neg.slice(-10) : neg;
+    const telLocal = d.length >= 10 ? d.slice(-10) : d;
+    return telLocal === negLocal;
+}
+
 function loadCustomerData() {
     try {
         const savedData = localStorage.getItem('customer_data');
         if (savedData) {
             const data = JSON.parse(savedData);
-            if (data.fullname) document.getElementById('fullname').value = data.fullname;
-            if (data.email) document.getElementById('email').value = data.email;
-            if (data.address) document.getElementById('address').value = data.address;
-            if (data.phone) document.getElementById('phone').value = data.phone;
+            const uidActual = (typeof window !== 'undefined' && window.userUID) ? String(window.userUID) : '';
+            const mismoCliente = !data.uid || !uidActual || String(data.uid) === uidActual;
+            if (mismoCliente) {
+                if (data.fullname) document.getElementById('fullname').value = data.fullname;
+                if (data.email) document.getElementById('email').value = data.email;
+                if (data.address) document.getElementById('address').value = data.address;
+                if (data.phone && !esNumeroDelNegocio(data.phone)) {
+                    const phoneEl = document.getElementById('phone');
+                    if (phoneEl) {
+                        phoneEl.value = data.phone;
+                        phoneEl.readOnly = false;
+                        phoneEl.disabled = false;
+                    }
+                } else if (data.phone && esNumeroDelNegocio(data.phone)) {
+                    // Limpiar si quedó guardado accidentalmente el número del negocio
+                    const cleaned = { ...data };
+                    delete cleaned.phone;
+                    localStorage.setItem('customer_data', JSON.stringify(cleaned));
+                }
+            }
             if (data.deliveryDay) {
                 const deliverySelect = document.getElementById('delivery-day');
                 if (deliverySelect) {
@@ -996,11 +1771,14 @@ function saveCustomerData() {
     try {
         const deliveryDayEl = document.getElementById('delivery-day');
         const deliveryTimeEl = document.getElementById('delivery-time');
+        const phoneVal = document.getElementById('phone').value;
+        const uidActual = (typeof window !== 'undefined' && window.userUID) ? String(window.userUID) : '';
         const data = {
+            uid: uidActual,
             fullname: document.getElementById('fullname').value,
             email: document.getElementById('email').value,
             address: document.getElementById('address').value,
-            phone: document.getElementById('phone').value,
+            phone: esNumeroDelNegocio(phoneVal) ? '' : phoneVal,
             deliveryDay: deliveryDayEl ? deliveryDayEl.value : '',
             deliveryTime: deliveryTimeEl ? deliveryTimeEl.value : ''
         };
@@ -1101,9 +1879,63 @@ function closeCartModal() {
     document.body.style.overflow = 'auto';
 }
 
+function quitarDelCarrito(id) {
+    if (estaTiendaBloqueada()) return;
+    if (cart[id]) {
+        delete cart[id];
+        renderOffersRow();
+        renderCustomProducts();
+        updateSummary();
+        updateCartModalContent();
+    }
+}
+
+function esProductoPorKg(item) {
+    if (!item || item.type === 'combo') return false;
+    const u = String(item.unit || item.unidad || 'kg').toLowerCase().trim();
+    return u.includes('kg') || u.includes('kilo');
+}
+
+function formatearCantidadConUnidad(qty, item) {
+    const n = Number(qty) || 0;
+    const u = String(item?.unit || item?.unidad || 'kg').toLowerCase().trim();
+    const cat = String(item?.categoria || item?.seccion || '').toLowerCase().trim();
+    const esKg = u.includes('kg') || u.includes('kilo');
+    const esAtado = u.includes('atado');
+    const esMarket = cat === 'market';
+
+    if (esKg) {
+        const whole = Math.floor(n);
+        const frac = Math.round((n - whole) * 100);
+        if (frac === 50) {
+            return whole === 0 ? '½ kg' : `${whole}½ kg`;
+        }
+        return `${String(n).replace('.', ',')} kg`;
+    }
+    if (esAtado) {
+        const qtyStr = String(n).replace('.', ',');
+        return n === 1 ? '1 atado' : `${qtyStr} atados`;
+    }
+    if (!esMarket && (u === 'unidad' || u === 'u' || u === '')) {
+        return `${String(n).replace('.', ',')} u`;
+    }
+    return n === 0.5 ? '0,5' : String(n).replace('.', ',');
+}
+
+function carritoTienePorKg(cartObj) {
+    return Object.values(cartObj || {}).some(esProductoPorKg);
+}
+
 function updateCartModalContent() {
     const modalItems = document.getElementById('cart-modal-items');
+    const modalSubtotal = document.getElementById('cart-modal-subtotal-val');
+    const modalShipping = document.getElementById('cart-modal-shipping-val');
     const modalTotal = document.getElementById('cart-modal-total-val');
+    const minText = document.getElementById('cart-modal-min-text');
+    const minFill = document.getElementById('cart-modal-min-fill');
+    const freeText = document.getElementById('cart-modal-free-text');
+    const freeFill = document.getElementById('cart-modal-free-fill');
+    const checkoutBtn = document.getElementById('btn-cart-checkout');
 
     let total = 0;
     let html = '';
@@ -1111,7 +1943,7 @@ function updateCartModalContent() {
     const cartEntries = Object.values(cart);
 
     if (cartEntries.length === 0) {
-        html = '<p style="text-align:center; padding: 20px; color: #888;">Tu carrito todavía está vacío.</p>';
+        html = '<p class="cart-full-empty-msg">Tu carrito todavía está vacío.</p>';
     } else {
         cartEntries.forEach(item => {
             let itemPrice = item.price;
@@ -1123,31 +1955,94 @@ function updateCartModalContent() {
             }
             total += subtotal;
 
-            const unitLabel = item.unit || item.unidad || 'kg';
-            const displayQty = item.qty === 0.5 ? '1/2' : item.qty;
-            let itemText;
-            if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
-                itemText = `${displayQty} ${pluralizar(item.qty, item.name)}`;
-            } else if (unitLabel.toLowerCase().includes('kg') || unitLabel.toLowerCase().includes('kilo')) {
-                const uKilo = item.qty <= 1 ? 'kilo' : 'kilos';
-                itemText = `${displayQty} ${uKilo} ${item.name}`;
-            } else {
-                itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
-            }
+            const unitLower = (item.unit || 'kg').toLowerCase();
+            const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
+                ? '/kg'
+                : (unitLower === 'unidad' ? '' : `/${item.unit}`);
+            const qtyDisp = formatearCantidadConUnidad(item.qty, item);
+            const esKgItem = esProductoPorKg(item);
+            const minusLabel = esKgItem ? 'Quitar ½ kg' : 'Quitar uno';
+            const plusLabel = esKgItem ? 'Sumar ½ kg' : 'Sumar uno';
+            const { emoji, bg } = emojiYColorProducto(item);
+            const mediaHtml = item.foto
+                ? `<img src="${item.foto}" alt="${item.name}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="cart-full-item-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                   <div class="cart-full-item-emoji" style="display:none; background:${bg};"><span>${emoji}</span></div>`
+                : `<div class="cart-full-item-emoji" style="background:${bg};"><span>${emoji}</span></div>`;
+
+            const onMinus = item.type === 'combo'
+                ? `updateComboQty('${item.id}', -1)`
+                : `updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')`;
+            const onPlus = item.type === 'combo'
+                ? `updateComboQty('${item.id}', 1)`
+                : `updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')`;
 
             html += `
-                <div class="cart-modal-item">
-                    <div class="cart-modal-item-info">
-                        <span class="cart-modal-item-name">${itemText}</span>
+                <div class="cart-full-item-row">
+                    <div class="cart-full-item-media">${mediaHtml}</div>
+                    <div class="cart-full-item-main">
+                        <div class="cart-full-item-info">
+                            <strong class="cart-full-item-name">${item.name}</strong>
+                            <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${precioSuffix}</span>
+                        </div>
+                        <div class="cart-full-item-actions">
+                            <div class="market-qty-pill">
+                                <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="${minusLabel}" title="${minusLabel}">−</button>
+                                <span class="market-qty-val">${qtyDisp}</span>
+                                <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="${plusLabel}" title="${plusLabel}">+</button>
+                            </div>
+                            <div class="cart-full-item-right">
+                                <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
+                                <button type="button" class="cart-full-remove-btn" onclick="quitarDelCarrito('${item.id}')" aria-label="Quitar ${item.name}" title="Quitar">
+                                    <ion-icon name="trash-outline"></ion-icon>
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <span class="cart-modal-item-price">$${Math.floor(subtotal).toLocaleString('es-AR')}</span>
                 </div>
             `;
         });
     }
 
-    modalItems.innerHTML = html;
-    modalTotal.innerText = `$${Math.floor(total).toLocaleString('es-AR')}`;
+    const { costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+    if (modalItems) modalItems.innerHTML = html;
+    if (modalSubtotal) modalSubtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
+    if (modalShipping) {
+        if (total === 0) {
+            modalShipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
+            modalShipping.classList.remove('shipping-free-green');
+        } else if (costoEnvio === 0) {
+            modalShipping.textContent = 'Envío GRATIS';
+            modalShipping.classList.add('shipping-free-green');
+        } else {
+            modalShipping.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            modalShipping.classList.remove('shipping-free-green');
+        }
+    }
+    if (modalTotal) modalTotal.innerText = `$${Math.floor(totalFinal).toLocaleString('es-AR')}`;
+    const modalTotalLabel = document.getElementById('cart-modal-total-label');
+    if (modalTotalLabel) modalTotalLabel.textContent = carritoTienePorKg(cart) ? 'Total estimado' : 'Total';
+
+    const pctMin = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
+    if (minFill) minFill.style.width = `${pctMin}%`;
+    if (minText) {
+        minText.textContent = total >= MIN_PURCHASE
+            ? `Mínimo alcanzado ($${MIN_PURCHASE.toLocaleString('es-AR')}) ✓`
+            : `Te faltan $${Math.ceil(MIN_PURCHASE - total).toLocaleString('es-AR')} para el mínimo`;
+    }
+
+    const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
+    if (freeFill) freeFill.style.width = `${pctFree}%`;
+    if (freeText) {
+        if (total >= envioGratisDesdeConfig) {
+            freeText.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        } else {
+            freeText.textContent = `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+        }
+    }
+
+    if (checkoutBtn) {
+        checkoutBtn.disabled = cartEntries.length === 0 || total < MIN_PURCHASE;
+    }
 }
 
 function switchCategory(cat) {
@@ -1221,52 +2116,701 @@ function renderCombos() {
     }).join('');
 }
 
-function renderCustomProducts() {
-    const container = document.getElementById('custom-products-container');
-    let prods = PRODUCTS.individual[activeCategory];
+const SECCIONES_PRINCIPALES = [
+    { id: 'frutas', label: 'Frutas', icon: 'nutrition-outline', foto: 'img/categorias/frutas.webp' },
+    { id: 'verduras', label: 'Verduras', icon: 'leaf-outline', foto: 'img/categorias/verduras.webp' },
+    { id: 'huevos', label: 'Huevos', icon: 'egg-outline', foto: 'img/categorias/huevos.webp' },
+    { id: 'market', label: 'Market', icon: 'storefront-outline', foto: 'img/categorias/market.webp' }
+];
 
-    // Verificación defensiva: la categoría puede estar vacía si el fetch aún no terminó
-    if (!prods || prods.length === 0) {
-        if (activeCategory === 'market') {
-            container.innerHTML = '<p class="empty-msg" style="padding:30px 20px;text-align:center;grid-column: 1 / -1;">No hay productos de Market disponibles en este momento.</p>';
-        } else {
-            container.innerHTML = '<p class="empty-msg" style="padding:20px;text-align:center;grid-column: 1 / -1;">Cargando productos...</p>';
+function obtenerSeccionesPrincipales() {
+    return SECCIONES_PRINCIPALES.map(sec => ({
+        ...sec,
+        items: PRODUCTS.individual[sec.id] || []
+    }));
+}
+
+function obtenerTodosLosProductos() {
+    return [
+        ...(PRODUCTS.individual.frutas || []),
+        ...(PRODUCTS.individual.verduras || []),
+        ...(PRODUCTS.individual.huevos || []),
+        ...(PRODUCTS.individual.market || [])
+    ];
+}
+
+function obtenerFamiliasDinamicas() {
+    // Las familias/subcategorías se usan SOLO dentro de Market
+    const marketItems = PRODUCTS.individual.market || [];
+    const mapa = new Map();
+
+    // Respetar orden de subcategorias si viene del dashboard, y sumar dinámicamente cualquier otra con productos
+    subcategoriasDashboard.forEach(sub => {
+        const key = normalizarTextoCatalogo(sub);
+        if (key && !mapa.has(key)) {
+            mapa.set(key, { id: sub, label: sub, categoria: 'market', items: [], foto: '' });
         }
+    });
+
+    marketItems.forEach(p => {
+        const fam = p.familia || 'Almacén';
+        const key = normalizarTextoCatalogo(fam);
+        if (!mapa.has(key)) {
+            mapa.set(key, { id: fam, label: fam, categoria: 'market', items: [], foto: '' });
+        }
+        const entry = mapa.get(key);
+        entry.items.push(p);
+        if (!entry.foto && p.foto) entry.foto = p.foto;
+    });
+
+    return Array.from(mapa.values()).filter(f => f.items.length > 0);
+}
+
+function toggleSidebarMobile() {
+    const sidebar = document.getElementById('sidebar-menu');
+    const overlay = document.getElementById('sidebar-overlay');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (overlay) overlay.classList.toggle('open', isOpen);
+}
+
+function closeSidebarMobile() {
+    const sidebar = document.getElementById('sidebar-menu');
+    const overlay = document.getElementById('sidebar-overlay');
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+}
+
+function volverAInicio() {
+    activeView = 'home';
+    activeSection = 'Todas';
+    activeFamily = 'Todas';
+    const appShell = document.getElementById('app-shell');
+    const homeView = document.getElementById('home-view');
+    const catView = document.getElementById('personalizado');
+    const checkoutView = document.getElementById('formulario');
+    if (appShell) appShell.style.display = '';
+    if (homeView) homeView.style.display = '';
+    if (catView) catView.style.display = 'none';
+    if (checkoutView) checkoutView.style.display = 'none';
+    setCheckoutOpen(false);
+    closeSidebarMobile();
+    renderSidebarDynamic();
+    renderCategoryCards();
+    renderOffersRow();
+    updateSummary();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
+    activeView = 'category';
+    if (sec !== null) {
+        activeSection = sec || 'Todas';
+    } else if (!fam || fam === 'Todas') {
+        activeSection = 'Todas';
+    } else {
+        const norm = normalizarTextoCatalogo(fam);
+        if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+            activeSection = norm;
+            fam = 'Todas';
+        } else {
+            activeSection = 'market';
+        }
+    }
+    activeFamily = fam || 'Todas';
+    if (limpiarBusqueda) {
+        catalogSearchTerm = '';
+        const searchInput = document.getElementById('catalog-search-input');
+        const searchClear = document.getElementById('catalog-search-clear');
+        if (searchInput) searchInput.value = '';
+        if (searchClear) searchClear.style.display = 'none';
+    }
+    const appShell = document.getElementById('app-shell');
+    const homeView = document.getElementById('home-view');
+    const catView = document.getElementById('personalizado');
+    const checkoutView = document.getElementById('formulario');
+    if (appShell) appShell.style.display = '';
+    if (homeView) homeView.style.display = 'none';
+    if (catView) catView.style.display = '';
+    if (checkoutView) checkoutView.style.display = 'none';
+    setCheckoutOpen(false);
+    closeSidebarMobile();
+    renderSidebarDynamic();
+    renderFamilyChips();
+    renderOffersRow();
+    renderCustomProducts();
+    updateSummary();
+}
+
+function entrarSeccion(secId) {
+    mostrarVistaCategoria('Todas', true, secId || 'Todas');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function entrarCategoria(fam) {
+    const norm = normalizarTextoCatalogo(fam);
+    if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+        entrarSeccion(norm);
+        return;
+    }
+    mostrarVistaCategoria(fam, true, fam && fam !== 'Todas' ? 'market' : 'Todas');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setCheckoutOpen(activar) {
+    const activo = Boolean(activar);
+    if (document.body && document.body.classList) {
+        document.body.classList.toggle('is-checkout-open', activo);
+    }
+    if (activo) {
+        const notesEl = document.getElementById('notes');
+        if (notesEl && notesEl.addEventListener && !notesEl.dataset?.v2Autogrow) {
+            if (notesEl.dataset) notesEl.dataset.v2Autogrow = '1';
+            notesEl.addEventListener('input', () => {
+                if (!document.body?.classList?.contains('is-checkout-open')) return;
+                notesEl.style.height = 'auto';
+                notesEl.style.height = `${Math.min(110, Math.max(28, notesEl.scrollHeight))}px`;
+            });
+        }
+    }
+}
+
+function mostrarPantallaCheckout() {
+    activeView = 'checkout';
+    const appShell = document.getElementById('app-shell');
+    const checkoutView = document.getElementById('formulario');
+    const mobileBubble = document.getElementById('mobile-cart-bubble');
+    if (appShell) appShell.style.display = 'none';
+    if (mobileBubble) mobileBubble.style.display = 'none';
+    setCheckoutOpen(true);
+    if (checkoutView) {
+        checkoutView.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+function volverAlCatalogo() {
+    if (activeFamily && activeFamily !== 'Todas') {
+        mostrarVistaCategoria(activeFamily, false);
+    } else {
+        volverAInicio();
+    }
+}
+
+function toggleFloatingCart() {
+    const panel = document.getElementById('floating-cart-panel');
+    const icon = document.getElementById('floating-cart-toggle-icon');
+    floatingCartMinimized = !floatingCartMinimized;
+    if (panel) {
+        panel.classList.toggle('is-minimized', floatingCartMinimized);
+        panel.classList.remove('mobile-open');
+    }
+    if (icon) {
+        icon.setAttribute('name', floatingCartMinimized ? 'chevron-up-outline' : 'chevron-down-outline');
+    }
+}
+
+function abrirCarritoMobile() {
+    const panel = document.getElementById('floating-cart-panel');
+    if (!panel) return;
+    floatingCartMinimized = false;
+    panel.classList.remove('is-minimized');
+    panel.classList.toggle('mobile-open');
+}
+
+function renderSidebarDynamic() {
+    const nav = document.getElementById('sidebar-dynamic-nav');
+    if (!nav) return;
+
+    const secciones = obtenerSeccionesPrincipales();
+    const secPrincipales = secciones.filter(s => s.id !== 'market');
+    const marketSec = secciones.find(s => s.id === 'market');
+    const marketFams = obtenerFamiliasDinamicas();
+
+    let html = `
+        <button type="button" class="sidebar-link ${activeView === 'home' ? 'active' : ''}" onclick="volverAInicio()">
+            <ion-icon name="home-outline"></ion-icon>
+            <span>Inicio</span>
+        </button>
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'Todas' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarSeccion('Todas')">
+            <ion-icon name="grid-outline"></ion-icon>
+            <span>Todo el catálogo</span>
+        </button>
+    `;
+
+    html += `<div class="sidebar-group-title">Categorías</div>`;
+    html += secPrincipales.map(s => `
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === s.id ? 'active' : ''}" onclick="entrarSeccion('${s.id}')">
+            <ion-icon name="${s.icon}"></ion-icon>
+            <span>${s.label}</span>
+            <small class="sidebar-count">${s.items.length}</small>
+        </button>
+    `).join('');
+
+    html += `<div class="sidebar-group-title">Market</div>`;
+    html += `
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'market' && activeFamily === 'Todas' ? 'active' : ''}" onclick="entrarSeccion('market')">
+            <ion-icon name="storefront-outline"></ion-icon>
+            <span>Todo Market</span>
+            <small class="sidebar-count">${marketSec ? marketSec.items.length : 0}</small>
+        </button>
+    `;
+    if (marketFams.length > 0) {
+        html += marketFams.map(f => `
+            <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'market' && activeFamily === f.id ? 'active' : ''}" onclick="entrarCategoria('${f.id}')">
+                <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
+                <span>${f.label}</span>
+                <small class="sidebar-count">${f.items.length}</small>
+            </button>
+        `).join('');
+    }
+
+    nav.innerHTML = html;
+}
+
+function renderCategoryCards() {
+    const grid = document.getElementById('category-cards-grid');
+    if (!grid) return;
+
+    const secciones = obtenerSeccionesPrincipales();
+    grid.innerHTML = secciones.map(s => `
+        <button type="button" class="category-photo-card" onclick="entrarSeccion('${s.id}')">
+            <div class="cat-card-media">
+                <img src="${s.foto}" alt="${s.label}" width="400" height="400" loading="eager" decoding="async" class="cat-card-img">
+            </div>
+            <div class="cat-card-info">
+                <strong>${s.label}</strong>
+            </div>
+        </button>
+    `).join('');
+}
+
+let activeBannerIdx = 0;
+let bannerAutoplayTimer = null;
+
+function iniciarAutoplayBanners() {
+    if (bannerAutoplayTimer) {
+        clearInterval(bannerAutoplayTimer);
+        bannerAutoplayTimer = null;
+    }
+    const container = document.getElementById('banners-carousel');
+    if (!container) return;
+    const slides = container.querySelectorAll('.market-banner-slide');
+    if (slides.length <= 1) return;
+
+    bannerAutoplayTimer = setInterval(() => {
+        if (typeof estaTiendaBloqueada === 'function' && estaTiendaBloqueada()) return;
+        if (typeof activeView !== 'undefined' && activeView !== 'home') return;
+        moverBanner(1, true);
+    }, 5000);
+}
+
+function irABanner(idx, desdeAutoplay = false) {
+    const container = document.getElementById('banners-carousel');
+    if (!container) return;
+    const slides = container.querySelectorAll('.market-banner-slide');
+    if (!slides.length) return;
+    activeBannerIdx = ((idx % slides.length) + slides.length) % slides.length;
+    container.scrollTo({ left: slides[activeBannerIdx].offsetLeft, behavior: 'smooth' });
+    actualizarDotsBanner();
+    if (!desdeAutoplay) iniciarAutoplayBanners();
+}
+
+function moverBanner(delta, desdeAutoplay = false) {
+    irABanner(activeBannerIdx + delta, desdeAutoplay);
+}
+
+function actualizarDotsBanner() {
+    const dots = document.querySelectorAll('#banners-dots .market-banner-dot');
+    dots.forEach((d, i) => d.classList.toggle('active', i === activeBannerIdx));
+}
+
+function renderBanners() {
+    const container = document.getElementById('banners-carousel');
+    const dotsContainer = document.getElementById('banners-dots');
+    if (!container) return;
+
+    const fallbackBanners = [
+        {
+            id: 'b-tiempo',
+            titulo: 'Te devolvemos tu tiempo',
+            subtitulo: 'Frutas, verduras y almacén elegidos cada mañana, directo en tu casa.',
+            badge: 'Huerta Urbana Market',
+            imagen: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Frutas, verduras y almacén frescos en Huerta Urbana',
+            familia: 'Verduras'
+        },
+        {
+            id: 'b-envio',
+            titulo: `Envío gratis desde $${envioGratisDesdeConfig.toLocaleString('es-AR')}`,
+            subtitulo: 'Armá tu compra semanal de huerta y market sin pagar envío.',
+            badge: 'Beneficio',
+            imagen: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Frutas frescas seleccionadas para envío gratis',
+            familia: 'Frutas'
+        },
+        {
+            id: 'b-referidos',
+            titulo: 'Invitá a un amigo: 10% para él y $5.000 para vos',
+            subtitulo: 'Compartí tu código personal desde Mi cuenta y sumá crédito.',
+            badge: 'Referidos',
+            imagen: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Verduras frescas y productos de almacén',
+            familia: 'Todas'
+        },
+        {
+            id: 'b-entregas',
+            titulo: 'Entregas en Pilar y barrios cerrados: elegí día y horario',
+            subtitulo: 'Seleccioná el turno que mejor se adapte a tu rutina al finalizar.',
+            badge: 'Entregas',
+            imagen: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&q=80&w=1200',
+            alt: 'Cajón de frutas y verduras listo para entregar',
+            familia: 'Todas'
+        }
+    ];
+
+    const lista = (bannersCatalogo && bannersCatalogo.length > 0) ? bannersCatalogo : fallbackBanners;
+    activeBannerIdx = 0;
+
+    container.innerHTML = lista.map((b, idx) => {
+        if (b.imagen) {
+            const imgUrl = optimizarUrlFoto(b.imagen, 1200);
+            const tituloBanner = b.titulo || 'Te devolvemos tu tiempo';
+            const subBanner = b.subtitulo || 'Frutas, verduras y almacén elegidos para vos.';
+            const badgeBanner = b.badge || 'Huerta Urbana Market';
+            const inner = `
+                <img src="${imgUrl}" alt="${b.alt || tituloBanner}" width="1200" height="320" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
+                <div class="market-banner-overlay">
+                    <span class="market-banner-badge">${badgeBanner}</span>
+                    ${idx === 0 ? `<h1 class="market-banner-hero-title">${tituloBanner}</h1>` : `<strong class="market-banner-hero-title">${tituloBanner}</strong>`}
+                    <p class="market-banner-sub">${subBanner}</p>
+                </div>
+            `;
+            if (b.enlace) {
+                return `<a href="${b.enlace}" target="_blank" rel="noopener noreferrer" class="market-banner-slide market-banner-slide--photo">${inner}</a>`;
+            }
+            if (b.familia) {
+                return `<button type="button" class="market-banner-slide market-banner-slide--photo" onclick="entrarCategoria('${b.familia}')">${inner}</button>`;
+            }
+            return `<div class="market-banner-slide market-banner-slide--photo">${inner}</div>`;
+        }
+        return `
+            <button type="button" class="market-banner-slide market-banner-slide--${b.tema || 'verde'}" onclick="entrarCategoria('${b.familia || 'Todas'}')">
+                <div class="market-banner-content-left">
+                    <span class="market-banner-badge">${b.badge || 'Destacado'}</span>
+                    ${idx === 0 ? `<h1 class="market-banner-hero-title">${b.titulo}</h1>` : `<strong class="market-banner-hero-title">${b.titulo}</strong>`}
+                    <span class="market-banner-sub">${b.subtitulo}</span>
+                </div>
+            </button>
+        `;
+    }).join('');
+
+    if (dotsContainer) {
+        dotsContainer.innerHTML = lista.length > 1
+            ? lista.map((_, idx) => `<button type="button" class="market-banner-dot ${idx === 0 ? 'active' : ''}" onclick="irABanner(${idx})" aria-label="Ir al banner ${idx + 1}"></button>`).join('')
+            : '';
+    }
+
+    container.onscroll = () => {
+        const w = container.clientWidth || 1;
+        const nuevoIdx = Math.round(container.scrollLeft / w);
+        if (nuevoIdx !== activeBannerIdx) {
+            activeBannerIdx = nuevoIdx;
+            actualizarDotsBanner();
+        }
+    };
+
+    iniciarAutoplayBanners();
+}
+
+let offersAutoplayTimer = null;
+let offersAutoplayPaused = false;
+let destacadosIdsCache = [];
+
+function iniciarAutoplayOfertas() {
+    if (offersAutoplayTimer) {
+        clearInterval(offersAutoplayTimer);
+        offersAutoplayTimer = null;
+    }
+    const grid = document.getElementById('home-offers-grid');
+    if (!grid) return;
+
+    if (grid.dataset && !grid.dataset.hoverBound) {
+        grid.dataset.hoverBound = '1';
+        grid.addEventListener?.('mouseenter', () => { offersAutoplayPaused = true; });
+        grid.addEventListener?.('mouseleave', () => { offersAutoplayPaused = false; });
+        grid.addEventListener?.('touchstart', () => { offersAutoplayPaused = true; }, { passive: true });
+        grid.addEventListener?.('touchend', () => { offersAutoplayPaused = false; }, { passive: true });
+    }
+
+    offersAutoplayTimer = setInterval(() => {
+        if (offersAutoplayPaused) return;
+        if (typeof estaTiendaBloqueada === 'function' && estaTiendaBloqueada()) return;
+        if (typeof activeView !== 'undefined' && activeView !== 'home') return;
+        const maxScroll = (grid.scrollWidth || 0) - (grid.clientWidth || 0);
+        if (maxScroll <= 10) return;
+        if (grid.scrollLeft >= maxScroll - 8) {
+            grid.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+            grid.scrollBy({ left: 210, behavior: 'smooth' });
+        }
+    }, 3500);
+}
+
+function renderOffersRow() {
+    const section = document.getElementById('home-offers-section');
+    const grid = document.getElementById('home-offers-grid');
+    const titleEl = document.getElementById('home-offers-title');
+    if (!section || !grid) return;
+
+    const conStock = obtenerTodosLosProductos().filter(p => p.disponible === null || p.disponible > 0);
+    const ofertas = conStock.filter(p => Boolean(p.rebaja) || (p.precio_anterior > p.price && p.price > 0));
+
+    let items = ofertas;
+    let esOfertas = true;
+
+    if (items.length === 0) {
+        esOfertas = false;
+        if (destacadosIdsCache.length === 0 && conStock.length > 0) {
+            const copia = [...conStock];
+            for (let i = copia.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copia[i], copia[j]] = [copia[j], copia[i]];
+            }
+            destacadosIdsCache = copia.slice(0, 10).map(p => p.id);
+        }
+        items = destacadosIdsCache
+            .map(id => conStock.find(p => p.id === id))
+            .filter(Boolean);
+    }
+
+    if (items.length === 0) {
+        section.style.display = 'none';
+        grid.innerHTML = '';
         return;
     }
 
-    // Filtrar subcategoría dentro de Market si aplica
-    if (activeCategory === 'market') {
-        if (activeMarketSubcategory && activeMarketSubcategory !== 'Todos') {
-            prods = prods.filter(p => (p.subcategoria || 'Almacén') === activeMarketSubcategory);
-        }
-        if (prods.length === 0) {
-            container.innerHTML = `<p class="empty-msg" style="padding:30px 20px;text-align:center;grid-column: 1 / -1;">No hay productos disponibles en <strong>${activeMarketSubcategory}</strong> por el momento.</p>`;
-            return;
-        }
+    if (titleEl) {
+        titleEl.innerHTML = esOfertas
+            ? '<ion-icon name="pricetag-outline"></ion-icon> Ofertas'
+            : '<ion-icon name="sparkles-outline"></ion-icon> Destacados';
     }
 
-    container.innerHTML = prods.map(prod => {
-        const cartItem = cart[prod.id] || { qty: 0 };
-        return `
-            <div class="product-item">
-                <div class="product-details">
-                    <h4>${prod.name}</h4>
-                    <span>$${Math.floor(prod.price).toLocaleString('es-AR')} / ${ (prod.unit || prod.unidad || 'kg').toLowerCase() === 'unidad' ? '' : (prod.unit || prod.unidad || 'kg') }</span>
-                </div>
-                <div class="qty-control">
-                    <button type="button" class="qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${activeCategory}')"><ion-icon name="remove-outline"></ion-icon></button>
-                    <span class="qty-val" id="qty-prod-${prod.id}">${cartItem.qty}</span>
-                    <button type="button" class="qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${activeCategory}')"><ion-icon name="add-outline"></ion-icon></button>
+    section.style.display = 'block';
+    grid.innerHTML = items.map(renderCardProducto).join('');
+    iniciarAutoplayOfertas();
+}
+
+function renderFamilyChips() {
+    const container = document.getElementById('family-chips-container');
+    if (!container) return;
+    const stickyWrap = container.parentElement;
+
+    if (activeSection !== 'market') {
+        if (stickyWrap) stickyWrap.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    if (stickyWrap) stickyWrap.style.display = '';
+    const familias = obtenerFamiliasDinamicas();
+    const visibles = [{ id: 'Todas', label: 'Todo Market' }, ...familias];
+    if (activeFamily !== 'Todas' && !familias.some(f => f.id === activeFamily)) {
+        activeFamily = 'Todas';
+    }
+
+    container.innerHTML = visibles.map(f => `
+        <button
+            type="button"
+            class="family-chip ${activeFamily === f.id ? 'active' : ''}"
+            data-family="${f.id}"
+            onclick="switchFamily('${f.id}')"
+            role="tab"
+            aria-selected="${activeFamily === f.id}"
+        >
+            <ion-icon name="${iconoDeFamilia(f.id)}"></ion-icon>
+            <span>${f.label}</span>
+        </button>
+    `).join('');
+}
+
+function switchFamily(fam) {
+    mostrarVistaCategoria(fam, true, 'market');
+}
+
+function renderCardProducto(prod) {
+    const cartItem = cart[prod.id] || { qty: 0 };
+    const qty = cartItem.qty || 0;
+    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
+    const unitLower = (prod.unit || 'kg').toLowerCase();
+    const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
+        ? '/kg'
+        : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+
+    const { emoji, bg } = emojiYColorProducto(prod);
+
+    const mediaHtml = prod.foto
+        ? `<img src="${prod.foto}" alt="${prod.name}" width="400" height="400" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="market-card-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+           <div class="market-card-placeholder market-card-placeholder--emoji" style="display:none; background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`
+        : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`;
+
+    const qtyDisplay = formatearCantidadConUnidad(qty, prod);
+    const esKgCard = esProductoPorKg(prod);
+    const minusCardLabel = esKgCard ? 'Quitar ½ kg' : 'Quitar uno';
+    const plusCardLabel = esKgCard ? 'Sumar ½ kg' : 'Sumar uno';
+    const estCardHtml = `<div class="market-card-est ${esKgCard && qty > 0 ? '' : 'is-empty'}">${esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;'}</div>`;
+
+    const controlHtml = sinStock
+        ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
+        : (qty > 0
+            ? `<div class="market-qty-pill">
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusCardLabel}" title="${minusCardLabel}">−</button>
+                    <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
+               </div>`
+            : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+</button>`);
+
+    const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
+    const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
+    const offerBadge = (tieneRebaja && pctRebaja > 0)
+        ? `<span class="offer-badge-pct">-${pctRebaja}%</span>`
+        : '';
+    const oldPriceHtml = tieneRebaja
+        ? `<del class="offer-old-price">$${Math.floor(prod.precio_anterior).toLocaleString('es-AR')}</del>`
+        : '';
+
+    const descText = String(prod.descripcion || '').trim();
+    const descEsc = descText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const descHtml = descText
+        ? `<p class="market-card-desc" title="${descEsc}">${descEsc}</p>`
+        : '';
+
+    return `
+        <article class="market-product-card" data-product-id="${prod.id}">
+            <div class="market-card-media" onclick="abrirDetalleProducto('${prod.id}')" style="cursor:pointer;">
+                ${mediaHtml}
+                ${offerBadge}
+            </div>
+            <div class="market-card-body">
+                <h4 class="market-card-title" onclick="abrirDetalleProducto('${prod.id}')" style="cursor:pointer;">${prod.name}</h4>
+                ${descHtml}
+                <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
+                <div class="market-card-footer">
+                    <div class="market-card-price">
+                        <div class="market-card-price-main">
+                            ${oldPriceHtml}
+                            <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
+                        </div>
+                        ${estCardHtml}
+                    </div>
+                    <div class="market-card-action">
+                        ${controlHtml}
+                    </div>
                 </div>
             </div>
+        </article>
+    `;
+}
+
+function renderCustomProducts() {
+    const container = document.getElementById('custom-products-container');
+    if (!container) return;
+
+    const all = obtenerTodosLosProductos();
+    if (all.length === 0) {
+        container.innerHTML = '<p class="empty-msg" style="padding:30px 20px;text-align:center;">Cargando productos...</p>';
+        return;
+    }
+
+    const q = normalizarTextoCatalogo(catalogSearchTerm);
+    let filtrados = all;
+
+    if (!q && activeSection && activeSection !== 'Todas') {
+        filtrados = filtrados.filter(p => p.categoria === activeSection);
+    }
+
+    if (!q && activeSection === 'market' && activeFamily && activeFamily !== 'Todas') {
+        filtrados = filtrados.filter(p => p.familia === activeFamily);
+    }
+
+    if (q) {
+        filtrados = filtrados.filter(p => {
+            const hay = normalizarTextoCatalogo([p.name, p.rawName, p.marca, p.variedad, p.familia, p.subtituloTipo, p.codigo_ean].join(' '));
+            return hay.includes(q);
+        });
+    }
+
+    const secObj = SECCIONES_PRINCIPALES.find(s => s.id === activeSection);
+    const titleEl = document.getElementById('active-category-title');
+    const countEl = document.getElementById('active-category-count');
+    if (titleEl) {
+        if (q) {
+            titleEl.textContent = `Resultados para "${catalogSearchTerm.trim()}"`;
+        } else if (activeSection === 'market') {
+            titleEl.textContent = activeFamily === 'Todas' ? 'Market' : `Market · ${activeFamily}`;
+        } else if (secObj) {
+            titleEl.textContent = secObj.label;
+        } else {
+            titleEl.textContent = 'Todos los productos';
+        }
+    }
+    if (countEl) {
+        countEl.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'producto' : 'productos'}`;
+    }
+
+    if (filtrados.length === 0) {
+        container.innerHTML = `<p class="empty-msg" style="padding:36px 20px;text-align:center;">No encontramos productos${q ? ` para "<strong>${catalogSearchTerm}</strong>"` : ''}.</p>`;
+        return;
+    }
+
+    if (!q && activeSection === 'market' && activeFamily === 'Todas') {
+        const familiasDinamicas = obtenerFamiliasDinamicas();
+        const htmlPorFamilia = familiasDinamicas.map(famObj => {
+            const items = filtrados.filter(p => p.familia === famObj.id);
+            if (items.length === 0) return '';
+            return `
+                <div class="family-section" id="familia-${normalizarIdProducto(famObj.id)}">
+                    <div class="family-section-header">
+                        <h3><ion-icon name="${iconoDeFamilia(famObj.id)}"></ion-icon> ${famObj.label}</h3>
+                        <span class="family-section-count">${items.length}</span>
+                    </div>
+                    <div class="market-products-grid">
+                        ${items.map(renderCardProducto).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        container.innerHTML = htmlPorFamilia;
+    } else if (!q && activeSection === 'Todas') {
+        const htmlPorSeccion = obtenerSeccionesPrincipales().map(sec => {
+            const items = filtrados.filter(p => p.categoria === sec.id);
+            if (items.length === 0) return '';
+            return `
+                <div class="family-section" id="seccion-${sec.id}">
+                    <div class="family-section-header">
+                        <h3><ion-icon name="${sec.icon}"></ion-icon> ${sec.label}</h3>
+                        <span class="family-section-count">${items.length}</span>
+                    </div>
+                    <div class="market-products-grid">
+                        ${items.map(renderCardProducto).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        container.innerHTML = htmlPorSeccion;
+    } else {
+        container.innerHTML = `
+            <div class="market-products-grid">
+                ${filtrados.map(renderCardProducto).join('')}
+            </div>
         `;
-    }).join('');
+    }
 }
 
 function updateComboQty(id, delta) {
     if (estaTiendaBloqueada()) return;
     const combo = PRODUCTS.combos.find(c => c.id === id);
+    if (!combo) return;
     if (!cart[id]) {
         cart[id] = { ...combo, qty: 0, type: 'combo' };
     }
@@ -1274,7 +2818,8 @@ function updateComboQty(id, delta) {
     cart[id].qty += delta;
     if (cart[id].qty < 0) cart[id].qty = 0;
 
-    document.getElementById(`qty-combo-${id}`).innerText = cart[id].qty;
+    const elCombo = document.getElementById(`qty-combo-${id}`);
+    if (elCombo) elCombo.innerText = cart[id].qty;
     if (cart[id].qty === 0) delete cart[id];
 
     updateSummary();
@@ -1283,37 +2828,56 @@ function updateComboQty(id, delta) {
 function updateCustomQty(id, delta, category) {
     if (estaTiendaBloqueada()) return;
     if (category === 'extras') category = 'market';
-    const prod = PRODUCTS.individual[category]?.find(p => p.id === id);
+    const prod = buscarProductoCatalogo(id, 'custom');
     if (!prod) return;
+
+    if ((!(prod.price > 0) || prod.sin_stock === true) && delta > 0) {
+        mostrarAviso('Este producto todavía no está disponible');
+        return;
+    }
+
+    if (prod.disponible !== null && prod.disponible <= 0 && delta > 0) {
+        mostrarAviso('No hay más unidades disponibles');
+        return;
+    }
+
     if (!cart[id]) {
         cart[id] = { ...prod, qty: 0, type: 'custom' };
     }
 
-    const currentQty = cart[id].qty;
+    const currentQty = cart[id].qty || 0;
     const step = prod.step;
     const min = prod.min;
 
     if (delta > 0) {
-        if (currentQty === 0) {
-            cart[id].qty = min;
-        } else {
-            cart[id].qty += step;
+        let nextQty = (currentQty === 0) ? min : Math.round((currentQty + step) * 100) / 100;
+        if (prod.disponible !== null && nextQty > prod.disponible) {
+            if (currentQty >= prod.disponible) {
+                mostrarAviso('No hay más unidades disponibles');
+                return;
+            }
+            nextQty = prod.disponible;
         }
+        cart[id].qty = nextQty;
     } else {
         if (currentQty <= min) {
             cart[id].qty = 0;
         } else {
-            cart[id].qty -= step;
+            cart[id].qty = Math.max(0, Math.round((currentQty - step) * 100) / 100);
         }
     }
 
-    document.getElementById(`qty-prod-${id}`).innerText = cart[id].qty;
-    if (cart[id].qty === 0) delete cart[id];
+    if (cart[id].qty <= 0) delete cart[id];
 
+    renderOffersRow();
+    renderCustomProducts();
     updateSummary();
 }
 
 function updateSummary() {
+    if (Object.keys(cart).length === 0) {
+        upsellMostradoEnCompra = false;
+    }
     try {
         sessionStorage.setItem('huerta_cart', JSON.stringify(cart));
     } catch (e) {}
@@ -1339,29 +2903,35 @@ function updateSummary() {
             const unitLabel = item.unit || item.unidad || 'kg';
             const displayQty = item.qty === 0.5 ? '1/2' : item.qty;
             let itemText;
-            if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
+            if (esProductoPorKg(item)) {
+                itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+            } else if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
                 itemText = `${displayQty} ${pluralizar(item.qty, item.name)}`;
-            } else if (unitLabel.toLowerCase().includes('kg') || unitLabel.toLowerCase().includes('kilo')) {
-                const uKilo = item.qty <= 1 ? 'kilo' : 'kilos';
-                itemText = `${displayQty} ${uKilo} ${item.name}`;
             } else {
                 itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
             }
-            const subtotalText = `$${Math.floor(subtotal).toLocaleString('es-AR')}`;
+            const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+            const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
+            const { emoji, bg } = emojiYColorProducto(item);
+            const mediaHtml = item.foto
+                ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
+                : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
             itemsHtml += `
-                <div class="summary-item">
-                    <span>${itemText}</span>
-                    <span>${subtotalText}</span>
+                <div class="summary-item summary-item--v2">
+                    <div class="summary-item-v2-left">
+                        ${mediaHtml}
+                        <span class="summary-item-v2-name">${itemText}</span>
+                    </div>
+                    <strong class="summary-item-v2-sub">${subtotalText}</strong>
                 </div>
             `;
         });
     }
 
-    // Calcular descuento por cupón
-    let descuentoCupon = 0;
-    if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-        descuentoCupon = Math.floor(total * cuponAplicado.valor / 100);
+    const { descuentoCupon, actualDescuentoCredito, costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+
+    if (descuentoCupon > 0 && cuponAplicado) {
         itemsHtml += `
             <div class="summary-item discount-item" style="color: #22c55e; font-weight: 600;">
                 <span>Descuento (${cuponAplicado.codigo})</span>
@@ -1370,12 +2940,7 @@ function updateSummary() {
         `;
     }
 
-    // Calcular descuento por crédito v5.5 (sobre el subtotal después de cupón)
-    const subtotalPostCupon = total - descuentoCupon;
-    let actualDescuentoCredito = 0;
-    
-    if (creditoAplicado > 0) {
-        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
+    if (actualDescuentoCredito > 0) {
         itemsHtml += `
             <div class="summary-item discount-item" style="color: #22c55e; font-weight: 600;">
                 <span>Créditos aplicados</span>
@@ -1384,11 +2949,44 @@ function updateSummary() {
         `;
     }
 
+    if (total > 0) {
+        itemsHtml += `
+            <div class="summary-item">
+                <span>Envío</span>
+                <span>${costoEnvio === 0 ? '<strong class="shipping-free-green">$0 · Envío GRATIS</strong>' : '$' + costoEnvio.toLocaleString('es-AR')}</span>
+            </div>
+        `;
+    }
+
     summaryItems.innerHTML = itemsHtml;
 
-    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito);
+    const tieneKg = carritoTienePorKg(cart);
     summaryTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
+    const summaryTotalLabel = document.getElementById('summary-total-label');
+    if (summaryTotalLabel) summaryTotalLabel.textContent = tieneKg ? 'Total estimado:' : 'Total:';
+    const pesoBox = document.getElementById('checkout-peso-estimado-box');
+    if (pesoBox) pesoBox.style.display = tieneKg ? 'flex' : 'none';
     headerTotal.innerText = `$${totalFinal.toLocaleString('es-AR')}`;
+
+    const v2Subtotal = document.getElementById('checkout-v2-subtotal-val');
+    if (v2Subtotal) v2Subtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
+    const v2Shipping = document.getElementById('checkout-v2-shipping-val');
+    if (v2Shipping) {
+        if (total === 0) {
+            v2Shipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
+            if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
+        } else if (costoEnvio === 0) {
+            v2Shipping.textContent = 'Envío GRATIS';
+            if (v2Shipping.classList) v2Shipping.classList.add('shipping-free-green');
+        } else {
+            v2Shipping.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
+        }
+    }
+    const v2MobTotalLabel = document.getElementById('checkout-v2-mobile-total-label');
+    if (v2MobTotalLabel) v2MobTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
+    const v2MobTotal = document.getElementById('checkout-v2-mobile-total');
+    if (v2MobTotal) v2MobTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
 
     // Actualizar montos en las tarjetas del selector de pago
     const payOnlineAmountEl = document.getElementById('pay-online-amount');
@@ -1441,15 +3039,173 @@ function updateSummary() {
     const headerMsg = document.getElementById('shipping-header-msg');
 
     const montoStr = `$${MIN_PURCHASE.toLocaleString('es-AR')}`;
+    const montoEnvioGratisStr = `$${envioGratisDesdeConfig.toLocaleString('es-AR')}`;
+
+    if (total >= envioGratisDesdeConfig) {
+        if (headerMsg) {
+            headerMsg.textContent = 'Envío GRATIS';
+            headerMsg.className = 'shipping-header-msg status-green shipping-free-green';
+        }
+    } else {
+        if (headerMsg) {
+            headerMsg.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
+            headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
+        }
+    }
+
+    const summaryShippingInfo = document.getElementById('summary-shipping-info');
+    if (summaryShippingInfo) {
+        if (total >= envioGratisDesdeConfig) {
+            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> <strong class="shipping-free-green">Envío GRATIS</strong>`;
+        } else {
+            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde <span id="envio-gratis-monto">${montoEnvioGratisStr}</span>)`;
+        }
+    }
+
+    // Globito de carrito en barra superior + panel flotante derecho + burbuja mobile
+    const headerBadge = document.getElementById('header-cart-badge');
+    if (headerBadge) {
+        if (cartEntries.length > 0) {
+            headerBadge.textContent = String(cartEntries.length);
+            headerBadge.style.display = 'inline-flex';
+        } else {
+            headerBadge.style.display = 'none';
+        }
+    }
+
+    const floatingItemsEl = document.getElementById('floating-cart-items');
+    const floatingBadge = document.getElementById('floating-cart-count-badge');
+    const floatingTotalEl = document.getElementById('floating-cart-total');
+    const floatingBtn = document.getElementById('floating-cart-checkout-btn');
+    const progressMinText = document.getElementById('progress-min-text');
+    const progressMinFill = document.getElementById('progress-min-fill');
+    const progressFreeText = document.getElementById('progress-free-text');
+    const progressFreeFill = document.getElementById('progress-free-fill');
+
+    if (floatingBadge) floatingBadge.textContent = String(cartEntries.length);
+    const floatingTotalLabel = document.getElementById('floating-cart-total-label');
+    if (floatingTotalLabel) floatingTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
+    if (floatingTotalEl) floatingTotalEl.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+    const floatingShippingEl = document.getElementById('floating-cart-shipping-val');
+    if (floatingShippingEl) {
+        if (total === 0) {
+            floatingShippingEl.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
+            floatingShippingEl.classList.remove('shipping-free-green');
+        } else if (costoEnvio === 0) {
+            floatingShippingEl.textContent = 'Envío GRATIS';
+            floatingShippingEl.classList.add('shipping-free-green');
+        } else {
+            floatingShippingEl.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            floatingShippingEl.classList.remove('shipping-free-green');
+        }
+    }
+
+    if (floatingItemsEl) {
+        if (cartEntries.length === 0) {
+            floatingItemsEl.innerHTML = '<p class="floating-cart-empty">Todavía no agregaste productos.</p>';
+        } else {
+            floatingItemsEl.innerHTML = cartEntries.map(item => {
+                const qtyDisp = formatearCantidadConUnidad(item.qty, item);
+                const esKgFloat = esProductoPorKg(item);
+                const minusFloatLabel = esKgFloat ? 'Quitar ½ kg' : 'Quitar';
+                const plusFloatLabel = esKgFloat ? 'Sumar ½ kg' : 'Sumar';
+                const sub = Math.floor(item.price * item.qty);
+                const subPrefix = esKgFloat ? '≈ ' : '';
+                return `
+                    <div class="floating-cart-item">
+                        <div class="floating-cart-item-info">
+                            <strong>${item.name}</strong>
+                            <span>${subPrefix}$${sub.toLocaleString('es-AR')}</span>
+                        </div>
+                        <div class="floating-cart-item-ctrl">
+                            <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
+                            <span>${qtyDisp}</span>
+                            <button type="button" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    const btnFullCart = document.getElementById('btn-floating-full-cart');
+    const fullCartLabel = document.getElementById('floating-full-cart-label');
+    if (btnFullCart) {
+        btnFullCart.style.display = cartEntries.length > 0 ? 'inline-flex' : 'none';
+    }
+    if (fullCartLabel) {
+        const n = cartEntries.length;
+        fullCartLabel.textContent = `Ver pedido completo (${n} ${n === 1 ? 'producto' : 'productos'})`;
+    }
+
+    const pctMin = Math.min(100, Math.round((total / MIN_PURCHASE) * 100));
+    if (progressMinFill) progressMinFill.style.width = `${pctMin}%`;
+    if (progressMinText) {
+        progressMinText.textContent = total >= MIN_PURCHASE
+            ? `Mínimo alcanzado ($${MIN_PURCHASE.toLocaleString('es-AR')}) ✓`
+            : `Te faltan $${Math.ceil(MIN_PURCHASE - total).toLocaleString('es-AR')} para el mínimo`;
+    }
+
+    const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
+    if (progressFreeFill) progressFreeFill.style.width = `${pctFree}%`;
+    if (progressFreeText) {
+        if (total >= envioGratisDesdeConfig) {
+            progressFreeText.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        } else {
+            progressFreeText.textContent = `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+        }
+    }
+
+    if (floatingBtn) {
+        floatingBtn.disabled = cartEntries.length === 0 || total < MIN_PURCHASE;
+    }
+
+    // Burbuja flotante en celular (390 px)
+    const mobileBubble = document.getElementById('mobile-cart-bubble');
+    const mobileBubbleCount = document.getElementById('mobile-bubble-count');
+    const mobileBubbleEst = document.getElementById('mobile-bubble-est');
+    const mobileBubbleTotal = document.getElementById('mobile-bubble-total');
+    const mobileBubbleShipping = document.getElementById('mobile-bubble-shipping');
+    const mobileBubbleFullBtn = document.getElementById('mobile-bubble-full-btn');
+    if (mobileBubble) {
+        if (estaTiendaBloqueada() || activeView === 'checkout') {
+            mobileBubble.style.display = 'none';
+        } else {
+            mobileBubble.style.display = 'inline-flex';
+            if (mobileBubbleCount) mobileBubbleCount.textContent = String(cartEntries.length);
+            if (mobileBubbleEst) mobileBubbleEst.style.display = (cartEntries.length > 0 && tieneKg) ? 'inline-block' : 'none';
+            if (mobileBubbleTotal) mobileBubbleTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+            if (mobileBubbleFullBtn) {
+                if (cartEntries.length > 0) {
+                    const n = cartEntries.length;
+                    mobileBubbleFullBtn.style.display = 'inline-flex';
+                    mobileBubbleFullBtn.textContent = `Ver pedido completo (${n} ${n === 1 ? 'producto' : 'productos'})`;
+                } else {
+                    mobileBubbleFullBtn.style.display = 'none';
+                }
+            }
+            if (mobileBubbleShipping) {
+                if (total === 0) {
+                    mobileBubbleShipping.style.display = 'none';
+                    mobileBubbleShipping.textContent = '';
+                    mobileBubbleShipping.classList.remove('is-free');
+                } else if (total >= envioGratisDesdeConfig) {
+                    mobileBubbleShipping.style.display = 'inline-flex';
+                    mobileBubbleShipping.textContent = 'Envío GRATIS';
+                    mobileBubbleShipping.classList.add('is-free');
+                } else {
+                    mobileBubbleShipping.style.display = 'inline-flex';
+                    mobileBubbleShipping.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')}`;
+                    mobileBubbleShipping.classList.remove('is-free');
+                }
+            }
+        }
+    }
 
     if (total >= MIN_PURCHASE) {
-        // Estado: Éxito con monto
-        if (headerMsg) headerMsg.textContent = '¡Envío GRATIS!';
-        
         const spanMinima = document.getElementById('compra-minima-monto');
         if (spanMinima) spanMinima.textContent = 'ALCANZADO';
 
-        if (headerMsg) headerMsg.className = 'shipping-header-msg status-green';
         if (minMsg) {
             minMsg.style.color = '#27ae60';
             minMsg.innerHTML = 'Compra mínima: <span id="compra-minima-monto">ALCANZADO</span>';
@@ -1464,13 +3220,9 @@ function updateSummary() {
             submitBtn.classList.add('btn-disabled');
         }
     } else {
-        // Estado: Pendiente de monto
-        if (headerMsg) headerMsg.textContent = 'Envío gratis a partir de ' + montoStr;
-        
         const spanMinima = document.getElementById('compra-minima-monto');
         if (spanMinima) spanMinima.textContent = montoStr;
 
-        if (headerMsg) headerMsg.className = 'shipping-header-msg status-red';
         if (minMsg) {
             minMsg.style.color = '#e74c3c';
             const faltante = Math.ceil(MIN_PURCHASE - total);
@@ -1483,6 +3235,11 @@ function updateSummary() {
     }
 
     actualizarTextoBotonFinalizar();
+    const v2MobSubmit = document.getElementById('checkout-v2-mobile-submit');
+    if (v2MobSubmit && submitBtn) {
+        v2MobSubmit.disabled = Boolean(submitBtn.disabled);
+        if (v2MobSubmit.classList) v2MobSubmit.classList.toggle('btn-disabled', Boolean(submitBtn.disabled));
+    }
 }
 
 async function handleOrderSubmit(e) {
@@ -1641,12 +3398,30 @@ async function processOrder(form) {
     console.log("Método de pago detectado:", metodoPago);
 
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
-    const totalNum = parseFloat(formData.get("total"));
-    const cuponDescuentoMonto = (cuponAplicado && cuponAplicado.tipo === 'porcentaje') 
-        ? Math.floor(baseTotal * cuponAplicado.valor / 100) 
-        : 0;
+    const { descuentoCupon, costoEnvio, totalFinal } = calcularTotalesCarrito(baseTotal);
+    const idToken = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb() : '';
+
+    // Armar detalle_json: Market incluye EAN + nombre completo + cantidad + precio; Huerta igual que hoy
+    const detalleJson = Object.values(cart).map(item => {
+        const esMarket = item.categoria === 'market' || item.seccion === 'market' || !!item.codigo_ean;
+        const nombreCompleto = item.rawName || item.name;
+        const out = {
+            id: esMarket ? (item.codigo_ean || item.rawId || item.id) : (item.rawId || item.id),
+            producto: nombreCompleto,
+            nombre: nombreCompleto,
+            cantidad: item.qty,
+            precio: item.price,
+            unidad: item.unit || 'kg'
+        };
+        if (esMarket && item.codigo_ean) {
+            out.codigo_ean = item.codigo_ean;
+        }
+        return out;
+    });
 
     const orderData = {
+        "accion": "crearPedidoWeb",
+        "id_token": idToken,
         "numero_pedido": formData.get("numero_pedido"),
         "fecha": formData.get("fecha"),
         "nombre": nombre,
@@ -1659,43 +3434,69 @@ async function processOrder(form) {
         "metodo_pago": metodoPago,
         "producto": formData.get("producto"),
         "cantidad": formData.get("cantidad"),
-        "total": totalNum,
+        "costo_envio": costoEnvio,
+        "total": totalFinal,
         "cupon": cuponAplicado ? cuponAplicado.codigo : '',
-        "cupon_codigo": cupon_codigo,           // campo U: solo cupones de bienvenida (ej: BIENVENIDO10)
-        "cupon_descuento": cuponDescuentoMonto,
+        "cupon_codigo": cupon_codigo,
+        "cupon_descuento": descuentoCupon,
         "uid": window.userUID || '',
-        "credito_usado": credito_usado, // v5.6
-        "codigo_referido_usado": codigo_referido_usado, // campo V: solo códigos HU-XXXX
-        "descuento": cuponDescuentoMonto,
-        "acepto_tc_publicidad": 'SI', // columna AA - siempre SI al confirmar pedido
-        "estado": formData.get("estado"),
+        "credito_usado": credito_usado,
+        "codigo_referido_usado": codigo_referido_usado,
+        "descuento": descuentoCupon,
+        "acepto_tyc": "SI",
+        "acepto_publicidad": "SI",
         "observaciones": formData.get("observaciones") || 'Sin observaciones',
         "fecha_entrega": formData.get("fecha_entrega"),
         "ficha_entrega": formData.get("ficha_entrega"),
-        "external_reference": formData.get("numero_pedido"),
-        "notification_url": "https://hook.us2.make.com/uwcvtbynbitqnxvm5ekx75by8jyuljxr"
+        "detalle_json": detalleJson
     };
 
-    console.log("Enviando pedido a Make:", orderData);
+    if (metodoPago === METODO_PAGO_ONLINE) {
+        orderData.web_url = (typeof window !== 'undefined' && window.location && window.location.origin)
+            ? window.location.origin
+            : '';
+    }
+
+    const errBox = document.getElementById('online-payment-error-box');
+    if (errBox) errBox.style.display = 'none';
+
+    console.log("Enviando pedido a crearPedidoWeb:", orderData);
 
     try {
-        const WEBHOOK_MAKE_URL = "https://hook.us2.make.com/elknbrsvv3n54pb2cm25loxuokw3j4ca";
-
-        const response = await fetch(WEBHOOK_MAKE_URL, {
+        const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify(orderData)
         });
 
         if (!response.ok) {
-            throw new Error(`Error en el servidor de Make (HTTP ${response.status})`);
+            throw new Error(`Error en el servidor (HTTP ${response.status})`);
         }
 
-        // Si es pago al recibir: muestra cartel de confirmación sin buscar link ni depender del body
+        const resData = await response.json();
+
+        if (!resData || !resData.ok) {
+            if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
+                const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
+                alert(`No hay stock suficiente para:\n${detalleFalt}`);
+                await cargarPrecios(true);
+                return;
+            }
+            throw new Error((resData && resData.error) || 'No se pudo registrar el pedido.');
+        }
+
+        const totalConfirmado = (resData.total !== undefined && resData.total !== null) ? Number(resData.total) + costoEnvio : totalFinal;
+        const numeroConfirmado = resData.numero_pedido || numeroPedido;
+
+        // Si es pago al recibir: muestra cartel de confirmación
         if (metodoPago === METODO_PAGO_AL_RECIBIR) {
+            if (typeof window.cargarMiCuenta === 'function' && window.obtenerIdTokenWeb) {
+                // Refrescar saldo/referidos en segundo plano
+                window.cargarMiCuenta({ displayName: nombre, email: formData.get("email") || '' }).catch(() => {});
+            }
             mostrarConfirmacionAlRecibir({
-                numeroPedido,
-                totalNum,
+                numeroPedido: numeroConfirmado,
+                totalNum: totalConfirmado,
                 diaSeleccionado,
                 horarioSeleccionado,
                 direccion,
@@ -1705,21 +3506,8 @@ async function processOrder(form) {
             return;
         }
 
-        // Flujo ONLINE (Mercado Pago): queda EXACTAMENTE como hoy
-        const textResponse = await response.text();
-        console.log("Respuesta de Make:", textResponse);
-
-        let data = {};
-        try {
-            data = JSON.parse(textResponse) || {};
-        } catch (e) {
-            console.warn("Respuesta de webhook no es JSON válido. Intentando parsear como texto.");
-            if (textResponse && textResponse.trim().startsWith('http')) {
-                data = { url: textResponse.trim() };
-            }
-        }
-
-        const mpUrl = data.url || data.init_point;
+        // Flujo ONLINE (Mercado Pago)
+        const mpUrl = resData.url || resData.init_point;
         const esMpValido = mpUrl && typeof mpUrl === 'string' && (
             mpUrl.startsWith('https://www.mercadopago.com') ||
             mpUrl.startsWith('https://mercadopago.com') ||
@@ -1728,16 +3516,30 @@ async function processOrder(form) {
         );
 
         if (esMpValido) {
+            try {
+                localStorage.setItem(MP_RETRY_STORAGE_KEY, JSON.stringify({
+                    numeroPedido: numeroConfirmado,
+                    initPoint: mpUrl,
+                    total: totalConfirmado,
+                    tienePorKg: carritoTienePorKg(cart),
+                    createdAt: Date.now()
+                }));
+            } catch (e) {}
+            if (submitBtn) submitBtn.innerText = 'Te llevamos a Mercado Pago...';
             window.location.href = mpUrl;
             return;
         } else {
-            console.error("Error: URL de pago no encontrada o inválida en la respuesta", data);
-            alert("Hubo un error al generar el link de pago. Por favor intentá de nuevo o contactanos por WhatsApp al 11 6177-1376");
+            console.warn("crearPedidoWeb registró el pedido pero no devolvió init_point de Mercado Pago:", resData);
+            mostrarErrorPagoOnline('No pudimos iniciar el pago con Mercado Pago. Podés probar de nuevo o elegir "Pagar al recibir".');
             return;
         }
     } catch (error) {
         console.error('Error al enviar el pedido:', error);
-        alert('Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+        if (metodoPago === METODO_PAGO_ONLINE) {
+            mostrarErrorPagoOnline(error?.message || 'Hubo un problema al conectar con Mercado Pago. Podés reintentar o elegir "Pagar al recibir".');
+        } else {
+            alert(error?.message || 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+        }
     } finally {
         orderSubmitting = false;
         if (submitBtn) {
@@ -1784,6 +3586,14 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
 
     // Detalle de productos con cantidades
     const items = Object.values(cartSnapshot && Object.keys(cartSnapshot).length > 0 ? cartSnapshot : cart);
+    const qtyEl = document.getElementById('success-order-qty');
+    const countEl = document.getElementById('success-products-count');
+    const detailsEl = document.getElementById('success-products-details');
+    if (qtyEl) qtyEl.textContent = `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`;
+    if (countEl) countEl.textContent = String(items.length);
+    if (detailsEl && 'open' in detailsEl) detailsEl.open = false;
+    const successPesoNote = document.getElementById('success-peso-note');
+    if (successPesoNote) successPesoNote.style.display = items.some(esProductoPorKg) ? 'block' : 'none';
     let productsListHtml = '';
     const productosTextoList = [];
 
@@ -1800,7 +3610,8 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
             itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
         }
         let subtotal = (item.unit === 'g') ? (item.price / 1000) * item.qty : item.price * item.qty;
-        const subtotalStr = `$${Math.floor(subtotal).toLocaleString('es-AR')}`;
+        const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+        const subtotalStr = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
         productsListHtml += `
             <div class="success-product-row">
@@ -1828,7 +3639,7 @@ ${textoProductos}
 
 Por favor confírmenme la recepción. ¡Muchas gracias!`;
 
-        waBtn.href = `https://wa.me/5491161771376?text=${encodeURIComponent(mensajeWa)}`;
+        waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(mensajeWa)}`;
     }
 
     const orderForm = document.getElementById('order-form');
@@ -1869,6 +3680,191 @@ function formatearEntregaParaResumen(diaStr, horarioStr) {
     return diaStr + (horarioStr ? ` · ${horarioStr}` : '');
 }
 
+let upsellMostradoEnCompra = false;
+let pendingUpsellOrigen = 'floating';
+let upsellItemsActuales = [];
+
+let upsellPoolCandidatos = [];
+const upsellFotosRotas = new Set();
+
+function esFotoValidaUpsell(url) {
+    const u = String(url || '').trim();
+    if (!u || /^(null|undefined|none|false|#|-)$/i.test(u)) return false;
+    return /^(https?:\/\/|img\/|\.\/img\/|data:image\/)/i.test(u);
+}
+
+function obtenerProductosUpsell() {
+    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0 && esFotoValidaUpsell(p.foto) && !upsellFotosRotas.has(p.id));
+    if (disponibles.length === 0) {
+        upsellPoolCandidatos = [];
+        return [];
+    }
+
+    const mezclar = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    };
+
+    const rebajas = mezclar(disponibles.filter(p => Boolean(p.rebaja) || (p.precio_anterior > p.price)));
+    const esImpulso = (p) => {
+        const fam = normalizarTextoCatalogo(p.familia || '');
+        const cat = normalizarTextoCatalogo(p.categoria || '');
+        return fam === 'snacks' || fam === 'galletitas' || fam === 'bebidas' || cat === 'frutas' || fam === 'frutas';
+    };
+
+    const idsUsados = new Set(rebajas.map(p => p.id));
+    const impulso = disponibles
+        .filter(p => !idsUsados.has(p.id) && esImpulso(p))
+        .sort((a, b) => a.price - b.price);
+    const topImpulso = mezclar(impulso.slice(0, 24));
+    topImpulso.forEach(p => idsUsados.add(p.id));
+
+    const otros = mezclar(
+        disponibles
+            .filter(p => !idsUsados.has(p.id))
+            .sort((a, b) => a.price - b.price)
+            .slice(0, 20)
+    );
+
+    upsellPoolCandidatos = [...rebajas, ...topImpulso, ...otros];
+    return upsellPoolCandidatos.slice(0, 12);
+}
+
+function reemplazarUpsellRoto(prodId) {
+    if (prodId) upsellFotosRotas.add(prodId);
+    const mostrados = new Set(upsellItemsActuales.filter(p => p.id !== prodId).map(p => p.id));
+    const reemplazo = upsellPoolCandidatos.find(p => !upsellFotosRotas.has(p.id) && !mostrados.has(p.id) && !cart[p.id]);
+    upsellItemsActuales = upsellItemsActuales.filter(p => p.id !== prodId);
+    if (reemplazo && upsellItemsActuales.length < 12) {
+        upsellItemsActuales.push(reemplazo);
+    }
+    if (upsellItemsActuales.length === 0) {
+        continuarDesdeUpsell();
+        return;
+    }
+    renderUpsellGrid();
+}
+
+function actualizarResumenUpsell() {
+    const subtotalEl = document.getElementById('upsell-subtotal-val');
+    const msgEl = document.getElementById('upsell-shipping-msg');
+    const barEl = document.getElementById('upsell-progress-bar');
+    const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+
+    if (subtotalEl) subtotalEl.textContent = `$${Math.floor(baseTotal).toLocaleString('es-AR')}`;
+
+    const envioGratisDesde = typeof envioGratisDesdeConfig === 'number' ? envioGratisDesdeConfig : ENVIO_GRATIS_DESDE;
+    const pct = Math.min(100, Math.round((baseTotal / Math.max(1, envioGratisDesde)) * 100));
+    if (barEl) barEl.style.width = `${pct}%`;
+
+    if (msgEl) {
+        if (baseTotal >= envioGratisDesde) {
+            msgEl.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        } else {
+            const falta = Math.ceil(envioGratisDesde - baseTotal);
+            msgEl.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} · Te faltan $${falta.toLocaleString('es-AR')} para envío gratis`;
+        }
+    }
+}
+
+function renderUpsellGrid() {
+    const grid = document.getElementById('upsell-products-grid');
+    if (!grid) return;
+
+    const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1366;
+    const maxVisible = vw <= 900 ? 6 : (vw <= 1100 ? 8 : 12);
+    const itemsVisibles = upsellItemsActuales.slice(0, maxVisible);
+
+    grid.innerHTML = itemsVisibles.map(prod => {
+        const qty = cart[prod.id]?.qty || 0;
+        const unitLower = (prod.unit || 'kg').toLowerCase();
+        const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : '';
+        const mediaHtml = `<img src="${prod.foto}" alt="${prod.name}" width="240" height="240" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="reemplazarUpsellRoto('${prod.id}')">`;
+
+        const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
+        const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
+        const badgeHtml = (tieneRebaja && pctRebaja > 0) ? `<span class="offer-badge-pct">-${pctRebaja}%</span>` : '';
+
+        const qtyDisp = formatearCantidadConUnidad(qty, prod);
+        const esKgUp = esProductoPorKg(prod);
+        const minusUpLabel = esKgUp ? `Quitar ½ kg de ${prod.name}` : `Quitar ${prod.name}`;
+        const plusUpLabel = esKgUp ? `Sumar ½ kg de ${prod.name}` : `Sumar ${prod.name}`;
+        const actionHtml = qty > 0
+            ? `<div class="upsell-qty-control" role="group" aria-label="Cantidad de ${prod.name}">
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusUpLabel}" title="${minusUpLabel}">−</button>
+                    <span class="upsell-qty-val">${qtyDisp}</span>
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusUpLabel}" title="${plusUpLabel}">+</button>
+               </div>`
+            : `<button type="button" class="upsell-mini-add" onclick="agregarDesdeUpsell('${prod.id}', '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`;
+
+        return `
+            <article class="upsell-mini-card ${qty > 0 ? 'upsell-mini-card--added' : ''}">
+                <div class="upsell-mini-media">
+                    ${mediaHtml}
+                    ${badgeHtml}
+                </div>
+                <div class="upsell-mini-body">
+                    <h4 class="upsell-mini-title">${prod.name}</h4>
+                    <div class="upsell-mini-price-row">
+                        <strong class="upsell-mini-price">$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}</strong>
+                    </div>
+                    <div class="upsell-mini-action-row">
+                        ${actionHtml}
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function abrirModalUpsell(origen) {
+    const modal = document.getElementById('upsell-modal');
+    if (!modal) return false;
+
+    const candidatos = obtenerProductosUpsell();
+    if (candidatos.length === 0) return false;
+
+    upsellMostradoEnCompra = true;
+    pendingUpsellOrigen = origen || 'floating';
+    upsellItemsActuales = candidatos;
+
+    const cartModal = document.getElementById('cart-modal');
+    if (cartModal) cartModal.style.display = 'none';
+
+    renderUpsellGrid();
+    actualizarResumenUpsell();
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    return true;
+}
+
+function actualizarCantidadUpsell(id, delta, category) {
+    updateCustomQty(id, delta, category);
+    renderUpsellGrid();
+    actualizarResumenUpsell();
+}
+
+function agregarDesdeUpsell(id, category) {
+    actualizarCantidadUpsell(id, 1, category);
+}
+
+function cerrarUpsellModal() {
+    const modal = document.getElementById('upsell-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+function continuarDesdeUpsell() {
+    const modal = document.getElementById('upsell-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+    continuarAlCheckout(pendingUpsellOrigen);
+}
+
 function abrirEleccionPago(origen) {
     if (estaTiendaBloqueada()) return;
     const totalItems = Object.keys(cart).length;
@@ -1904,35 +3900,34 @@ function abrirEleccionPago(origen) {
         return;
     }
 
-    // Con PAGO_ONLINE_HABILITADO = false: NO aparece la pantalla de elegir pago;
-    // se abre directo el formulario con metodo_pago = METODO_PAGO_AL_RECIBIR
-    if (!PAGO_ONLINE_HABILITADO) {
+    if (origen !== 'form' && !upsellMostradoEnCompra) {
+        if (abrirModalUpsell(origen)) {
+            return;
+        }
+    }
+
+    continuarAlCheckout(origen);
+}
+
+function continuarAlCheckout(origen) {
+    const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
+
+    // Si pago online NO está habilitado: directo al formulario con pago al recibir
+    if (!esPagoOnlineHabilitado()) {
         seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
         const cartModal = document.getElementById('cart-modal');
         if (cartModal) {
             cartModal.style.display = 'none';
         }
         document.body.style.overflow = 'auto';
-        const formSection = document.getElementById('formulario') || document.getElementById('order-form');
-        if (formSection) {
-            formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        mostrarPantallaCheckout();
         return;
     }
 
-    // Si PAGO_ONLINE_HABILITADO = true, comportamiento idéntico al original
-    let descuentoCupon = 0;
-    if (cuponAplicado && cuponAplicado.tipo === 'porcentaje') {
-        descuentoCupon = Math.floor(baseTotal * cuponAplicado.valor / 100);
-    }
-    const subtotalPostCupon = baseTotal - descuentoCupon;
-    let actualDescuentoCredito = 0;
-    if (creditoAplicado > 0) {
-        actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
-    }
-    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito);
+    // Si pago online está habilitado: abrir pantalla de elección o mostrar opciones en checkout
+    const { totalFinal } = calcularTotalesCarrito(baseTotal);
 
-    const fmtTotal = `${totalFinal.toLocaleString('es-AR')}`;
+    const fmtTotal = `$${totalFinal.toLocaleString('es-AR')}`;
     const choiceOnlineEl = document.getElementById('choice-online-amount');
     const choiceDeliveryEl = document.getElementById('choice-delivery-amount');
     if (choiceOnlineEl) choiceOnlineEl.textContent = fmtTotal;
@@ -1945,10 +3940,150 @@ function abrirEleccionPago(origen) {
     }
 
     const choiceModal = document.getElementById('payment-choice-modal');
-    if (choiceModal) {
+    if (choiceModal && origen !== 'form') {
         choiceModal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
+    } else {
+        mostrarPantallaCheckout();
     }
+}
+
+function actualizarVisibilidadPagoOnline() {
+    const habilitado = esPagoOnlineHabilitado();
+    const optionsBox = document.getElementById('checkout-payment-options');
+    if (optionsBox) {
+        optionsBox.style.display = habilitado ? 'grid' : 'none';
+    }
+    if (!habilitado && metodoPagoSeleccionado === METODO_PAGO_ONLINE) {
+        metodoPagoSeleccionado = METODO_PAGO_AL_RECIBIR;
+    }
+    const step3Title = document.getElementById('how-step-3-title');
+    if (step3Title) {
+        step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir';
+    }
+    actualizarBannerPagoElegido();
+}
+
+function mostrarErrorPagoOnline(msg) {
+    const errBox = document.getElementById('online-payment-error-box');
+    const errMsg = document.getElementById('online-payment-error-msg');
+    if (errMsg) errMsg.textContent = msg;
+    if (errBox) {
+        errBox.style.display = 'flex';
+        errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+        alert(msg);
+    }
+}
+
+function cambiarAPagarAlRecibir() {
+    seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
+    const errBox = document.getElementById('online-payment-error-box');
+    if (errBox) errBox.style.display = 'none';
+}
+
+function obtenerRetryMercadoPagoValido() {
+    try {
+        const raw = localStorage.getItem(MP_RETRY_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.initPoint || !parsed.createdAt) return null;
+        if ((Date.now() - Number(parsed.createdAt)) > MP_RETRY_TTL_MS) {
+            localStorage.removeItem(MP_RETRY_STORAGE_KEY);
+            return null;
+        }
+        return parsed;
+    } catch (e) {
+        return null;
+    }
+}
+
+function reintentarPagoMercadoPago() {
+    const retry = obtenerRetryMercadoPagoValido();
+    if (retry && retry.initPoint) {
+        window.location.href = retry.initPoint;
+    } else {
+        cerrarModalRetornoMP();
+    }
+}
+
+function cerrarModalRetornoMP() {
+    const modal = document.getElementById('mp-return-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+    try {
+        const url = new URL(window.location.href);
+        ['pago', 'status', 'collection_status', 'collection_id', 'payment_id', 'preference_id', 'external_reference', 'pedido', 'numero_pedido', 'merchant_order_id', 'payment_type', 'site_id', 'processing_mode', 'merchant_account_id'].forEach(k => url.searchParams.delete(k));
+        window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+}
+
+function manejarRetornoMercadoPago() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const estadoRaw = (params.get('pago') || params.get('status') || params.get('collection_status') || '').toLowerCase().trim();
+        if (!estadoRaw) return;
+
+        const modal = document.getElementById('mp-return-modal');
+        const iconWrap = document.getElementById('mp-return-icon-wrap');
+        const iconEl = document.getElementById('mp-return-icon');
+        const titleEl = document.getElementById('mp-return-title');
+        const msgEl = document.getElementById('mp-return-message');
+        const retryBtn = document.getElementById('mp-retry-btn');
+        const waBtn = document.getElementById('mp-whatsapp-btn');
+        if (!modal || !titleEl || !msgEl) return;
+
+        const retry = obtenerRetryMercadoPagoValido();
+        const pedidoNum = params.get('external_reference') || params.get('pedido') || params.get('numero_pedido') || retry?.numeroPedido || '';
+        const pedidoLabel = pedidoNum ? `#${pedidoNum}` : '';
+
+        const mpPesoNote = document.getElementById('mp-return-peso-note');
+        const tieneKgMp = Boolean(retry?.tienePorKg || carritoTienePorKg(cart));
+
+        if (['approved', 'exito', 'success', 'ok'].includes(estadoRaw)) {
+            cart = {};
+            try { localStorage.removeItem(MP_RETRY_STORAGE_KEY); } catch (e) {}
+            updateSummary();
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-success';
+            if (iconEl) iconEl.setAttribute('name', 'checkmark-circle');
+            titleEl.textContent = '¡Pago recibido!';
+            msgEl.textContent = `¡Pago recibido! Tu pedido ${pedidoLabel} está confirmado (puede tardar unos minutos en figurar como pagado)`.replace(/\s+/g, ' ').trim();
+            if (mpPesoNote) mpPesoNote.style.display = tieneKgMp ? 'block' : 'none';
+            if (retryBtn) retryBtn.style.display = 'none';
+            if (waBtn) waBtn.style.display = 'none';
+        } else if (['pending', 'in_process', 'pendiente'].includes(estadoRaw)) {
+            cart = {};
+            updateSummary();
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-pending';
+            if (iconEl) iconEl.setAttribute('name', 'time-outline');
+            titleEl.textContent = 'Tu pago está pendiente';
+            msgEl.textContent = pedidoLabel
+                ? `Tu pago está pendiente para el pedido ${pedidoLabel}. Te avisamos apenas se acredite.`
+                : 'Tu pago está pendiente. Te avisamos apenas se acredite.';
+            if (mpPesoNote) mpPesoNote.style.display = 'none';
+            if (retryBtn) retryBtn.style.display = 'none';
+            if (waBtn) {
+                waBtn.style.display = 'inline-flex';
+                waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(`Hola! Hice un pago con Mercado Pago y quedó pendiente (${pedidoLabel || 'sin número'}).`)}`;
+            }
+        } else {
+            if (iconWrap) iconWrap.className = 'mp-return-icon-wrap is-error';
+            if (iconEl) iconEl.setAttribute('name', 'alert-circle-outline');
+            titleEl.textContent = 'El pago no se completó';
+            msgEl.textContent = pedidoLabel
+                ? `El pago no se completó para el pedido ${pedidoLabel}. Podés reintentarlo o escribirnos por WhatsApp.`
+                : 'El pago no se completó. Podés reintentarlo o escribirnos por WhatsApp.';
+            if (mpPesoNote) mpPesoNote.style.display = 'none';
+            if (retryBtn) retryBtn.style.display = (retry && retry.initPoint) ? 'inline-flex' : 'none';
+            if (waBtn) {
+                waBtn.style.display = 'inline-flex';
+                waBtn.href = `https://wa.me/${obtenerWhatsappNegocio()}?text=${encodeURIComponent(`Hola! Tuve un problema con el pago online de mi pedido ${pedidoLabel}.`)}`;
+            }
+        }
+
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    } catch (e) {}
 }
 
 function cerrarEleccionPago(volverAlCarrito = true) {
@@ -1967,10 +4102,7 @@ function cerrarEleccionPago(volverAlCarrito = true) {
 function seleccionarYContinuar(metodo) {
     seleccionarMetodoPago(metodo);
     cerrarEleccionPago(false);
-    const formSection = document.getElementById('formulario') || document.getElementById('order-form');
-    if (formSection) {
-        formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    mostrarPantallaCheckout();
 }
 
 function seleccionarMetodoPago(metodo) {
@@ -1999,13 +4131,16 @@ function actualizarBannerPagoElegido() {
     const btnChange = document.getElementById('btn-change-payment');
     const labelElegida = document.querySelector('.selected-payment-label');
 
-    if (!PAGO_ONLINE_HABILITADO) {
-        if (bannerName) bannerName.textContent = 'Pago contra entrega:';
-        if (bannerSub) bannerSub.textContent = 'pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.';
+    const inAppHint = document.getElementById('online-inapp-hint');
+
+    if (!esPagoOnlineHabilitado()) {
+        if (bannerName) bannerName.textContent = 'Pagar al recibir:';
+        if (bannerSub) bannerSub.textContent = 'Pagás al recibir con QR, transferencia, débito o crédito.';
         if (bannerIcon) bannerIcon.setAttribute('name', 'wallet-outline');
         if (btnChange) btnChange.style.display = 'none';
         if (labelElegida) labelElegida.style.display = 'none';
-        if (policyText) policyText.innerHTML = '<strong>Pago al recibir:</strong> pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.';
+        if (inAppHint) inAppHint.style.display = 'none';
+        if (policyText) policyText.innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final se calcula con el peso real de los productos.';
         if (policyIcon) policyIcon.setAttribute('name', 'wallet-outline');
         actualizarTextoBotonFinalizar();
         return;
@@ -2013,19 +4148,24 @@ function actualizarBannerPagoElegido() {
 
     if (btnChange) btnChange.style.display = '';
     if (labelElegida) labelElegida.style.display = '';
+    if (inAppHint) {
+        inAppHint.style.display = (metodoPagoSeleccionado === METODO_PAGO_ONLINE && esNavegadorInternoMP()) ? 'flex' : 'none';
+    }
 
     if (metodoPagoSeleccionado === METODO_PAGO_ONLINE) {
-        if (bannerName) bannerName.textContent = 'Pago online (Mercado Pago)';
+        if (bannerName) bannerName.textContent = 'Pagar online con Mercado Pago';
         if (bannerSub) bannerSub.textContent = 'Pagás ahora de forma segura con Mercado Pago';
         if (bannerIcon) bannerIcon.setAttribute('name', 'card-outline');
         if (policyText) policyText.textContent = 'Pagás ahora de forma segura con Mercado Pago';
         if (policyIcon) policyIcon.setAttribute('name', 'shield-checkmark-outline');
     } else {
-        if (bannerName) bannerName.textContent = 'Pago contra entrega (al recibir tu pedido)';
-        if (bannerSub) bannerSub.textContent = 'QR, transferencia, débito o crédito (no se acepta efectivo)';
+        if (bannerName) bannerName.textContent = 'Pagar al recibir';
+        if (bannerSub) bannerSub.textContent = 'Pagás al recibir con QR, transferencia, débito o crédito';
         if (bannerIcon) bannerIcon.setAttribute('name', 'wallet-outline');
-        if (policyText) policyText.innerHTML = '<strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.';
+        if (policyText) policyText.innerHTML = '<strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final puede variar levemente según el peso real de los productos.';
         if (policyIcon) policyIcon.setAttribute('name', 'wallet-outline');
+        const errBox = document.getElementById('online-payment-error-box');
+        if (errBox) errBox.style.display = 'none';
     }
 
     actualizarTextoBotonFinalizar();
@@ -2035,7 +4175,9 @@ function actualizarTextoBotonFinalizar() {
     const submitBtn = document.getElementById('submit-btn');
     if (!submitBtn) return;
     if (orderSubmitting) {
-        submitBtn.innerText = 'Enviando...';
+        submitBtn.innerText = metodoPagoSeleccionado === METODO_PAGO_ONLINE
+            ? 'Te llevamos a Mercado Pago...'
+            : 'Enviando...';
         return;
     }
     if (metodoPagoSeleccionado === METODO_PAGO_ONLINE) {
@@ -2052,9 +4194,11 @@ function closeModal() {
     const orderForm = document.getElementById('order-form');
     if (orderForm) orderForm.reset();
     renderCombos();
+    renderOffersRow();
     renderCustomProducts();
     updateSummary();
     window.location.hash = '';
+    volverAInicio();
 }
 
 function showComboDetails(id) {
@@ -2094,6 +4238,60 @@ function showComboDetails(id) {
     };
 
     document.getElementById('combo-modal').style.display = 'flex';
+}
+
+function abrirDetalleProducto(id) {
+    const prod = buscarProductoCatalogo(id, 'custom');
+    if (!prod) return;
+    const modal = document.getElementById('product-detail-modal');
+    if (!modal) return;
+    const imgWrap = document.getElementById('pd-media');
+    const titleEl = document.getElementById('pd-title');
+    const subEl = document.getElementById('pd-sub');
+    const descEl = document.getElementById('pd-desc');
+    const priceEl = document.getElementById('pd-price');
+    const addBtn = document.getElementById('pd-add-btn');
+
+    const { emoji, bg } = emojiYColorProducto(prod);
+    if (imgWrap) {
+        imgWrap.innerHTML = prod.foto
+            ? `<img src="${prod.foto}" alt="${prod.name}" width="320" height="320" referrerpolicy="no-referrer" class="pd-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="pd-emoji" style="display:none; background:${bg};">${emoji}</div>`
+            : `<div class="pd-emoji" style="background:${bg};">${emoji}</div>`;
+    }
+    if (titleEl) titleEl.textContent = prod.name;
+    if (subEl) subEl.textContent = prod.subtituloTipo || prod.familia || '';
+    if (descEl) {
+        const d = String(prod.descripcion || '').trim();
+        descEl.textContent = d;
+        descEl.style.display = d ? 'block' : 'none';
+    }
+    const unitLower = (prod.unit || 'kg').toLowerCase();
+    const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
+    if (priceEl) priceEl.textContent = prod.price > 0 ? `$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}` : 'Próximamente';
+    if (addBtn) {
+        if (sinStock) {
+            addBtn.disabled = true;
+            addBtn.textContent = 'Próximamente';
+            addBtn.onclick = null;
+        } else {
+            addBtn.disabled = false;
+            addBtn.textContent = '+ Agregar al carrito';
+            addBtn.onclick = () => {
+                updateCustomQty(prod.id, 1, prod.categoria);
+                cerrarDetalleProducto();
+            };
+        }
+    }
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarDetalleProducto() {
+    const modal = document.getElementById('product-detail-modal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
 }
 
 function closeComboModal() {

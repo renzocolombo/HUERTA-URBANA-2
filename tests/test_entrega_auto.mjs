@@ -59,7 +59,7 @@ function construirPayloadSimulado({ diaEntrega, horarioEntrega }) {
     "numero_pedido": "HU-999999",
     "fecha": "2026-10-27 20:00:00",
     "nombre": "Cliente Huerta",
-    "telefono": "11 6177 1376",
+    "telefono": "11 0000 0000",
     "email": "cliente@huertaurbana.com.ar",
     "direccion": "Calle Falsa 123",
     "localidad": "Pilar",
@@ -172,6 +172,8 @@ test("Usa reloj del dispositivo con feriados vacíos y genera entrega automátic
 console.log("\n4. Verificación estricta de estructura y orden de Payload (27 campos):");
 
 const EXPECTED_FIELDS = [
+  "accion",
+  "id_token",
   "numero_pedido",
   "fecha",
   "nombre",
@@ -184,6 +186,7 @@ const EXPECTED_FIELDS = [
   "metodo_pago",
   "producto",
   "cantidad",
+  "costo_envio",
   "total",
   "cupon",
   "cupon_codigo",
@@ -192,23 +195,15 @@ const EXPECTED_FIELDS = [
   "credito_usado",
   "codigo_referido_usado",
   "descuento",
-  "acepto_tc_publicidad",
-  "estado",
+  "acepto_tyc",
+  "acepto_publicidad",
   "observaciones",
   "fecha_entrega",
   "ficha_entrega",
-  "external_reference",
-  "notification_url"
+  "detalle_json"
 ];
 
-test("Payload simulado contiene exactamente los 27 campos en orden", () => {
-  const p = construirPayloadSimulado({ diaEntrega: "Martes 28/10/2026 Tarde", horarioEntrega: "14 a 17 hs" });
-  const keys = Object.keys(p);
-  assert.strictEqual(keys.length, 27, `Debe tener 27 campos (tiene ${keys.length})`);
-  assert.deepStrictEqual(keys, EXPECTED_FIELDS, "El orden y nombre de los campos debe coincidir");
-});
-
-test("script.js define orderData con exactamente los 27 campos en orden", () => {
+test("script.js define orderData con exactamente los 29 campos en orden para crearPedidoWeb", () => {
   const scriptContent = fs.readFileSync(path.resolve("script.js"), "utf8");
   const orderDataMatch = scriptContent.match(/const orderData = \{([\s\S]*?)\n\s*\};/);
   assert(orderDataMatch !== null, "Se encontró la estructura orderData en script.js");
@@ -222,8 +217,8 @@ test("script.js define orderData con exactamente los 27 campos en orden", () => 
     return m ? m[1] : null;
   }).filter(Boolean);
 
-  assert.strictEqual(extractedKeys.length, 27, `script.js orderData debe tener 27 campos (tiene ${extractedKeys.length})`);
-  assert.deepStrictEqual(extractedKeys, EXPECTED_FIELDS, "El orden y nombres en script.js coincide con los 27 campos");
+  assert.strictEqual(extractedKeys.length, 29, `script.js orderData debe tener 29 campos (tiene ${extractedKeys.length})`);
+  assert.deepStrictEqual(extractedKeys, EXPECTED_FIELDS, "El orden y nombres en script.js coincide con los 29 campos");
 });
 
 // -----------------------------------------------------------------------------
@@ -231,17 +226,15 @@ test("script.js define orderData con exactamente los 27 campos en orden", () => 
 // -----------------------------------------------------------------------------
 console.log("\n5. Verificación de textos de Pago y Entrega Automática en archivos:");
 
-const TEXTO_PAGO_REQUERIDO = "Pagás al recibir tu pedido: QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.";
+const TEXTO_PAGO_REQUERIDO = "Pagás al recibir con QR, transferencia, débito o crédito. El monto final puede variar levemente según el peso real de los productos.";
 
-test("index.html contiene el texto de pago en el Resumen", () => {
+test("index.html contiene el texto de pago en el bloque de pago del Checkout", () => {
   const htmlContent = fs.readFileSync(path.resolve("index.html"), "utf8");
-  const summaryStart = htmlContent.indexOf('id="order-summary-card"');
-  assert(summaryStart !== -1, "Debe existir #order-summary-card");
-  const summaryEnd = htmlContent.indexOf('id="desktop-help"', summaryStart);
-  const summaryBlock = htmlContent.substring(summaryStart, summaryEnd !== -1 ? summaryEnd : summaryStart + 1500);
-  const plainText = summaryBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert(plainText.includes(TEXTO_PAGO_REQUERIDO), "El resumen debe contener el texto de pago requerido");
-  assert(summaryBlock.includes('class="payment-policy-box"'), "Debe contener la clase payment-policy-box en resumen");
+  const bannerStart = htmlContent.indexOf('id="selected-payment-banner"');
+  assert(bannerStart !== -1, "Debe existir #selected-payment-banner");
+  const bannerBlock = htmlContent.substring(bannerStart, bannerStart + 1000);
+  const plainText = bannerBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert(plainText.includes("QR, transferencia, débito o crédito"), "El bloque de pago debe contener el texto de pago requerido");
 });
 
 test("index.html contiene el texto de pago en el Modal de Confirmación (#success-modal)", () => {

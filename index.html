@@ -13,7 +13,7 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://huertaurbana.com.ar">
     <meta property="og:title" content="Huerta Urbana | Frutas y Verduras Frescas a Domicilio en Pilar">
-    <meta property="og:description" content="Pedí tus frutas y verduras frescas. Entregas de lunes a sábado en todo el Partido de Pilar. Envío gratis a partir de $35.000.">
+    <meta property="og:description" content="Pedí tus frutas y verduras frescas. Entregas de lunes a sábado en todo el Partido de Pilar. Envío gratis a partir de $80.000.">
     <meta property="og:image" content="https://huertaurbana.com.ar/img/favicon.png">
 
     <!-- Twitter/X -->
@@ -23,6 +23,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
         rel="stylesheet">
@@ -49,6 +50,10 @@
           localStorage.removeItem('huerta_preview_unlocked_v2');
 
           var params = new URLSearchParams(window.location.search);
+          var temaParam = params.get('tema');
+          if (temaParam && temaParam.trim()) {
+            document.documentElement.setAttribute('data-tema', temaParam.trim().toLowerCase());
+          }
           var vistaParam = params.get('vista');
           if (vistaParam !== null) {
             var val = vistaParam.trim().toLowerCase();
@@ -56,9 +61,13 @@
               sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
             } else if (val === 'lock' || val === 'false' || val === '0' || val === 'cerrar') {
               sessionStorage.removeItem('huerta_vista_sesion');
+              localStorage.removeItem('huerta_vista_persistente');
             }
           }
-          if (sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
+          if (
+            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+            localStorage.getItem('huerta_vista_persistente') === 'huerta2026'
+          ) {
             document.documentElement.classList.add('preview-unlocked');
             document.documentElement.classList.remove('preview-locked');
           } else {
@@ -101,7 +110,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=66.0">
+    <link rel="stylesheet" href="style.css?v=106.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -170,6 +179,15 @@
                 <span>Avisame por WhatsApp</span>
             </a>
 
+            <div class="preview-access-wrap">
+                <button type="button" id="preview-access-toggle" class="preview-access-toggle" aria-expanded="false">¿Tenés código de acceso?</button>
+                <form id="preview-access-form" class="preview-access-form" style="display: none;" autocomplete="off">
+                    <input type="text" id="preview-access-input" class="preview-access-input" placeholder="Código" aria-label="Código de acceso" autocomplete="off">
+                    <button type="submit" class="preview-access-submit">Entrar</button>
+                </form>
+                <p id="preview-access-error" class="preview-access-error" style="display: none;" role="alert">Código incorrecto</p>
+            </div>
+
             <footer class="preview-footer">
                 <p>&copy; 2026 Huerta Urbana Market.</p>
             </footer>
@@ -213,34 +231,47 @@
         </div>
     </div>
 
-    <header id="header">
+    <header id="header" class="app-topbar">
         <div class="container header-container">
-            <!-- Izquierda: Logo + Slogan -->
+            <!-- Izquierda: Botón menú mobile + Logo + Slogan -->
             <div class="header-left">
-                <a href="#hero" class="logo">
+                <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Abrir menú de categorías" onclick="toggleSidebarMobile()">
+                    <ion-icon name="menu-outline"></ion-icon>
+                </button>
+                <a href="#hero" class="logo" onclick="volverAInicio(); return false;">
                     <ion-icon name="leaf" class="logo-icon"></ion-icon>
                     <div class="logo-text-wrapper">
-                        <span class="logo-main-text">HUERTA URBANA</span>
-                        <small class="logo-subtitle">Un compromiso familiar en cada entrega</small>
+                        <span class="logo-main-text">HUERTA URBANA <span class="logo-market-tag">MARKET</span></span>
+                        <small class="logo-subtitle">Te devolvemos tu tiempo</small>
                     </div>
                 </a>
             </div>
 
-            <!-- Centro: Menú de navegación (Desktop) -->
-            <nav class="header-nav-desktop">
-                <a href="#hero" class="nav-link">Inicio</a>
-                <a href="#combos-estandar" class="nav-link">Combos</a>
-                <a href="#personalizado" class="nav-link">Armar Pedido</a>
-                <a href="#formulario" class="nav-link">Finalizar</a>
-            </nav>
+            <!-- Centro: Buscador -->
+            <div class="topbar-search-wrap" role="search">
+                <input
+                    type="search"
+                    id="catalog-search-input"
+                    class="market-search-input"
+                    placeholder="Buscá frutas, verduras, bebidas, almacén..."
+                    autocomplete="off"
+                    aria-label="Buscar productos"
+                >
+                <button type="button" id="catalog-search-clear" class="market-search-clear" aria-label="Limpiar búsqueda" style="display: none;">
+                    <ion-icon name="close-circle"></ion-icon>
+                </button>
+                <button type="button" id="catalog-search-btn" class="market-search-submit" aria-label="Buscar">
+                    <ion-icon name="search-outline"></ion-icon>
+                </button>
+            </div>
 
-            <!-- Derecha: Bloque de información y acciones -->
+            <!-- Derecha: Total, Avatar Google, Créditos y Mi pedido -->
             <div class="header-right-panel" id="open-cart">
                 <div class="header-status-stack">
                     <div class="total-avatar-wrapper">
                         <span id="cart-total-header" class="grid-item-total">$0</span>
-                        
-                        <div id="user-profile" class="user-profile grid-item-avatar auth-placeholder">
+
+                        <div id="user-profile" class="user-profile grid-item-avatar auth-placeholder" title="Mi cuenta">
                             <img id="user-pic" src="" alt="Perfil" class="user-pic" style="display: none;">
                             <svg class="google-icon-svg" viewBox="0 0 48 48" width="24" height="24">
                                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
@@ -254,129 +285,302 @@
 
                     <span id="credito-referidos" class="credito-referidos grid-item-credits">$0 créditos de referidos</span>
 
-                    <button class="btn-ver-pedido grid-item-button" id="open-cart-btn">
-                        <span>Ver pedido</span>
-                        <ion-icon name="cart-outline"></ion-icon>
+                    <button type="button" class="btn-ver-pedido grid-item-button" id="open-cart-btn">
+                        <span>Mi pedido</span>
+                        <span class="btn-ver-pedido-icon-wrap">
+                            <ion-icon name="cart-outline"></ion-icon>
+                            <span id="header-cart-badge" class="header-cart-badge" style="display: none;">0</span>
+                        </span>
                     </button>
 
                     <span id="shipping-header-msg" class="shipping-header-msg grid-item-shipping"><span id="header-minima-label"></span><span id="header-minima-monto">Actualizando...</span></span>
                 </div>
             </div>
-
-            <!-- Espaciador eliminado y reemplazado por el panel derecho en el grid -->
         </div>
     </header>
 
-    <main>
-        <!-- Hero Section -->
-        <section id="hero" class="hero">
-            <div class="container hero-content">
-                <h1 class="fade-in">Frescura del campo <br><span>en tu mesa</span></h1>
-                <p class="fade-in delay-1">Seleccionamos las mejores frutas y verduras para vos. Pedidos personalizados
-                    y combos diseñados para tu hogar.</p>
-                <div class="hero-actions fade-in delay-2">
-                    <a href="#combos-estandar" class="btn btn-primary">Ver Combos</a>
-                    <a href="#personalizado" class="btn btn-secondary">Armar mi Pedido</a>
+    <main class="market-app-main">
+        <!-- App Shell: Sidebar dinámico + Contenido central + Carrito flotante derecho -->
+        <div id="app-shell" class="app-shell">
+            <div id="sidebar-overlay" class="sidebar-overlay" onclick="closeSidebarMobile()"></div>
+            <aside id="sidebar-menu" class="app-sidebar" aria-label="Categorías del mercado">
+                <div class="sidebar-header-mobile">
+                    <span>Categorías</span>
+                    <button type="button" class="sidebar-close-btn" onclick="closeSidebarMobile()" aria-label="Cerrar menú">
+                        <ion-icon name="close-outline"></ion-icon>
+                    </button>
                 </div>
-            </div>
-            <div class="hero-overlay"></div>
-        </section>
+                <nav id="sidebar-dynamic-nav" class="sidebar-dynamic-nav"></nav>
+            </aside>
 
-        <!-- Combos Estándar -->
-        <section id="combos-estandar" class="section">
-            <div class="container">
-                <div class="section-header">
-                    <h2>Combos Premium</h2>
-                    <p>Elegí la opción que mejor se adapte a tu necesidad.</p>
-                </div>
-                <div class="combos-grid" id="combos-container">
-                    <!-- Cards will be injected by JS -->
-                </div>
-            </div>
-        </section>
+            <div class="app-content-area">
+                <!-- Vista Inicio -->
+                <div id="home-view" class="home-view">
+                    <!-- Carrusel grande de banners (un banner por vez a todo el ancho, con "Te devolvemos tu tiempo" adentro) -->
+                    <section id="hero" class="market-banners-section" aria-label="Novedades y promociones">
+                        <div class="banners-carousel-outer">
+                            <div id="banners-carousel" class="market-banners-carousel"></div>
+                            <button type="button" class="banner-nav-btn banner-nav-btn--prev" onclick="moverBanner(-1)" aria-label="Banner anterior">
+                                <ion-icon name="chevron-back-outline"></ion-icon>
+                            </button>
+                            <button type="button" class="banner-nav-btn banner-nav-btn--next" onclick="moverBanner(1)" aria-label="Banner siguiente">
+                                <ion-icon name="chevron-forward-outline"></ion-icon>
+                            </button>
+                        </div>
+                        <div id="banners-dots" class="market-banners-dots"></div>
+                    </section>
 
-        <!-- Pedido Personalizado -->
-        <section id="personalizado" class="section section-alt">
-            <div class="container">
-                <div class="section-header">
-                    <h2>Armá tu Pedido</h2>
-                    <p>Seleccioná tus productos individuales con pesajes específicos.</p>
-                </div>
+                    <!-- Categorías dinámicas como tarjetas con foto + ícono -->
+                    <section class="home-categories-section" aria-label="Categorías">
+                        <div class="section-title-row">
+                            <h2>Explorá por categoría</h2>
+                            <button type="button" class="link-ver-todo" onclick="entrarCategoria('Todas')">Ver todo →</button>
+                        </div>
+                        <div id="category-cards-grid" class="category-cards-grid"></div>
+                    </section>
 
-                <!-- Sistema de Pestañas (Tabs) -->
-                <div class="tabs-container">
-                    <div class="tabs-header">
-                        <button class="tab-btn active" onclick="switchCategory('verduras')">Verduras</button>
-                        <button class="tab-btn" onclick="switchCategory('frutas')">Frutas</button>
-                        <button class="tab-btn" id="tab-market" onclick="switchCategory('market')">Market</button>
+                    <!-- Fila de Ofertas o Destacados (debajo de las 4 categorías, se desliza sola) -->
+                    <section id="home-offers-section" class="home-offers-section" style="display: none;" aria-label="Ofertas y destacados">
+                        <div class="section-title-row">
+                            <h2 id="home-offers-title"><ion-icon name="pricetag-outline"></ion-icon> Ofertas</h2>
+                        </div>
+                        <div id="home-offers-grid" class="home-offers-grid"></div>
+                    </section>
+
+                    <!-- a) CÓMO FUNCIONA (3 pasos) -->
+                    <section class="home-how-section" aria-label="Cómo funciona">
+                        <div class="section-title-row">
+                            <h2>Cómo funciona</h2>
+                        </div>
+                        <div class="how-steps-grid">
+                            <div class="how-step-card">
+                                <span class="how-step-num">1</span>
+                                <ion-icon name="basket-outline"></ion-icon>
+                                <strong>Elegís tus productos</strong>
+                                <p>Armá tu pedido con huerta fresca, huevos y market.</p>
+                            </div>
+                            <div class="how-step-card">
+                                <span class="how-step-num">2</span>
+                                <ion-icon name="calendar-outline"></ion-icon>
+                                <strong>Te lo llevamos el día y horario que elegís</strong>
+                                <p>Entregas programadas en Pilar en 2 turnos.</p>
+                            </div>
+                            <div class="how-step-card">
+                                <span class="how-step-num">3</span>
+                                <ion-icon name="wallet-outline"></ion-icon>
+                                <strong id="how-step-3-title">Pagás al recibir</strong>
+                                <p>QR, transferencia, débito o crédito en tu puerta.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Franja chica de Entregas (montos desde getPreciosWeb) -->
+                    <div id="home-delivery-strip" class="home-delivery-strip" aria-label="Información de entregas">
+                        <ion-icon name="bicycle-outline"></ion-icon>
+                        <p>Compra mínima <strong id="strip-minima-monto">$35.000</strong> · Envío <strong id="strip-envio-monto">$3.500</strong>, gratis desde <strong id="strip-envio-gratis-monto">$80.000</strong> · Entregas en Pilar y barrios cerrados</p>
                     </div>
 
-                    <!-- Selector de Subcategorías de Market (visible en pestaña Market) -->
-                    <div class="subtabs-container" id="market-subtabs" style="display: none;">
-                        <div class="subtabs-header">
-                            <button type="button" class="subtab-btn" data-subcat="Almacén" onclick="switchMarketSubcategory('Almacén')">Almacén</button>
-                            <button type="button" class="subtab-btn" data-subcat="Bebidas" onclick="switchMarketSubcategory('Bebidas')">Bebidas</button>
-                            <button type="button" class="subtab-btn" data-subcat="Enlatados" onclick="switchMarketSubcategory('Enlatados')">Enlatados</button>
-                            <button type="button" class="subtab-btn" data-subcat="Lácteos" onclick="switchMarketSubcategory('Lácteos')">Lácteos</button>
-                            <button type="button" class="subtab-btn" data-subcat="Otros" onclick="switchMarketSubcategory('Otros')">Otros</button>
-                            <button type="button" class="subtab-btn active" data-subcat="Todos" onclick="switchMarketSubcategory('Todos')">Todos</button>
+                    <!-- b) HACENOS TU PEDIDO (minimalista, blanco con borde verde suave) -->
+                    <section class="home-custom-order-section" aria-label="Hacenos tu pedido">
+                        <div class="custom-order-header">
+                            <span class="custom-order-eyebrow">Hacenos tu pedido</span>
+                            <h2>¿No encontrás lo que buscás? Armá tu lista y te la compramos</h2>
+                        </div>
+                        <div class="custom-order-cards">
+                            <article class="custom-order-card custom-order-card--primary">
+                                <div class="custom-order-card-icon">
+                                    <ion-icon name="list-outline"></ion-icon>
+                                </div>
+                                <div class="custom-order-card-body">
+                                    <h3>Armá tu lista</h3>
+                                    <p>Anotá lo que necesitás (carne, verdura, almacén, lo que quieras; mínimo 25 productos). Te mandamos el presupuesto por WhatsApp y, si lo aceptás, te lo llevamos.</p>
+                                    <a href="https://wa.me/5491178865740?text=Hola!%20Quiero%20armar%20mi%20lista%3A%20..." target="_blank" rel="noopener noreferrer" class="custom-order-wa-btn">
+                                        <ion-icon name="logo-whatsapp"></ion-icon>
+                                        <span>Enviar lista por WhatsApp</span>
+                                    </a>
+                                </div>
+                            </article>
+                            <article class="custom-order-card">
+                                <div class="custom-order-card-icon">
+                                    <ion-icon name="sparkles-outline"></ion-icon>
+                                </div>
+                                <div class="custom-order-card-body">
+                                    <h3>¿Querés otra marca?</h3>
+                                    <p>¿Preferís otra marca o un producto que no tenemos? Recomendanos y lo sumamos.</p>
+                                    <a href="https://wa.me/5491178865740?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan%3A%20..." target="_blank" rel="noopener noreferrer" class="custom-order-wa-btn custom-order-wa-btn--outline">
+                                        <ion-icon name="logo-whatsapp"></ion-icon>
+                                        <span>Recomendar producto</span>
+                                    </a>
+                                </div>
+                            </article>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Vista Categoría / Resultados de búsqueda -->
+                <section id="personalizado" class="market-catalog-section" style="display: none;">
+                    <div class="category-view-topbar">
+                        <button type="button" id="btn-back-home" class="btn-back-home" onclick="volverAInicio()">
+                            <ion-icon name="arrow-back-outline"></ion-icon>
+                            <span>Volver</span>
+                        </button>
+                        <div class="category-view-heading">
+                            <h2 id="active-category-title">Todos los productos</h2>
+                            <span id="active-category-count" class="category-view-count"></span>
                         </div>
                     </div>
+
+                    <!-- Chips horizontales dinámicos -->
+                    <div class="family-chips-sticky">
+                        <div id="family-chips-container" class="family-chips-scroll" role="tablist" aria-label="Categorías y familias"></div>
+                    </div>
+
+                    <!-- Grilla de productos -->
+                    <div id="custom-products-container" class="market-catalog-body">
+                        <p class="empty-msg" style="padding:30px 20px;text-align:center;">Cargando productos...</p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Carrito flotante al costado derecho (Desktop) / Expandido en Mobile -->
+            <aside id="floating-cart-panel" class="floating-cart-panel" aria-label="Tu pedido">
+                <div class="floating-cart-header">
+                    <div class="floating-cart-title-wrap">
+                        <ion-icon name="cart-outline"></ion-icon>
+                        <strong>Mi pedido</strong>
+                        <span id="floating-cart-count-badge" class="floating-cart-count-badge">0</span>
+                    </div>
+                    <button type="button" id="btn-toggle-floating-cart" class="btn-toggle-floating-cart" onclick="toggleFloatingCart()" aria-label="Minimizar o expandir carrito">
+                        <ion-icon name="chevron-down-outline" id="floating-cart-toggle-icon"></ion-icon>
+                    </button>
                 </div>
 
-                <div class="custom-grid" id="custom-products-container">
-                    <!-- Products will be injected by JS based on selected category -->
+                <div id="floating-cart-body" class="floating-cart-body">
+                    <div id="floating-cart-items" class="floating-cart-items">
+                        <p class="floating-cart-empty">Todavía no agregaste productos.</p>
+                    </div>
+
+                    <button type="button" id="btn-floating-full-cart" class="btn-floating-full-cart" onclick="showCartModal()" style="display: none;">
+                        <ion-icon name="expand-outline"></ion-icon>
+                        <span id="floating-full-cart-label">Ver pedido completo (0 productos)</span>
+                    </button>
+
+                    <div class="floating-cart-progress-box">
+                        <div class="progress-line-group">
+                            <div class="progress-line-head">
+                                <span id="progress-min-text">Pedido mínimo $35.000</span>
+                            </div>
+                            <div class="progress-track">
+                                <div id="progress-min-fill" class="progress-fill progress-fill--min" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div class="progress-line-group">
+                            <div class="progress-line-head">
+                                <span id="progress-free-text">Envío gratis desde $80.000</span>
+                            </div>
+                            <div class="progress-track">
+                                <div id="progress-free-fill" class="progress-fill progress-fill--free" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="floating-cart-footer">
+                        <div class="floating-cart-shipping-row">
+                            <span>Envío</span>
+                            <span id="floating-cart-shipping-val">$3.500</span>
+                        </div>
+                        <div class="floating-cart-total-row">
+                            <span id="floating-cart-total-label">Total</span>
+                            <strong id="floating-cart-total">$0</strong>
+                        </div>
+                        <button type="button" id="floating-cart-checkout-btn" class="btn-floating-checkout" onclick="abrirEleccionPago('floating')">
+                            <span>Finalizar pedido</span>
+                            <ion-icon name="arrow-forward-outline"></ion-icon>
+                        </button>
+                    </div>
                 </div>
+            </aside>
+        </div>
+
+        <!-- Combos Estándar (oculto por compatibilidad) -->
+        <section id="combos-estandar" class="section" style="display: none;">
+            <div class="container">
+                <div class="combos-grid" id="combos-container"></div>
             </div>
         </section>
 
-        <!-- Resumen Dinámico y Formulario -->
-        <section id="formulario" class="section">
+        <!-- Pantalla Aparte: Checkout / Resumen Dinámico y Formulario -->
+        <section id="formulario" class="section checkout-screen" style="display: none;">
+            <div id="checkout-v2-topbar" class="checkout-v2-topbar">
+                <div class="container checkout-v2-topbar-inner">
+                    <a href="#hero" class="checkout-v2-logo" onclick="volverAlCatalogo(); return false;">
+                        <ion-icon name="leaf" class="logo-icon"></ion-icon>
+                        <span>HUERTA URBANA <small>MARKET</small></span>
+                    </a>
+                    <button type="button" class="checkout-v2-back-btn" onclick="volverAlCatalogo()">
+                        ← Volver al catálogo
+                    </button>
+                    <span class="checkout-v2-secure">🔒 Compra segura</span>
+                </div>
+            </div>
             <div class="container">
                 <div class="order-layout">
-                    <!-- Resumen del Pedido -->
+                    <!-- Columna Izquierda: Revisar pedido + cupón + totales + caja 🍎 -->
                     <div class="order-summary-wrapper">
                         <div class="order-summary" id="order-summary-card">
-                            <h3>Resumen de Pedido</h3>
+                            <h3 id="order-summary-title">Revisar pedido</h3>
                             <div id="summary-items" class="summary-items">
                                 <p class="empty-msg">Tu carrito está vacío</p>
                             </div>
-                            <div class="summary-footer">
-                                <div class="total-row">
-                                    <span>Total:</span>
-                                    <span id="summary-total">$0</span>
+                            <div id="checkout-v2-right-coupon-slot" class="checkout-v2-right-slot">
+                                <div class="form-group cupon-group">
+                                    <label>¿Tenés un cupón o código de referido?</label>
+                                    <div class="cupon-input-wrapper">
+                                        <input type="text" id="cupon-input" placeholder="Ingresá tu cupón o referido" autocomplete="off">
+                                        <button type="button" id="btn-aplicar-cupon">Aplicar</button>
+                                    </div>
+                                    <p id="cupon-mensaje" class="cupon-mensaje"></p>
                                 </div>
 
-                                <button type="button" id="btn-summary-checkout" onclick="abrirEleccionPago('summary')" class="btn btn-primary btn-full btn-summary-checkout">Finalizar compra</button>
-                                <p class="shipping-info"><ion-icon name="bicycle-outline"></ion-icon> Envíos gratis a partir de <span id="envio-gratis-monto">$35.000</span></p>
+                                <div class="form-group cupon-group" id="credit-form-group">
+                                    <label>¿Tenés crédito referido?</label>
+                                    <div class="cupon-input-wrapper">
+                                        <div class="credit-display-box">
+                                            <span>Disponible: </span>
+                                            <strong id="available-credit">$0</strong>
+                                        </div>
+                                        <button type="button" id="btn-aplicar-credito" class="btn-disabled" disabled>Aplicar</button>
+                                    </div>
+                                    <p id="credit-mensaje" class="cupon-mensaje">Iniciá sesión para ver tus créditos</p>
+                                </div>
+                            </div>
+                            <div id="checkout-v2-breakdown" class="checkout-v2-breakdown">
+                                <div class="checkout-v2-breakdown-row">
+                                    <span>Subtotal</span>
+                                    <span id="checkout-v2-subtotal-val">$0</span>
+                                </div>
+                                <div class="checkout-v2-breakdown-row">
+                                    <span>Envío</span>
+                                    <span id="checkout-v2-shipping-val">$3.500</span>
+                                </div>
+                            </div>
+                            <div class="summary-footer">
+                                <div class="total-row">
+                                    <span id="summary-total-label">Total:</span>
+                                    <span id="summary-total">$0</span>
+                                </div>
                                 <p id="min-purchase-msg" class="warning-text">Compra mínima: <span id="compra-minima-monto">$35.000</span></p>
-                                <div class="payment-policy-box" id="summary-payment-policy">
-                                    <ion-icon name="wallet-outline" class="payment-policy-icon" id="payment-policy-icon"></ion-icon>
-                                    <p class="payment-policy-text" id="payment-policy-text">
-                                        Pago al recibir con QR, transferencia, débito o crédito (no efectivo). El pago online no está disponible por ahora. El monto final se calcula con el peso real de los productos.
-                                    </p>
-                                    <span class="payment-policy-ref-hidden" style="display:none;">
-                                        Pagás al recibir tu pedido: QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.
-                                    </span>
+                                <div id="checkout-v2-right-payment-slot" class="checkout-v2-right-slot">
+                                    <div id="checkout-peso-estimado-box" class="checkout-peso-estimado-box" style="display: none;">
+                                        <span class="checkout-peso-estimado-icon" aria-hidden="true">🍎</span>
+                                        <p class="checkout-peso-estimado-text">Las frutas y verduras se pesan al armar tu pedido, por eso su precio es estimado. Nunca pagás de más: si pesa menos, te cobramos menos (o te devolvemos la diferencia a tu medio de pago); si pesa un poco más, va por nuestra cuenta.</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Información de Contacto -->
-                        <div class="checkout-contact-info" id="desktop-help">
-                            <h4>¿Necesitás ayuda?</h4>
-                            <a href="https://wa.me/5491161771376" target="_blank" class="checkout-contact-item">
-                                <ion-icon name="logo-whatsapp"></ion-icon>
-                                <span>11 6177-1376</span>
-                            </a>
-                            <a href="mailto:huertaurbana.market@gmail.com" class="checkout-contact-item">
-                                <ion-icon name="mail-outline"></ion-icon>
-                                <span>huertaurbana.market@gmail.com</span>
-                            </a>
-                        </div>
                     </div>
 
-                    <!-- Formulario -->
+                    <!-- Columna Derecha: Forma de pago + Datos de Entrega + Confirmar -->
                     <div class="order-form-container">
                         <div id="selected-payment-banner" class="selected-payment-banner">
                             <div class="selected-payment-info">
@@ -384,11 +588,38 @@
                                 <div class="selected-payment-text-wrap">
                                     <span class="selected-payment-label" style="display: none;">Forma de pago elegida</span>
                                     <strong id="selected-payment-name">Pago contra entrega:</strong>
-                                    <span class="selected-payment-sub" id="selected-payment-sub">pagás al recibir con QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final se calcula con el peso real de los productos.</span>
+                                    <span class="selected-payment-sub" id="selected-payment-sub">Pagás al recibir con QR, transferencia, débito o crédito.</span>
                                 </div>
                             </div>
                             <button type="button" id="btn-change-payment" class="btn-change-payment" onclick="abrirEleccionPago('form')" style="display: none;">
                                 Cambiar forma de pago
+                            </button>
+                        </div>
+                        <div id="checkout-payment-options" class="checkout-payment-options" style="display: none;" role="radiogroup" aria-label="Elegí cómo querés pagar">
+                            <button type="button" id="btn-pay-delivery" class="checkout-pay-option active" onclick="seleccionarMetodoPago('efectivo')">
+                                <ion-icon name="wallet-outline"></ion-icon>
+                                <div>
+                                    <strong>Pagar al recibir</strong>
+                                    <small>QR, transferencia, débito o crédito</small>
+                                </div>
+                            </button>
+                            <button type="button" id="btn-pay-online" class="checkout-pay-option" onclick="seleccionarMetodoPago('online')">
+                                <ion-icon name="card-outline"></ion-icon>
+                                <div>
+                                    <strong>Pagar online con Mercado Pago</strong>
+                                    <small>Tarjeta, dinero en cuenta o débito</small>
+                                </div>
+                            </button>
+                        </div>
+                        <div id="online-inapp-hint" class="online-inapp-hint" style="display: none;">
+                            <ion-icon name="open-outline"></ion-icon>
+                            <span>Si estás desde Instagram o WhatsApp y Mercado Pago no abre bien, abrí esta página en Chrome o Safari.</span>
+                        </div>
+                        <div id="online-payment-error-box" class="online-payment-error-box" style="display: none;" role="alert">
+                            <p id="online-payment-error-msg"></p>
+                            <button type="button" id="btn-fallback-al-recibir" class="btn-fallback-al-recibir" onclick="cambiarAPagarAlRecibir()">
+                                <ion-icon name="wallet-outline"></ion-icon>
+                                <span>Pagar al recibir</span>
                             </button>
                         </div>
                         <h3>Datos de Entrega</h3>
@@ -482,31 +713,11 @@
                                     style="font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; display: block;">Tu
                                     mensaje</label>
                                 <div class="inner-field-container">
-                                    <textarea id="notes" name="observaciones" rows="3"></textarea>
+                                    <textarea id="notes" name="observaciones" rows="1"></textarea>
                                 </div>
-                            </div>
-                            <div class="form-group cupon-group">
-                                <label>¿Tenés un cupón o código de referido?</label>
-                                <div class="cupon-input-wrapper">
-                                    <input type="text" id="cupon-input" placeholder="Ingresá tu cupón o referido" autocomplete="off">
-                                    <button type="button" id="btn-aplicar-cupon">Aplicar</button>
-                                </div>
-                                <p id="cupon-mensaje" class="cupon-mensaje"></p>
                             </div>
 
-                            <div class="form-group cupon-group" id="credit-form-group">
-                                <label>¿Tenés crédito referido?</label>
-                                <div class="cupon-input-wrapper">
-                                    <div class="credit-display-box">
-                                        <span>Disponible: </span>
-                                        <strong id="available-credit">$0</strong>
-                                    </div>
-                                    <button type="button" id="btn-aplicar-credito" class="btn-disabled" disabled>Aplicar</button>
-                                </div>
-                                <p id="credit-mensaje" class="cupon-mensaje">Iniciá sesión para ver tus créditos</p>
-                            </div>
-
-                            <button type="submit" id="submit-btn" class="btn btn-full btn-disabled" disabled>Confirmar Pedido</button>
+                            <button type="submit" id="submit-btn" form="order-form" class="btn btn-full btn-disabled" disabled>Confirmar Pedido</button>
                             <div class="terms-legal-container">
                                 <span>Al confirmar aceptás nuestros</span>
                                 <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px;">
@@ -517,6 +728,13 @@
                         </form>
                     </div>
                 </div>
+            </div>
+            <div id="checkout-v2-mobile-bar" class="checkout-v2-mobile-bar">
+                <div class="checkout-v2-mobile-total-wrap">
+                    <span id="checkout-v2-mobile-total-label">Total</span>
+                    <strong id="checkout-v2-mobile-total">$0</strong>
+                </div>
+                <button type="button" id="checkout-v2-mobile-submit" class="btn btn-primary checkout-v2-mobile-submit btn-disabled" disabled onclick="document.getElementById('submit-btn')?.click()">Confirmar Pedido</button>
             </div>
         </section>
     </main>
@@ -545,7 +763,7 @@
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2026 Huerta Urbana. Todos los derechos reservados. · <a href="terminos.html" style="color: #888; text-decoration: none;">Términos y Condiciones</a> · <a href="privacidad.html" style="color: #888; text-decoration: none;">Política de Privacidad</a></p>
+            <p>&copy; <span class="js-current-year">2026</span> Huerta Urbana Market. Todos los derechos reservados. Desarrollado por Renzo Alejandro Colombo. · <a href="terminos.html" style="color: #888; text-decoration: none;">Términos y Condiciones</a> · <a href="privacidad.html" style="color: #888; text-decoration: none;">Política de Privacidad</a></p>
         </div>
     </footer>
 
@@ -559,12 +777,12 @@
             </div>
             <div class="payment-choice-grid">
                 <!-- Tarjeta 1: Pago online -->
-                <button type="button" class="payment-choice-card" id="btn-choice-online" onclick="seleccionarYContinuar('mercadopago')">
+                <button type="button" class="payment-choice-card" id="btn-choice-online" onclick="seleccionarYContinuar('online')">
                     <div class="payment-choice-card-header">
                         <ion-icon name="card-outline" class="payment-choice-card-icon"></ion-icon>
                         <span class="payment-choice-badge">Mercado Pago</span>
                     </div>
-                    <h3 class="payment-choice-card-title">Pago online</h3>
+                    <h3 class="payment-choice-card-title">Pagar online con Mercado Pago</h3>
                     <p class="payment-choice-card-desc">Pagás ahora de forma segura con Mercado Pago</p>
                     <div class="payment-choice-card-total">
                         <span class="payment-choice-total-label">Total a pagar:</span>
@@ -578,8 +796,8 @@
                         <ion-icon name="wallet-outline" class="payment-choice-card-icon"></ion-icon>
                         <span class="payment-choice-badge badge-contraentrega">Contra entrega</span>
                     </div>
-                    <h3 class="payment-choice-card-title">Pago contra entrega</h3>
-                    <p class="payment-choice-card-desc">Pagás al recibir tu pedido con QR, transferencia, tarjeta de débito o crédito. No se acepta efectivo.</p>
+                    <h3 class="payment-choice-card-title">Pagar al recibir</h3>
+                    <p class="payment-choice-card-desc">Pagás al recibir con QR, transferencia, débito o crédito.</p>
                     <div class="payment-choice-card-total">
                         <span class="payment-choice-total-label">Total estimado:</span>
                         <strong class="payment-choice-total-amount" id="choice-delivery-amount">$0</strong>
@@ -590,59 +808,81 @@
         </div>
     </div>
 
+    <!-- Modal de vuelta de Mercado Pago (éxito / pendiente / error) -->
+    <div id="mp-return-modal" class="modal upsell-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="mp-return-title">
+        <div class="modal-content mp-return-card">
+            <div id="mp-return-icon-wrap" class="mp-return-icon-wrap">
+                <ion-icon id="mp-return-icon" name="checkmark-circle"></ion-icon>
+            </div>
+            <h2 id="mp-return-title">¡Pago recibido!</h2>
+            <p id="mp-return-message"></p>
+            <p id="mp-return-peso-note" class="peso-note-short" style="display: none;">Si al pesar da menos, pagás menos o te devolvemos la diferencia.</p>
+            <div class="mp-return-actions">
+                <button type="button" id="mp-retry-btn" class="btn btn-primary btn-full" style="display: none;" onclick="reintentarPagoMercadoPago()">
+                    Reintentar pago
+                </button>
+                <a id="mp-whatsapp-btn" href="https://wa.me/5491178865740" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-action" style="display: none;">
+                    <ion-icon name="logo-whatsapp"></ion-icon> Contactar por WhatsApp
+                </a>
+                <button type="button" id="mp-close-btn" class="btn btn-outline btn-full" onclick="cerrarModalRetornoMP()">
+                    Volver a la tienda
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Success -->
     <div id="success-modal" class="modal">
         <div class="modal-content success-card-modal">
             <div class="success-header-badge">
                 <ion-icon name="checkmark-circle" class="success-icon"></ion-icon>
-                <h2>¡Pedido recibido!</h2>
-                <div class="success-order-pill">Pedido <strong id="success-order-num">HU-000000</strong></div>
+                <div class="success-header-text">
+                    <h2>¡Pedido recibido!</h2>
+                    <div class="success-order-pill">Pedido <strong id="success-order-num">HU-000000</strong></div>
+                </div>
             </div>
 
             <div class="success-details-card">
                 <div class="success-detail-row">
-                    <span class="success-detail-label">Estado:</span>
+                    <span class="success-detail-label">Resumen:</span>
+                    <span class="success-detail-val"><span id="success-order-qty">0 productos</span> · <strong class="success-total-val" id="success-order-total">$0</strong></span>
+                </div>
+                <div class="success-detail-row">
+                    <span class="success-detail-label">Forma de pago:</span>
                     <strong class="success-detail-val status-pending-pill">Pendiente de pago: pagás al recibir</strong>
-                </div>
-                <div class="success-detail-row">
-                    <span class="success-detail-label">Monto estimado:</span>
-                    <strong class="success-detail-val success-total-val" id="success-order-total">$0</strong>
-                </div>
-                <div class="success-detail-row">
-                    <span class="success-detail-label">Dirección de entrega:</span>
-                    <strong class="success-detail-val" id="success-order-address">-</strong>
                 </div>
                 <div class="success-detail-row">
                     <span class="success-detail-label">Entrega:</span>
                     <strong class="success-detail-val" id="success-order-delivery">-</strong>
                 </div>
+                <div class="success-detail-row">
+                    <span class="success-detail-label">Dirección:</span>
+                    <strong class="success-detail-val success-addr-ellipsis" id="success-order-address">-</strong>
+                </div>
             </div>
 
-            <div class="success-products-container" style="margin: 12px 0; text-align: left;">
-                <span class="success-section-title" style="font-size: 0.82rem; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Detalle de productos:</span>
+            <details id="success-products-details" class="success-products-details">
+                <summary>Ver detalle de productos (<span id="success-products-count">0</span>)</summary>
                 <div id="success-order-products" class="success-products-list"></div>
-            </div>
+            </details>
 
             <div class="payment-policy-box modal-payment-box">
                 <ion-icon name="wallet-outline" class="payment-policy-icon"></ion-icon>
                 <div class="payment-policy-text">
-                    <p style="margin:0 0 4px 0;"><strong>Pagás al recibir tu pedido:</strong> QR, transferencia, tarjeta de débito o crédito (no efectivo). El monto final puede variar levemente según el peso real de los productos.</p>
+                    <p style="margin:0;"><strong>Pagás al recibir con QR, transferencia, débito o crédito.</strong> El monto final puede variar levemente según el peso real de los productos.</p>
                 </div>
             </div>
-
-            <div class="success-contact-hint">
-                <ion-icon name="logo-whatsapp"></ion-icon> Contacto WhatsApp: <strong>11 6177-1376</strong>
-            </div>
+            <p id="success-peso-note" class="peso-note-short" style="display: none;">Si al pesar da menos, pagás menos o te devolvemos la diferencia.</p>
 
             <div class="success-actions">
-                <a id="success-whatsapp-btn" href="https://wa.me/5491161771376" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-action">
+                <a id="success-whatsapp-btn" href="https://wa.me/5491178865740" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-action">
                     <ion-icon name="logo-whatsapp"></ion-icon> Enviar mi pedido por WhatsApp
                 </a>
                 <button type="button" onclick="closeModal()" class="btn btn-primary btn-full">Volver a la tienda</button>
             </div>
 
             <p class="success-screenshot-hint">
-                <ion-icon name="camera-outline"></ion-icon> Podés sacarle captura a esta pantalla para tenerla a mano
+                <ion-icon name="logo-whatsapp"></ion-icon> <strong>11 7886-5740</strong> · Podés sacarle captura a esta pantalla
             </p>
         </div>
     </div>
@@ -670,26 +910,88 @@
         </div>
     </div>
 
-    <!-- Modal Carrito Detalle -->
-    <div id="cart-modal" class="modal">
-        <div class="modal-content combo-detail-content">
-            <button class="close-modal" onclick="closeCartModal()"><ion-icon name="close-outline"></ion-icon></button>
-            <div class="cart-modal-header">
-                <h2>Tu Pedido</h2>
-                <p>Resumen de productos seleccionados</p>
-            </div>
-            <div class="cart-modal-body">
-                <div id="cart-modal-items" class="cart-modal-items">
-                    <!-- Items will be injected by JS -->
+    <!-- Modal Carrito Detalle (panel grande en PC / pantalla completa en celular) -->
+    <div id="cart-modal" class="modal upsell-modal" role="dialog" aria-modal="true" aria-labelledby="cart-modal-title">
+        <div class="modal-content cart-full-modal-content">
+            <div class="upsell-modal-header">
+                <div>
+                    <h2 id="cart-modal-title">Tu pedido completo</h2>
+                    <p class="upsell-modal-sub" id="cart-modal-subtitle">Revisá tus productos, ajustá cantidades o quitá los que no necesites</p>
                 </div>
-                <div class="cart-modal-total-row">
-                    <span>Total acumulado:</span>
-                    <span id="cart-modal-total-val" class="price">$0</span>
-                </div>
+                <button type="button" class="upsell-close-btn" onclick="closeCartModal()" aria-label="Cerrar">
+                    <ion-icon name="close-outline"></ion-icon>
+                </button>
             </div>
-            <div class="cart-modal-footer">
-                <button type="button" id="btn-cart-checkout" onclick="abrirEleccionPago('cart')"
-                    class="btn btn-primary btn-full">Finalizar compra</button>
+            <div id="cart-modal-items" class="cart-full-modal-items">
+                <!-- Items injected by JS -->
+            </div>
+            <div class="cart-full-modal-footer">
+                <div class="cart-full-summary-rows">
+                    <div class="cart-full-row">
+                        <span>Subtotal</span>
+                        <strong id="cart-modal-subtotal-val">$0</strong>
+                    </div>
+                    <div class="cart-full-row">
+                        <span>Envío</span>
+                        <strong id="cart-modal-shipping-val">$3.500</strong>
+                    </div>
+                    <div class="cart-full-row cart-full-row--total">
+                        <span id="cart-modal-total-label">Total</span>
+                        <strong id="cart-modal-total-val">$0</strong>
+                    </div>
+                </div>
+                <div class="floating-cart-progress-box cart-full-progress-box">
+                    <div class="progress-line-group">
+                        <div class="progress-line-head">
+                            <span id="cart-modal-min-text">Pedido mínimo $35.000</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="cart-modal-min-fill" class="progress-fill progress-fill--min" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="progress-line-group">
+                        <div class="progress-line-head">
+                            <span id="cart-modal-free-text">Envío gratis desde $80.000</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="cart-modal-free-fill" class="progress-fill progress-fill--free" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="btn-cart-checkout" onclick="abrirEleccionPago('cart')" class="btn btn-primary btn-full cart-full-checkout-btn">
+                    Finalizar pedido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal "¿Te olvidaste de algo?" (Upsell antes del checkout, 1 vez por compra) -->
+    <div id="upsell-modal" class="modal upsell-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="upsell-modal-title">
+        <div class="modal-content upsell-modal-content">
+            <div class="upsell-modal-header">
+                <div>
+                    <h2 id="upsell-modal-title">¿Te olvidaste de algo?</h2>
+                    <p class="upsell-modal-sub">Sumá un producto más con un toque antes de ir al pago</p>
+                </div>
+                <button type="button" class="upsell-close-btn" onclick="cerrarUpsellModal()" aria-label="Cerrar">
+                    <ion-icon name="close-outline"></ion-icon>
+                </button>
+            </div>
+            <div id="upsell-products-grid" class="upsell-products-grid"></div>
+            <div class="upsell-modal-footer">
+                <div class="upsell-progress-box">
+                    <div class="upsell-total-row">
+                        <span>Total parcial</span>
+                        <strong id="upsell-subtotal-val">$0</strong>
+                    </div>
+                    <p id="upsell-shipping-msg" class="upsell-shipping-msg"></p>
+                    <div class="upsell-progress-track">
+                        <div id="upsell-progress-bar" class="upsell-progress-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+                <button type="button" id="btn-upsell-continue" class="btn btn-primary upsell-continue-btn" onclick="continuarDesdeUpsell()">
+                    Seguir al pago →
+                </button>
             </div>
         </div>
     </div>
@@ -697,25 +999,31 @@
     <!-- Footer con Ayuda (Mobile) -->
     <footer id="mobile-help" class="mobile-footer-help">
         <div class="container">
+            <p class="footer-family-tagline">Compromiso familiar en cada entrega</p>
             <h4>¿Necesitás ayuda?</h4>
             <div class="mobile-help-links">
-                <a href="https://wa.me/5491161771376" target="_blank" class="checkout-contact-item">
+                <a href="https://wa.me/5491178865740" target="_blank" class="checkout-contact-item">
                     <ion-icon name="logo-whatsapp"></ion-icon>
-                    <span>11 6177-1376</span>
+                    <span>11 7886-5740</span>
                 </a>
                 <a href="mailto:huertaurbana.market@gmail.com" class="checkout-contact-item">
                     <ion-icon name="mail-outline"></ion-icon>
                     <span>huertaurbana.market@gmail.com</span>
                 </a>
             </div>
-            <p class="copyright">&copy; 2026 Huerta Urbana. Todos los derechos reservados. <br>
+            <p class="copyright">
                 <a href="terminos.html" style="color: #888; text-decoration: underline;">Términos y Condiciones</a> · <a href="privacidad.html" style="color: #888; text-decoration: underline;">Política de Privacidad</a>
             </p>
         </div>
     </footer>
 
+    <!-- Footer legal principal (visible en PC y celular) -->
+    <footer class="site-legal-footer" aria-label="Pie de página">
+        <p>&copy; <span class="js-current-year">2026</span> Huerta Urbana Market. Todos los derechos reservados. Desarrollado por Renzo Alejandro Colombo.</p>
+    </footer>
+
     <!-- Botón Flotante de WhatsApp -->
-    <a href="https://wa.me/5491161771376" class="whatsapp-float" target="_blank" rel="noopener noreferrer"
+    <a href="https://wa.me/5491178865740" class="whatsapp-float" target="_blank" rel="noopener noreferrer"
         title="Comunicate por WhatsApp">
         <ion-icon name="logo-whatsapp"></ion-icon>
     </a>
@@ -784,11 +1092,11 @@
                         <li><strong>SERVICIO:</strong> Venta y entrega de frutas y verduras en el Partido de Pilar.</li>
                         <li><strong>ZONA DE ENTREGA:</strong> Del Viso, Fátima, La Lonja, Manuel Alberti, Manzanares, Manzone, Pilar, Presidente Derqui, Villa Astolfi, Villa Rosa y Zelaya.</li>
                         <li><strong>PEDIDOS:</strong> Monto mínimo <span id="terms-minima-monto">$35.000</span>. Precios sujetos a variaciones del mercado.</li>
-                        <li><strong>PAGOS:</strong> Podés pagar online con Mercado Pago al confirmar tu pedido o pagar al recibir (QR, transferencia, tarjeta de débito o crédito; no efectivo). En pagos al recibir, el monto final puede variar levemente según el peso real de los productos.</li>
+                        <li><strong>PAGOS Y PRODUCTOS POR PESO:</strong> Podés pagar online con Mercado Pago al confirmar tu pedido o pagar al recibir con QR, transferencia, débito o crédito. Las frutas y verduras por kilo se pesan al armar tu pedido, por eso su precio es estimado: nunca pagás de más; si pesa menos, te cobramos menos o te devolvemos la diferencia a tu medio de pago, y si pesa un poco más, va por nuestra cuenta.</li>
                         <li><strong>CUPONES:</strong> Uso personal e intransferible. El crédito por referidos no es canjeable por dinero.</li>
-                        <li><strong>CALIDAD:</strong> Productos frescos garantizados. Reclamos dentro de las 24hs al WhatsApp 11 6177-1376.</li>
-                        <li><strong>CANCELACIONES:</strong> Hasta 24hs antes de la entrega al WhatsApp 11 6177-1376.</li>
-                        <li><strong>CONTACTO:</strong> WhatsApp 11 6177-1376 y huertaurbana.market@gmail.com</li>
+                        <li><strong>CALIDAD:</strong> Productos frescos garantizados. Reclamos dentro de las 24hs al WhatsApp 11 7886-5740.</li>
+                        <li><strong>CANCELACIONES:</strong> Hasta 24hs antes de la entrega al WhatsApp 11 7886-5740.</li>
+                        <li><strong>CONTACTO:</strong> WhatsApp 11 7886-5740 y huertaurbana.market@gmail.com</li>
                     </ol>
                 </div>
                 <div id="terms-text-privacidad" class="terms-text-content" style="display:none;">
@@ -798,7 +1106,7 @@
                         <li><strong>COMPARTIMOS CON:</strong> Mercado Pago, Make.com, Google y Meta. Nunca vendemos tus datos.</li>
                         <li><strong>COOKIES:</strong> Usamos localStorage para el carrito, Google Analytics y Meta Pixel para analítica.</li>
                         <li><strong>SEGURIDAD:</strong> Datos en Google Sheets con acceso restringido. No guardamos datos de tarjetas.</li>
-                        <li><strong>TUS DERECHOS:</strong> Podés solicitar acceso, rectificación o eliminación de tus datos al WhatsApp 11 6177-1376.</li>
+                        <li><strong>TUS DERECHOS:</strong> Podés solicitar acceso, rectificación o eliminación de tus datos al WhatsApp 11 7886-5740.</li>
                     </ol>
                 </div>
             </div>
@@ -839,6 +1147,10 @@
                 <div class="panel-section">
                     <h5><ion-icon name="wallet-outline"></ion-icon> Crédito acumulado</h5>
                     <p class="credit-amount">$0</p>
+                </div>
+                <div class="panel-section">
+                    <h5><ion-icon name="gift-outline"></ion-icon> Tu código de referido</h5>
+                    <p id="panel-referral-code" style="font-weight:700;letter-spacing:1px;">-</p>
                 </div>
                 <div class="panel-section">
                     <h5><ion-icon name="receipt-outline"></ion-icon> Historial de pedidos</h5>
@@ -949,8 +1261,47 @@
 
         var isUnlocked = false;
         try {
-          isUnlocked = sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026';
+          isUnlocked =
+            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+            localStorage.getItem('huerta_vista_persistente') === 'huerta2026';
         } catch (e) {}
+
+        var accessToggle = document.getElementById('preview-access-toggle');
+        var accessForm = document.getElementById('preview-access-form');
+        var accessInput = document.getElementById('preview-access-input');
+        var accessError = document.getElementById('preview-access-error');
+        if (accessToggle && accessForm) {
+          accessToggle.addEventListener('click', function() {
+            var opening = accessForm.style.display === 'none';
+            accessForm.style.display = opening ? 'flex' : 'none';
+            accessToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (accessError) accessError.style.display = 'none';
+            if (opening && accessInput) accessInput.focus();
+          });
+        }
+        if (accessForm && accessInput) {
+          accessForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var norm = String(accessInput.value || '')
+              .trim()
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '');
+            if (norm === 'mama') {
+              try {
+                sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
+                localStorage.setItem('huerta_vista_persistente', 'huerta2026');
+              } catch (err) {}
+              if (accessError) accessError.style.display = 'none';
+              window.location.reload();
+            } else {
+              if (accessError) {
+                accessError.textContent = 'Código incorrecto';
+                accessError.style.display = 'block';
+              }
+            }
+          });
+        }
 
         var testerPill = document.getElementById('preview-tester-pill');
         if (testerPill && isUnlocked) {
@@ -963,6 +1314,7 @@
             try {
               localStorage.removeItem('huerta_preview_unlocked');
               localStorage.removeItem('huerta_preview_unlocked_v2');
+              localStorage.removeItem('huerta_vista_persistente');
               sessionStorage.removeItem('huerta_vista_sesion');
             } catch (e) {}
             var url = new URL(window.location.href);
@@ -974,9 +1326,38 @@
         }
       });
     </script>
+    <!-- Burbuja flotante de carrito en celular (390 px) -->
+    <button type="button" id="mobile-cart-bubble" class="mobile-cart-bubble" style="display: none;" onclick="abrirCarritoMobile()" aria-label="Ver mi pedido">
+        <span class="mobile-cart-bubble-icon">
+            <ion-icon name="cart"></ion-icon>
+            <span id="mobile-bubble-count" class="mobile-bubble-count">0</span>
+        </span>
+        <span id="mobile-bubble-est" class="mobile-bubble-est" style="display: none;">Total estimado</span>
+        <strong id="mobile-bubble-total">$0</strong>
+        <span id="mobile-bubble-shipping" class="mobile-bubble-shipping" style="display: none;"></span>
+        <span id="mobile-bubble-full-btn" class="mobile-bubble-full-btn" role="button" tabindex="0" onclick="event.stopPropagation(); showCartModal();" style="display: none;">Ver pedido completo (0 productos)</span>
+    </button>
+
+    <!-- Modal Detalle de Producto -->
+    <div id="product-detail-modal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="pd-title" onclick="if(event.target===this) cerrarDetalleProducto();">
+        <div class="modal-content product-detail-content">
+            <button type="button" class="close-modal" onclick="cerrarDetalleProducto()" aria-label="Cerrar"><ion-icon name="close-outline"></ion-icon></button>
+            <div id="pd-media" class="pd-media"></div>
+            <div class="pd-body">
+                <h3 id="pd-title" class="pd-title"></h3>
+                <p id="pd-sub" class="pd-sub"></p>
+                <p id="pd-desc" class="pd-desc" style="display: none;"></p>
+                <div class="pd-footer">
+                    <strong id="pd-price" class="pd-price"></strong>
+                    <button type="button" id="pd-add-btn" class="btn btn-primary pd-add-btn">+ Agregar al carrito</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=65.0"></script>
-    <script type="module" src="auth.js?v=54.0"></script>
+    <script src="script.js?v=108.0"></script>
+    <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
 </html>

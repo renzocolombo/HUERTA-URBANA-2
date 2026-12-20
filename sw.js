@@ -1,11 +1,15 @@
-const CACHE_NAME = 'huerta-urbana-static-v91';
+const CACHE_NAME = 'huerta-urbana-static-v140';
 const ASSETS = [
   './',
-  './style.css?v=66.0',
+  './style.css?v=106.0',
   './entregaCalendario.js?v=1.0',
-  './script.js?v=65.0',
-  './auth.js?v=54.0',
+  './script.js?v=108.0',
+  './auth.js?v=55.0',
   './img/favicon.png',
+  './img/categorias/frutas.webp',
+  './img/categorias/verduras.webp',
+  './img/categorias/huevos.webp',
+  './img/categorias/market.webp',
   './manifest.json',
   './img/icon-maskable-192.png',
   './img/icon-maskable-512.png'
@@ -43,6 +47,7 @@ self.addEventListener('fetch', (e) => {
   // 1. Datos externos y Precios: Network Only (Siempre red, nunca caché)
   if (
     url.hostname.includes('script.google.com') ||
+    url.pathname === '/api/catalogo' ||
     url.search.includes('getPreciosWeb')
   ) {
     e.respondWith(fetch(e.request));

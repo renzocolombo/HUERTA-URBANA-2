@@ -1,6 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyAvvea8h7o1S5ol-FWEo9HSR95edlsIQgQ",
@@ -13,8 +12,19 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
+
+const APPS_SCRIPT_URL_AUTH = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
+
+window.obtenerIdTokenWeb = async function(forceRefresh = false) {
+    if (!auth.currentUser) return '';
+    try {
+        return await auth.currentUser.getIdToken(forceRefresh);
+    } catch (e) {
+        console.warn('[AUTH] Error al obtener id_token:', e);
+        return '';
+    }
+};
 
 // Procesar resultado de redirección si se usó signInWithRedirect como respaldo
 getRedirectResult(auth).catch((error) => {
@@ -81,46 +91,41 @@ async function iniciarLoginGoogle() {
 }
 window.iniciarLoginGoogle = iniciarLoginGoogle;
 
-// Genera código de referido único tipo HU-XXXX
-const generarCodigoReferido = () => {
-    const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let resultado = '';
-    for (let i = 0; i < 4; i++) {
-        resultado += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
-    }
-    return `HU-${resultado}`;
-};
+// Obtener cuenta del cliente desde Google Sheets (getMiCuenta) — única fuente de verdad
+async function cargarMiCuenta(user) {
+    if (!user) return null;
+    const idToken = await window.obtenerIdTokenWeb();
+    if (!idToken) return null;
 
-// Sincronización robusta con Google Sheets (idempotente, con 1 reintento, no bloquea el flujo)
-async function guardarClienteEnSheets(uid, email, nombre, codigoReferido) {
-    if (!uid) return;
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
-    const params = new URLSearchParams({
-        accion: 'guardarCliente',
-        uid: uid || '',
-        email: email || '',
-        nombre: nombre || '',
-        codigo_referido: codigoReferido || ''
-    });
-    const url = `${APPS_SCRIPT_URL}?${params.toString()}`;
-
+    const telInput = document.querySelector('[name="telefono"]')?.value?.trim() || '';
     for (let intento = 1; intento <= 2; intento++) {
         try {
-            console.log(`[AUTH] Sincronizando cliente con Google Sheets (intento ${intento})...`);
-            const res = await fetch(url);
+            const res = await fetch(APPS_SCRIPT_URL_AUTH, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({
+                    accion: 'getMiCuenta',
+                    id_token: idToken,
+                    nombre: user.displayName || '',
+                    telefono: telInput
+                })
+            });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json().catch(() => ({}));
-            console.log("[AUTH] Resultado de sincronizar cliente con Sheets:", data);
-            return data;
+            const data = await res.json();
+            if (data && data.ok) {
+                return data;
+            }
+            console.warn(`[AUTH] getMiCuenta respondió sin ok (intento ${intento}):`, data);
         } catch (err) {
-            console.warn(`[AUTH] Error en intento ${intento} al sincronizar cliente con Sheets:`, err);
+            console.warn(`[AUTH] Error en intento ${intento} de getMiCuenta:`, err);
             if (intento < 2) {
-                await new Promise(r => setTimeout(r, 1000));
+                await new Promise(r => setTimeout(r, 800));
             }
         }
     }
+    return null;
 }
-window.guardarClienteEnSheets = guardarClienteEnSheets;
+window.cargarMiCuenta = cargarMiCuenta;
 
 // DOM Elements
 const userProfile = document.getElementById('user-profile');
@@ -185,45 +190,19 @@ let popupTimeout;
 onAuthStateChanged(auth, async (user) => {
     window.userUID = user ? user.uid : '';
     if (user) {
-        let codigoReferido = '';
-        // Guardar/Actualizar en Firestore
         try {
-            const docRef = doc(db, "clientes", user.uid);
-            const docSnap = await getDoc(docRef);
-
-            if (!docSnap.exists()) {
-                // Cliente nuevo — generar código de referido
-                codigoReferido = generarCodigoReferido();
-                await setDoc(docRef, {
-                    uid: user.uid,
-                    nombre: user.displayName || '',
-                    email: user.email || '',
-                    foto: user.photoURL || '',
-                    creditos: 0,
-                    codigo_referido: codigoReferido,
-                    fecha_registro: serverTimestamp()
-                });
-                window.userCredits = 0;
+            const cuenta = await cargarMiCuenta(user);
+            if (cuenta && cuenta.ok) {
+                window.userCredits = Number(cuenta.saldo_credito) || 0;
+                window.userReferralCode = cuenta.codigo_referido || '';
+                window.userTopeCreditoPct = Number(cuenta.tope_credito_pct) || 70;
+                window.userMiCuenta = cuenta;
             } else {
-                const data = docSnap.data();
-                window.userCredits = data.creditos || 0;
-                codigoReferido = data.codigo_referido || '';
-                console.log('[AUTH] Cliente existente en Firestore. Créditos:', window.userCredits);
-                console.log('[AUTH] codigo_referido actual:', JSON.stringify(codigoReferido));
-
-                // Si el cliente ya existe pero no tiene código de referido, generarlo
-                if (!codigoReferido) {
-                    console.log("[AUTH] El cliente no tiene código de referido. Generando uno...");
-                    codigoReferido = generarCodigoReferido();
-                    await setDoc(docRef, {
-                        codigo_referido: codigoReferido
-                    }, { merge: true });
-                    console.log("[AUTH] Código de referido generado y guardado en Firestore:", codigoReferido);
-                }
+                window.userCredits = 0;
+                window.userReferralCode = '';
+                window.userTopeCreditoPct = 70;
+                window.userMiCuenta = null;
             }
-
-            // Sincronizar SIEMPRE con Google Sheets para clientes nuevos y existentes (idempotente, con reintento)
-            guardarClienteEnSheets(user.uid, user.email, user.displayName, codigoReferido);
 
             // Pre-cargar nombre y email en el formulario
             const inputNombre = document.getElementById('fullname') || document.querySelector('[name="nombre"]');
@@ -231,9 +210,9 @@ onAuthStateChanged(auth, async (user) => {
             if (inputNombre && user.displayName) inputNombre.value = user.displayName;
             if (inputEmail && user.email) inputEmail.value = user.email;
 
-            // Actualizar UI de créditos v5.7
+            // Actualizar UI de créditos desde getMiCuenta
             const fmtCredits = '$' + (window.userCredits || 0).toLocaleString('es-AR');
-            
+
             if (typeof updateCreditUI === 'function') {
                 updateCreditUI();
             } else {
@@ -242,11 +221,11 @@ onAuthStateChanged(auth, async (user) => {
                 if (headerCredits) headerCredits.innerText = `${fmtCredits} créditos de referidos`;
                 if (formCredits) formCredits.innerText = fmtCredits;
             }
-            
-            // UI del Formulario v8.0
+
+            // UI del Formulario
             const creditBtn = document.getElementById('btn-aplicar-credito');
             const creditMsg = document.getElementById('credit-mensaje');
-            
+
             if (creditBtn && creditMsg) {
                 if (window.userCredits > 0) {
                     creditBtn.disabled = false;
@@ -261,9 +240,16 @@ onAuthStateChanged(auth, async (user) => {
                 }
             }
 
-            // También en el panel lateral v5.5
+            // Panel lateral: crédito y código de referido propio
             const panelCredits = document.querySelector('.credit-amount');
             if (panelCredits) panelCredits.innerText = fmtCredits;
+            const panelRefCode = document.getElementById('panel-referral-code');
+            if (panelRefCode) panelRefCode.innerText = window.userReferralCode || '-';
+
+            // Si había un ?ref=CODIGO pendiente de la URL, disparar validación si corresponde
+            if (typeof window.aplicarReferidoPendiente === 'function') {
+                window.aplicarReferidoPendiente();
+            }
 
             // Continuar automáticamente al checkout si el usuario venía de "Finalizar compra"
             if (window.continuarCheckoutPostLogin) {
@@ -272,9 +258,8 @@ onAuthStateChanged(auth, async (user) => {
                     window.abrirEleccionPago(window.checkoutOrigen || 'summary');
                 }
             }
-
         } catch (error) {
-            console.error("Error al interactuar con Firestore:", error);
+            console.error("[AUTH] Error al cargar Mi Cuenta:", error);
         }
 
         // Mostrar Interfaz Logueado
@@ -333,6 +318,11 @@ onAuthStateChanged(auth, async (user) => {
         btnLogout.style.border = 'none';
 
         window.userCredits = 0;
+        window.userReferralCode = '';
+        window.userTopeCreditoPct = 70;
+        window.userMiCuenta = null;
+        const panelRefCode = document.getElementById('panel-referral-code');
+        if (panelRefCode) panelRefCode.innerText = '-';
         const creditBtn = document.getElementById('btn-aplicar-credito');
         const creditMsg = document.getElementById('credit-mensaje');
         const availableCredits = document.getElementById('available-credit');
