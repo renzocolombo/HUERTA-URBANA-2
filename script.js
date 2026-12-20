@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=139');
+  navigator.serviceWorker.register('sw.js?v=140');
 }
 
 // Constantes y estado de método de pago
@@ -9,7 +9,8 @@ const TIENDA_VISTA_DESBLOQUEADA =
   typeof window !== 'undefined' &&
   typeof sessionStorage !== 'undefined' &&
   (new URLSearchParams(window.location.search).get('vista') === 'huerta2026' ||
-   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026');
+   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+   (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026'));
 
 const PRUEBA_ONLINE_URL =
   typeof window !== 'undefined' &&
@@ -41,6 +42,9 @@ function estaTiendaBloqueada() {
     if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
       return false;
     }
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') {
+      return false;
+    }
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026') {
       return false;
     }
@@ -53,6 +57,7 @@ function esModoVistaPrevia() {
   try {
     return (
       (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') ||
+      (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') ||
       (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026')
     );
   } catch (e) {

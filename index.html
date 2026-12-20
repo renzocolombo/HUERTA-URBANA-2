@@ -61,9 +61,13 @@
               sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
             } else if (val === 'lock' || val === 'false' || val === '0' || val === 'cerrar') {
               sessionStorage.removeItem('huerta_vista_sesion');
+              localStorage.removeItem('huerta_vista_persistente');
             }
           }
-          if (sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
+          if (
+            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+            localStorage.getItem('huerta_vista_persistente') === 'huerta2026'
+          ) {
             document.documentElement.classList.add('preview-unlocked');
             document.documentElement.classList.remove('preview-locked');
           } else {
@@ -106,7 +110,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=105.0">
+    <link rel="stylesheet" href="style.css?v=106.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -174,6 +178,15 @@
                 <ion-icon name="logo-whatsapp"></ion-icon>
                 <span>Avisame por WhatsApp</span>
             </a>
+
+            <div class="preview-access-wrap">
+                <button type="button" id="preview-access-toggle" class="preview-access-toggle" aria-expanded="false">¿Tenés código de acceso?</button>
+                <form id="preview-access-form" class="preview-access-form" style="display: none;" autocomplete="off">
+                    <input type="text" id="preview-access-input" class="preview-access-input" placeholder="Código" aria-label="Código de acceso" autocomplete="off">
+                    <button type="submit" class="preview-access-submit">Entrar</button>
+                </form>
+                <p id="preview-access-error" class="preview-access-error" style="display: none;" role="alert">Código incorrecto</p>
+            </div>
 
             <footer class="preview-footer">
                 <p>&copy; 2026 Huerta Urbana Market.</p>
@@ -1248,8 +1261,47 @@
 
         var isUnlocked = false;
         try {
-          isUnlocked = sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026';
+          isUnlocked =
+            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
+            localStorage.getItem('huerta_vista_persistente') === 'huerta2026';
         } catch (e) {}
+
+        var accessToggle = document.getElementById('preview-access-toggle');
+        var accessForm = document.getElementById('preview-access-form');
+        var accessInput = document.getElementById('preview-access-input');
+        var accessError = document.getElementById('preview-access-error');
+        if (accessToggle && accessForm) {
+          accessToggle.addEventListener('click', function() {
+            var opening = accessForm.style.display === 'none';
+            accessForm.style.display = opening ? 'flex' : 'none';
+            accessToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (accessError) accessError.style.display = 'none';
+            if (opening && accessInput) accessInput.focus();
+          });
+        }
+        if (accessForm && accessInput) {
+          accessForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var norm = String(accessInput.value || '')
+              .trim()
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '');
+            if (norm === 'mama') {
+              try {
+                sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
+                localStorage.setItem('huerta_vista_persistente', 'huerta2026');
+              } catch (err) {}
+              if (accessError) accessError.style.display = 'none';
+              window.location.reload();
+            } else {
+              if (accessError) {
+                accessError.textContent = 'Código incorrecto';
+                accessError.style.display = 'block';
+              }
+            }
+          });
+        }
 
         var testerPill = document.getElementById('preview-tester-pill');
         if (testerPill && isUnlocked) {
@@ -1262,6 +1314,7 @@
             try {
               localStorage.removeItem('huerta_preview_unlocked');
               localStorage.removeItem('huerta_preview_unlocked_v2');
+              localStorage.removeItem('huerta_vista_persistente');
               sessionStorage.removeItem('huerta_vista_sesion');
             } catch (e) {}
             var url = new URL(window.location.href);
@@ -1303,7 +1356,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=107.0"></script>
+    <script src="script.js?v=108.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 

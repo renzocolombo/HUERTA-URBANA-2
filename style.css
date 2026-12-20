@@ -8583,3 +8583,64 @@ select {
     -webkit-user-select: text;
     user-select: text;
 }
+
+/* ── Código de acceso discreto en pantalla Próximamente ── */
+.preview-access-wrap {
+    margin-top: 14px;
+    text-align: center;
+}
+
+.preview-access-toggle {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 0.78rem;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+
+.preview-access-toggle:hover {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.preview-access-form {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.preview-access-input {
+    width: 150px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    font-size: 0.85rem;
+}
+
+.preview-access-input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.preview-access-submit {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: none;
+    background: #22c55e;
+    color: #052e16;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.preview-access-error {
+    margin: 6px 0 0;
+    font-size: 0.78rem;
+    color: #fca5a5;
+}
