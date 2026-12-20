@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=148');
+  navigator.serviceWorker.register('sw.js?v=149');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -1806,7 +1806,9 @@ function loadCustomerData() {
             const uidActual = (typeof window !== 'undefined' && window.userUID) ? String(window.userUID) : '';
             const mismoCliente = !data.uid || !uidActual || String(data.uid) === uidActual;
             if (mismoCliente) {
-                if (data.fullname) document.getElementById('fullname').value = data.fullname;
+                if (data.fullname && !String(data.fullname).includes('@')) {
+                    document.getElementById('fullname').value = data.fullname;
+                }
                 if (data.email) document.getElementById('email').value = data.email;
                 if (data.address) document.getElementById('address').value = data.address;
                 if (data.phone && !esNumeroDelNegocio(data.phone)) {
@@ -3336,7 +3338,7 @@ function seleccionarTipoDireccion(tipo) {
     if (btnBarrio && btnBarrio.classList) btnBarrio.classList.toggle('active', tipoDireccionSeleccionado === 'barrio');
     if (boxCalle) boxCalle.style.display = tipoDireccionSeleccionado === 'calle' ? 'grid' : 'none';
     if (boxBarrio) boxBarrio.style.display = tipoDireccionSeleccionado === 'barrio' ? 'grid' : 'none';
-    ['addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote'].forEach((id) => {
+    ['addr-calle', 'addr-altura', 'addr-barrio', 'addr-barrio-calle', 'addr-lote'].forEach((id) => {
         limpiarErrorCampo(document.getElementById(id));
     });
     componerDireccionFormulario();
@@ -3368,7 +3370,6 @@ function limpiarErrorCampo(el) {
 }
 
 function componerDireccionFormulario() {
-    const refVal = (document.getElementById('addr-ref')?.value || '').trim();
     const hiddenDir = document.getElementById('address') || document.querySelector('[name="direccion"]');
     if (!document.getElementById('addr-calle') && !document.getElementById('addr-barrio')) {
         const legacyVal = (hiddenDir?.value || '').trim();
@@ -3386,12 +3387,13 @@ function componerDireccionFormulario() {
     let lote = '';
     if (tipoDireccionSeleccionado === 'barrio') {
         barrio = (document.getElementById('addr-barrio')?.value || '').trim();
+        const barrioCalle = (document.getElementById('addr-barrio-calle')?.value || '').trim();
         lote = (document.getElementById('addr-lote')?.value || '').trim();
-        if (!barrio || !lote) {
+        if (!barrio || !barrioCalle || !/\d/.test(barrioCalle) || !lote) {
             if (hiddenDir) hiddenDir.value = '';
-            return { ok: false, error: 'Completá el nombre del barrio cerrado y el lote o casa.', direccion: '', barrio, lote };
+            return { ok: false, error: 'Completá el nombre del barrio cerrado, calle y número, y lote o casa.', direccion: '', barrio, lote };
         }
-        direccion = `Barrio ${barrio}, Lote/Casa ${lote}`;
+        direccion = `Barrio ${barrio}, ${barrioCalle}, Lote/Casa ${lote}`;
     } else {
         const calle = (document.getElementById('addr-calle')?.value || '').trim();
         const altura = (document.getElementById('addr-altura')?.value || '').trim();
@@ -3401,7 +3403,6 @@ function componerDireccionFormulario() {
         }
         direccion = `${calle} ${altura}`;
     }
-    if (refVal) direccion += ` (${refVal})`;
     if (hiddenDir) hiddenDir.value = direccion;
     return { ok: true, error: '', direccion, barrio, lote };
 }
@@ -3446,9 +3447,15 @@ function validarCamposCheckout() {
     if (hasStructured) {
         if (tipoDireccionSeleccionado === 'barrio') {
             const elBarrio = document.getElementById('addr-barrio');
+            const elBarrioCalle = document.getElementById('addr-barrio-calle');
             const elLote = document.getElementById('addr-lote');
             if (!(elBarrio?.value || '').trim()) marcar(elBarrio, 'Falta el nombre del barrio');
             else limpiarErrorCampo(elBarrio);
+            if (elBarrioCalle) {
+                const bcVal = (elBarrioCalle.value || '').trim();
+                if (!bcVal || !/\d/.test(bcVal)) marcar(elBarrioCalle, 'Falta calle y número');
+                else limpiarErrorCampo(elBarrioCalle);
+            }
             if (!(elLote?.value || '').trim()) marcar(elLote, 'Falta el lote o casa');
             else limpiarErrorCampo(elLote);
         } else {
@@ -3477,7 +3484,7 @@ function validarCamposCheckout() {
 }
 
 if (typeof document !== 'undefined') {
-    ['fullname', 'phone', 'email', 'locality', 'addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote', 'addr-ref'].forEach((id) => {
+    ['fullname', 'phone', 'email', 'locality', 'addr-calle', 'addr-altura', 'addr-barrio', 'addr-barrio-calle', 'addr-lote'].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.addEventListener) {
             const ev = id === 'locality' ? 'change' : 'input';
@@ -3529,7 +3536,7 @@ async function processOrder(form) {
     const submitBtn = document.getElementById('submit-btn');
     if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerText = 'Enviando...';
+        submitBtn.innerText = metodoPagoSeleccionado === METODO_PAGO_ONLINE ? 'Preparando tu pago…' : 'Enviando...';
     }
 
     // Validación de LOGIN obligatorio antes de enviar pedido
@@ -3728,8 +3735,9 @@ async function processOrder(form) {
 
     console.log("Enviando pedido a crearPedidoWeb:", orderData);
 
+    const timeoutMs = metodoPago === METODO_PAGO_ONLINE ? 60000 : 30000;
     const pedidoController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    const pedidoTimer = pedidoController ? setTimeout(() => pedidoController.abort(), 30000) : null;
+    const pedidoTimer = pedidoController ? setTimeout(() => pedidoController.abort(), timeoutMs) : null;
 
     try {
         const response = await fetch(APPS_SCRIPT_URL, {

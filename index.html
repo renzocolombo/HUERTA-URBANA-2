@@ -129,7 +129,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=113.0">
+    <link rel="stylesheet" href="style.css?v=114.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -531,18 +531,6 @@
 
         <!-- Pantalla Aparte: Checkout / Resumen Dinámico y Formulario -->
         <section id="formulario" class="section checkout-screen" style="display: none;">
-            <div id="checkout-v2-topbar" class="checkout-v2-topbar">
-                <div class="container checkout-v2-topbar-inner">
-                    <a href="#hero" class="checkout-v2-logo" onclick="volverAlCatalogo(); return false;">
-                        <ion-icon name="leaf" class="logo-icon"></ion-icon>
-                        <span>HUERTA URBANA <small>MARKET</small></span>
-                    </a>
-                    <button type="button" class="checkout-v2-back-btn" onclick="volverAlCatalogo()">
-                        ← Volver al catálogo
-                    </button>
-                    <span class="checkout-v2-secure">🔒 Compra segura</span>
-                </div>
-            </div>
             <div class="container">
                 <div class="order-layout">
                     <!-- Columna Izquierda: Revisar pedido + cupón + totales + caja 🍎 -->
@@ -597,6 +585,12 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                        <div id="checkout-under-summary-bar" class="checkout-under-summary-bar">
+                            <button type="button" class="checkout-v2-back-btn" onclick="volverAlCatalogo()">
+                                ← Volver al catálogo
+                            </button>
+                            <span class="checkout-v2-secure">🔒 Compra segura</span>
                         </div>
                     </div>
 
@@ -697,10 +691,12 @@
                                             <input type="text" id="addr-barrio" placeholder="Nombre del barrio" autocomplete="off">
                                         </div>
                                         <div class="campo-wrap">
+                                            <input type="text" id="addr-barrio-calle" placeholder="Calle y número" autocomplete="off">
+                                        </div>
+                                        <div class="campo-wrap">
                                             <input type="text" id="addr-lote" placeholder="Lote / Casa" autocomplete="off">
                                         </div>
                                     </div>
-                                    <input type="text" id="addr-ref" class="addr-ref-input" placeholder="Referencias / Entre calles (opcional)" autocomplete="off">
                                     <input type="hidden" id="address" name="direccion" value="">
                                 </div>
                                 <div class="form-group">
@@ -1405,8 +1401,8 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=114.0"></script>
-    <script type="module" src="auth.js?v=55.0"></script>
+    <script src="script.js?v=115.0"></script>
+    <script type="module" src="auth.js?v=56.0"></script>
 </body>
 
 </html>
