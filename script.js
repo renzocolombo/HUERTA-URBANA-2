@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=150');
+  navigator.serviceWorker.register('sw.js?v=151');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -2357,6 +2357,9 @@ function setCheckoutOpen(activar) {
 
 function mostrarPantallaCheckout() {
     activeView = 'checkout';
+    if (typeof window !== 'undefined' && typeof window.obtenerIdTokenWeb === 'function' && window.userUID) {
+        try { window.obtenerIdTokenWeb(false).catch(() => {}); } catch (eWarm) {}
+    }
     const appShell = document.getElementById('app-shell');
     const checkoutView = document.getElementById('formulario');
     const mobileBubble = document.getElementById('mobile-cart-bubble');
@@ -3533,6 +3536,12 @@ async function processOrder(form) {
     if (orderSubmitting) return;
     orderSubmitting = true;
 
+    const perfNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+    const perfT0 = perfNow();
+    let perfTokenMs = 0;
+    let perfArmadoMs = 0;
+    let perfServerMs = 0;
+
     const submitBtn = document.getElementById('submit-btn');
     if (submitBtn) {
         submitBtn.disabled = true;
@@ -3582,24 +3591,14 @@ async function processOrder(form) {
     const { nombre, telefono, dirInfo } = valRes;
     const direccion = dirInfo.direccion;
 
-    // Volver a ejecutar cargarPrecios sin caché antes de enviar el pedido
-    // Si hubo cambios de precio o catálogo, no enviarlo y mostrar aviso para revisar el total
-    const resPrecios = await cargarPrecios(true, true);
-    if (!preciosCargadosOk) {
-        deshabilitarBotonFinalizar();
-        orderSubmitting = false;
-        alert("No pudimos cargar los precios actualizados. Reintenta en unos minutos");
-        return;
-    }
-    if (resPrecios && resPrecios.huboCambios) {
-        orderSubmitting = false;
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            actualizarTextoBotonFinalizar();
-        }
-        alert("Actualizamos los precios de tu carrito. Por favor, revisá el nuevo total antes de enviar el pedido.");
-        return;
-    }
+    // Disparar obtención de id_token en paralelo mientras se valida entrega y se arma el payload
+    const perfTokenT0 = perfNow();
+    const tokenPromise = (typeof window.obtenerIdTokenWeb === 'function')
+        ? Promise.resolve().then(() => window.obtenerIdTokenWeb()).catch(() => '').then((tok) => {
+            perfTokenMs = Math.round(perfNow() - perfTokenT0);
+            return tok || '';
+        })
+        : Promise.resolve('');
 
     // Revalidación de entrega en base a la hora actual del servidor
     const ahoraReval = obtenerAhoraServidor();
@@ -3627,6 +3626,7 @@ async function processOrder(form) {
         return;
     }
 
+    const perfArmadoT0 = perfNow();
     sincronizarHorarioEntrega();
     const horarioSeleccionado = document.querySelector('[name="horario_entrega"]')?.value || '';
 
@@ -3644,32 +3644,8 @@ async function processOrder(form) {
     const formData = new FormData(form);
     const metodoPago = metodoPagoSeleccionado;
 
-    console.log("Método de pago detectado:", metodoPago);
-
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
     const { descuentoCupon, costoEnvio, totalFinal } = calcularTotalesCarrito(baseTotal);
-    let idToken = '';
-    if (typeof window.obtenerIdTokenWeb === 'function') {
-        try { idToken = await window.obtenerIdTokenWeb(); } catch (eTok1) { idToken = ''; }
-        if (!idToken) {
-            try { idToken = await window.obtenerIdTokenWeb(true); } catch (eTok2) { idToken = ''; }
-        }
-        if (!idToken) {
-            orderSubmitting = false;
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                actualizarTextoBotonFinalizar();
-            }
-            window.continuarCheckoutPostLogin = true;
-            const msgSesion = "Tu sesión de Google venció. Volvé a iniciar sesión para enviar tu pedido.";
-            if (typeof window.solicitarLoginGoogle === 'function') {
-                window.solicitarLoginGoogle(msgSesion);
-            } else {
-                alert(msgSesion);
-            }
-            return;
-        }
-    }
 
     // Armar detalle_json: Market incluye EAN + nombre completo + cantidad + precio; Huerta igual que hoy
     const detalleJson = Object.values(cart).map(item => {
@@ -3688,6 +3664,30 @@ async function processOrder(form) {
         }
         return out;
     });
+    perfArmadoMs = Math.round(perfNow() - perfArmadoT0);
+
+    // Esperar id_token (que ya estaba en vuelo en paralelo); si vino vacío, reintentar con forceRefresh
+    let idToken = await tokenPromise;
+    if (typeof window.obtenerIdTokenWeb === 'function' && !idToken) {
+        const perfRetryT0 = perfNow();
+        try { idToken = await window.obtenerIdTokenWeb(true); } catch (eTok2) { idToken = ''; }
+        perfTokenMs += Math.round(perfNow() - perfRetryT0);
+        if (!idToken) {
+            orderSubmitting = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                actualizarTextoBotonFinalizar();
+            }
+            window.continuarCheckoutPostLogin = true;
+            const msgSesion = "Tu sesión de Google venció. Volvé a iniciar sesión para enviar tu pedido.";
+            if (typeof window.solicitarLoginGoogle === 'function') {
+                window.solicitarLoginGoogle(msgSesion);
+            } else {
+                alert(msgSesion);
+            }
+            return;
+        }
+    }
 
     const orderData = {
         "accion": "crearPedidoWeb",
@@ -3739,6 +3739,7 @@ async function processOrder(form) {
     const pedidoController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const pedidoTimer = pedidoController ? setTimeout(() => pedidoController.abort(), timeoutMs) : null;
 
+    const perfServerT0 = perfNow();
     try {
         const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
@@ -3753,6 +3754,7 @@ async function processOrder(form) {
         }
 
         const resData = await response.json();
+        perfServerMs = Math.round(perfNow() - perfServerT0);
 
         if (!resData || !resData.ok) {
             if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
@@ -3761,7 +3763,11 @@ async function processOrder(form) {
                 await cargarPrecios(true, true);
                 return;
             }
-            throw new Error((resData && resData.error) || 'No se pudo registrar el pedido.');
+            const errTxt = String((resData && resData.error) || 'No se pudo registrar el pedido.');
+            if (/(precio|stock|sin stock|disponible|minimo|mínimo)/i.test(errTxt)) {
+                await cargarPrecios(true, true);
+            }
+            throw new Error(errTxt);
         }
 
         // crearPedidoWeb ya devuelve resData.total con el envío incluido (no volver a sumarlo)
@@ -3770,6 +3776,14 @@ async function processOrder(form) {
 
         // Si es pago al recibir: muestra cartel de confirmación
         if (metodoPago === METODO_PAGO_AL_RECIBIR) {
+            console.debug('[CHECKOUT PERF]', {
+                metodo: metodoPago,
+                tokenMs: perfTokenMs,
+                armadoMs: perfArmadoMs,
+                crearPedidoWebMs: perfServerMs,
+                redireccionMs: 0,
+                totalMs: Math.round(perfNow() - perfT0)
+            });
             if (typeof window.cargarMiCuenta === 'function' && window.obtenerIdTokenWeb) {
                 // Refrescar saldo/referidos en segundo plano
                 window.cargarMiCuenta({ displayName: nombre, email: formData.get("email") || '' }).catch(() => {});
@@ -3796,6 +3810,7 @@ async function processOrder(form) {
         );
 
         if (esMpValido) {
+            const perfRedirectT0 = perfNow();
             try {
                 localStorage.setItem(MP_RETRY_STORAGE_KEY, JSON.stringify({
                     numeroPedido: numeroConfirmado,
@@ -3805,8 +3820,16 @@ async function processOrder(form) {
                     createdAt: Date.now()
                 }));
             } catch (e) {}
-            if (submitBtn) submitBtn.innerText = 'Te llevamos a Mercado Pago...';
-            window.location.href = mpUrl;
+            const perfRedirectMs = Math.round(perfNow() - perfRedirectT0);
+            console.debug('[CHECKOUT PERF]', {
+                metodo: metodoPago,
+                tokenMs: perfTokenMs,
+                armadoMs: perfArmadoMs,
+                crearPedidoWebMs: perfServerMs,
+                redireccionMs: perfRedirectMs,
+                totalMs: Math.round(perfNow() - perfT0)
+            });
+            window.location.assign(mpUrl);
             return;
         } else {
             console.warn("crearPedidoWeb registró el pedido pero no devolvió init_point de Mercado Pago:", resData);
