@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=142');
+  navigator.serviceWorker.register('sw.js?v=143');
 }
 
 // Constantes y estado de método de pago
@@ -788,6 +788,12 @@ function mostrarEsqueletosCatalogo() {
   }
 }
 
+function normalizarBoolConfig(val) {
+  if (val === true || val === 1) return true;
+  const s = String(val ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s === 'true' || s === '1' || s === 'si';
+}
+
 function aplicarDatosCatalogo(data) {
   if (!data || !data.success) return;
   const firmaNueva = JSON.stringify({
@@ -805,7 +811,7 @@ function aplicarDatosCatalogo(data) {
   ultimaFirmaCatalogo = firmaNueva;
 
   if (data.pago_online_habilitado !== undefined) {
-    pagoOnlineHabilitadoServidor = Boolean(data.pago_online_habilitado);
+    pagoOnlineHabilitadoServidor = normalizarBoolConfig(data.pago_online_habilitado);
   }
 
   const minRaw = data.pedido_minimo !== undefined && data.pedido_minimo !== null ? data.pedido_minimo : data.monto_minimo;
@@ -3017,6 +3023,10 @@ function updateSummary() {
     if (v2MobTotalLabel) v2MobTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
     const v2MobTotal = document.getElementById('checkout-v2-mobile-total');
     if (v2MobTotal) v2MobTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+    const stickyTotalLabel = document.getElementById('checkout-sticky-total-label');
+    if (stickyTotalLabel) stickyTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
+    const stickyTotal = document.getElementById('checkout-sticky-total');
+    if (stickyTotal) stickyTotal.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
 
     // Actualizar montos en las tarjetas del selector de pago
     const payOnlineAmountEl = document.getElementById('pay-online-amount');

@@ -404,19 +404,34 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v142 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v142"), "sw.js debe tener cache v142");
-  assert(swCode.includes("style.css?v=108.0"), "sw.js debe cachear style.css?v=108.0");
-  assert(swCode.includes("script.js?v=109.0"), "sw.js debe cachear script.js?v=109.0");
+test("sw.js tiene versión huerta-urbana-static-v143 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v143"), "sw.js debe tener cache v143");
+  assert(swCode.includes("style.css?v=109.0"), "sw.js debe cachear style.css?v=109.0");
+  assert(swCode.includes("script.js?v=110.0"), "sw.js debe cachear script.js?v=110.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=108.0"), "index.html debe usar style.css?v=108.0");
-  assert(htmlCode.includes("script.js?v=109.0"), "index.html debe usar script.js?v=109.0");
+  assert(htmlCode.includes("style.css?v=109.0"), "index.html debe usar style.css?v=109.0");
+  assert(htmlCode.includes("script.js?v=110.0"), "index.html debe usar script.js?v=110.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=108.0"), "terminos.html debe usar style.css?v=108.0");
-  assert(privacidadCode.includes("style.css?v=108.0"), "privacidad.html debe usar style.css?v=108.0");
+  assert(terminosCode.includes("style.css?v=109.0"), "terminos.html debe usar style.css?v=109.0");
+  assert(privacidadCode.includes("style.css?v=109.0"), "privacidad.html debe usar style.css?v=109.0");
+});
+
+test("Checkout tiene barra sticky desktop con total y Confirmar Pedido, y normaliza pago_online_habilitado", () => {
+  assert(htmlCode.includes("checkout-confirm-sticky"), "index.html debe tener contenedor checkout-confirm-sticky");
+  assert(htmlCode.includes("checkout-sticky-total"), "index.html debe mostrar el total en la barra sticky desktop");
+  assert(scriptCode.includes("normalizarBoolConfig"), "script.js debe tener normalizarBoolConfig");
+  const m = scriptCode.match(/function normalizarBoolConfig\(val\)\s*\{[\s\S]*?\n\}/);
+  assert(m, "Debe existir función normalizarBoolConfig");
+  const fn = new Function('val', m[0].replace(/^function normalizarBoolConfig\(val\)\s*\{/, '').replace(/\}$/, ''));
+  for (const v of [true, 'true', 'TRUE', ' true ', 1, '1', 'si', 'SI', 'sí', 'Sí']) {
+    assert.strictEqual(fn(v), true, `Expected true for ${JSON.stringify(v)}`);
+  }
+  for (const v of [false, 'false', 'FALSE', 0, '0', '', null, undefined, 'no']) {
+    assert.strictEqual(fn(v), false, `Expected false for ${JSON.stringify(v)}`);
+  }
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {

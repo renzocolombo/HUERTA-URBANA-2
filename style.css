@@ -7999,19 +7999,19 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open #formulario {
         min-height: 0;
         height: auto;
-        overflow-y: auto;
+        overflow: visible;
         padding: 0 !important;
         margin: 0 !important;
         background: #f8fafc;
     }
 
     body.is-checkout-open .checkout-v2-topbar {
-        padding: 4px 0;
+        padding: 3px 0;
     }
 
     body.is-checkout-open #formulario > .container {
-        padding-top: 6px;
-        padding-bottom: 6px;
+        padding-top: 4px;
+        padding-bottom: 4px;
         display: flex;
         flex-direction: column;
     }
@@ -8033,31 +8033,31 @@ body.is-checkout-open .checkout-v2-right-slot {
 
     body.is-checkout-open .order-form-container {
         order: 2;
-        padding: 8px 14px;
+        padding: 6px 14px;
         border-radius: 14px;
         margin: 0;
     }
 
     body.is-checkout-open .order-summary {
-        padding: 8px 14px;
+        padding: 6px 14px;
         border-radius: 14px;
     }
 
     body.is-checkout-open .order-summary h3,
     body.is-checkout-open .order-form-container h3 {
-        font-size: 0.88rem;
+        font-size: 0.86rem;
         margin-top: 0;
-        margin-bottom: 3px;
+        margin-bottom: 2px;
     }
 
     body.is-checkout-open #summary-items {
-        max-height: 120px;
-        margin-bottom: 4px;
+        max-height: 92px;
+        margin-bottom: 2px;
     }
 
     body.is-checkout-open .selected-payment-banner {
-        padding: 4px 10px;
-        margin-bottom: 4px;
+        padding: 3px 10px;
+        margin-bottom: 3px;
     }
 
     body.is-checkout-open .selected-payment-label {
@@ -8075,11 +8075,11 @@ body.is-checkout-open .checkout-v2-right-slot {
 
     body.is-checkout-open .checkout-payment-options {
         gap: 8px;
-        margin-bottom: 5px;
+        margin-bottom: 4px;
     }
 
     body.is-checkout-open .checkout-pay-option {
-        padding: 5px 8px;
+        padding: 4px 8px;
     }
 
     body.is-checkout-open .checkout-pay-option strong {
@@ -8093,7 +8093,7 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open #order-form {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 3px 10px;
+        gap: 2px 10px;
     }
 
     body.is-checkout-open #order-form .form-row {
@@ -8111,8 +8111,40 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open #order-form .form-group:has(#address) { order: 5; grid-column: 1 / -1; }
     body.is-checkout-open #order-form #delivery-section { order: 6; grid-column: 1 / -1; }
     body.is-checkout-open #order-form .form-group:has(#notes) { order: 7; grid-column: 1 / -1; }
-    body.is-checkout-open #order-form #submit-btn { order: 8; grid-column: 1 / -1; }
-    body.is-checkout-open #order-form .terms-legal-container { order: 9; grid-column: 1 / -1; }
+    body.is-checkout-open #order-form .checkout-confirm-sticky {
+        order: 8;
+        grid-column: 1 / -1;
+        position: sticky;
+        bottom: 0;
+        z-index: 25;
+        background: #ffffff;
+        border-top: 1px solid #e5e7eb;
+        padding: 5px 0 2px;
+        margin-top: 3px;
+        box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.05);
+    }
+    body.is-checkout-open #order-form .checkout-confirm-sticky-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    body.is-checkout-open #order-form .checkout-sticky-total-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 108px;
+        flex-shrink: 0;
+        line-height: 1.15;
+    }
+    body.is-checkout-open #checkout-sticky-total-label {
+        font-size: 0.68rem;
+        color: #64748b;
+        font-weight: 600;
+    }
+    body.is-checkout-open #checkout-sticky-total {
+        font-size: 1.05rem;
+        color: #0f172a;
+        font-weight: 800;
+    }
 
     body.is-checkout-open #order-form label {
         font-size: 0.72rem;
@@ -8122,14 +8154,14 @@ body.is-checkout-open .checkout-v2-right-slot {
     body.is-checkout-open #order-form input,
     body.is-checkout-open #order-form select {
         padding: 2px 8px;
-        font-size: 0.81rem;
-        height: 28px;
+        font-size: 0.8rem;
+        height: 27px;
     }
 
     body.is-checkout-open #order-form textarea#notes {
-        height: 28px;
-        min-height: 28px;
-        padding: 4px 8px;
+        height: 27px;
+        min-height: 27px;
+        padding: 3px 8px;
         font-size: 0.8rem;
         line-height: 1.3;
         resize: none;
@@ -8137,7 +8169,7 @@ body.is-checkout-open .checkout-v2-right-slot {
     }
 
     body.is-checkout-open .delivery-auto-card {
-        padding: 5px 10px;
+        padding: 4px 10px;
     }
 
     body.is-checkout-open .delivery-auto-text-wrap {
@@ -8148,36 +8180,36 @@ body.is-checkout-open .checkout-v2-right-slot {
     }
 
     body.is-checkout-open .cupon-group {
-        margin-bottom: 5px;
+        margin-bottom: 3px;
     }
 
     body.is-checkout-open .cupon-group label {
-        font-size: 0.74rem;
-        margin-bottom: 2px;
+        font-size: 0.72rem;
+        margin-bottom: 1px;
     }
 
     body.is-checkout-open .cupon-input-wrapper input,
     body.is-checkout-open .cupon-input-wrapper button,
     body.is-checkout-open .credit-display-box {
-        height: 32px;
-        padding: 3px 9px;
-        font-size: 0.8rem;
+        height: 29px;
+        padding: 2px 9px;
+        font-size: 0.79rem;
     }
 
     body.is-checkout-open .checkout-v2-breakdown {
-        padding: 4px 0;
-        margin-bottom: 4px;
-        font-size: 0.82rem;
+        padding: 2px 0;
+        margin-bottom: 2px;
+        font-size: 0.8rem;
     }
 
     body.is-checkout-open .total-row {
-        font-size: 1rem;
-        margin-bottom: 4px;
+        font-size: 0.96rem;
+        margin-bottom: 2px;
     }
 
     body.is-checkout-open .checkout-peso-estimado-box {
-        padding: 6px 8px;
-        margin-top: 4px;
+        padding: 4px 8px;
+        margin-top: 3px;
         margin-bottom: 0;
         gap: 6px;
     }
@@ -8188,15 +8220,16 @@ body.is-checkout-open .checkout-v2-right-slot {
     }
 
     body.is-checkout-open #submit-btn {
-        margin-top: 4px;
-        padding: 9px 14px !important;
+        flex: 1;
+        margin-top: 0;
+        padding: 8px 14px !important;
         font-size: 0.9rem !important;
     }
 
     body.is-checkout-open .terms-legal-container {
-        margin-top: 3px;
-        font-size: 0.68rem;
-        line-height: 1.2;
+        margin-top: 2px;
+        font-size: 0.66rem;
+        line-height: 1.15;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -8253,6 +8286,7 @@ body.is-checkout-open .checkout-v2-right-slot {
         order: 2;
     }
 
+    body.is-checkout-open .checkout-confirm-sticky,
     body.is-checkout-open #submit-btn {
         display: none;
     }
