@@ -207,7 +207,10 @@ onAuthStateChanged(auth, async (user) => {
             // Pre-cargar nombre y email en el formulario
             const inputNombre = document.getElementById('fullname') || document.querySelector('[name="nombre"]');
             const inputEmail = document.getElementById('email') || document.querySelector('[name="email"]');
-            if (inputNombre && user.displayName) inputNombre.value = user.displayName;
+            const nombreGoogle = String(user.displayName || '').trim();
+            if (inputNombre) {
+                inputNombre.value = (nombreGoogle && !nombreGoogle.includes('@')) ? nombreGoogle : '';
+            }
             if (inputEmail && user.email) inputEmail.value = user.email;
 
             // Actualizar UI de créditos desde getMiCuenta

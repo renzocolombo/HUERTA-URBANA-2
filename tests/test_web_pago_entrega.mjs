@@ -404,19 +404,27 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v148 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v148"), "sw.js debe tener cache v148");
-  assert(swCode.includes("style.css?v=113.0"), "sw.js debe cachear style.css?v=113.0");
-  assert(swCode.includes("script.js?v=114.0"), "sw.js debe cachear script.js?v=114.0");
-  assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
+test("sw.js tiene versión huerta-urbana-static-v149 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v149"), "sw.js debe tener cache v149");
+  assert(swCode.includes("style.css?v=114.0"), "sw.js debe cachear style.css?v=114.0");
+  assert(swCode.includes("script.js?v=115.0"), "sw.js debe cachear script.js?v=115.0");
+  assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=113.0"), "index.html debe usar style.css?v=113.0");
-  assert(htmlCode.includes("script.js?v=114.0"), "index.html debe usar script.js?v=114.0");
-  assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=113.0"), "terminos.html debe usar style.css?v=113.0");
-  assert(privacidadCode.includes("style.css?v=113.0"), "privacidad.html debe usar style.css?v=113.0");
+  assert(htmlCode.includes("style.css?v=114.0"), "index.html debe usar style.css?v=114.0");
+  assert(htmlCode.includes("script.js?v=115.0"), "index.html debe usar script.js?v=115.0");
+  assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
+  assert(terminosCode.includes("style.css?v=114.0"), "terminos.html debe usar style.css?v=114.0");
+  assert(privacidadCode.includes("style.css?v=114.0"), "privacidad.html debe usar style.css?v=114.0");
+});
+
+test("Checkout ajustes: nombre sin @, barrio+calle y número+lote, sin referencias, timeout MP 60s y 'Preparando tu pago…'", () => {
+  assert(authCode.includes("!nombreGoogle.includes('@')"), "auth.js no debe precargar mail en nombre completo");
+  assert(!htmlCode.includes('id="addr-ref"'), "No debe existir el campo Referencias / Entre calles");
+  assert(htmlCode.includes('id="addr-barrio-calle"'), "Barrio cerrado debe pedir calle y número");
+  assert(htmlCode.includes('id="checkout-under-summary-bar"') && !htmlCode.includes('id="checkout-v2-topbar"'), "Volver al catálogo y Compra segura van debajo de Revisar pedido");
+  assert(scriptCode.includes("Preparando tu pago…") && scriptCode.includes("60000"), "Pago online debe esperar 60s y mostrar Preparando tu pago…");
 });
 
 test("Armá tu lista queda como Próximamente con bandera LISTA_25_HABILITADA sin borrar el código", () => {
@@ -438,7 +446,7 @@ test("Pre-lanzamiento: total sin doble envío, bypassCache, timeout 30s, id_toke
   assert(!scriptCode.includes("Number(resData.total) + costoEnvio"), "processOrder no debe volver a sumar costoEnvio a resData.total");
   assert(scriptCode.includes("cargarPrecios(true, true)"), "processOrder debe pedir precios sin caché");
   assert(scriptCode.includes("async function fetchPreciosWeb(bypassCache = false)"), "fetchPreciosWeb debe aceptar bypassCache");
-  assert(scriptCode.includes("30000") && scriptCode.includes("No pudimos confirmar si tu pedido entró. Revisá tu mail o escribinos por WhatsApp antes de volver a intentar."), "processOrder debe tener AbortController 30s y mensaje exacto");
+  assert(scriptCode.includes("60000") && scriptCode.includes("No pudimos confirmar si tu pedido entró. Revisá tu mail o escribinos por WhatsApp antes de volver a intentar."), "processOrder debe tener AbortController 60s/30s y mensaje exacto");
   assert(scriptCode.includes("obtenerIdTokenWeb(true)"), "processOrder debe renovar id_token si viene vacío");
   assert(scriptCode.includes("CATALOGO_CACHE_TTL_MS = 30 * 60 * 1000") && scriptCode.includes("cachedAt: Date.now()"), "huerta_catalogo_cache_v1 debe tener TTL de 30 min");
   assert(htmlCode.includes('id="addr-type-calle"') && htmlCode.includes('id="addr-type-barrio"') && htmlCode.includes('id="addr-calle"') && htmlCode.includes('id="addr-altura"') && htmlCode.includes('id="addr-barrio"') && htmlCode.includes('id="addr-lote"'), "Checkout debe tener selector Calle / Barrio cerrado");
@@ -922,7 +930,7 @@ test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con enví
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(!scriptCode.includes("checkout=v2") && !scriptCode.includes("esCheckoutV2"), "No debe quedar el flag checkout=v2 en script.js");
   assert(!styleCode.includes("is-checkout-v2") && styleCode.includes("body.is-checkout-open"), "style.css debe usar body.is-checkout-open en lugar de is-checkout-v2");
-  assert(htmlCode.includes('id="checkout-v2-topbar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra superior del checkout");
+  assert(htmlCode.includes('id="checkout-under-summary-bar"') && htmlCode.includes('🔒 Compra segura'), "index.html debe incluir barra Volver al catálogo / Compra segura debajo de Revisar pedido");
   assert(htmlCode.includes('id="checkout-v2-mobile-bar"') && htmlCode.includes('id="order-summary-title"'), "index.html debe incluir barra móvil y título de resumen");
   assert(!htmlCode.includes('id="desktop-help"') && !htmlCode.includes('checkout-screen-topbar'), "El checkout viejo debe haberse eliminado de index.html");
   assert(styleCode.includes('overflow-y: auto;') && styleCode.includes('summary-item--v2'), "style.css debe permitir scroll si no entra y estilizar Revisar pedido con fotos");
