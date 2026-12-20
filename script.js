@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=145');
+  navigator.serviceWorker.register('sw.js?v=146');
 }
 
 // Constantes y estado de método de pago
@@ -364,7 +364,7 @@ function calcularTotalesCarrito(baseTotal) {
         actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
     }
     const costoEnvio = (baseTotal > 0 && baseTotal < envioGratisDesdeConfig) ? costoEnvioConfig : 0;
-    const totalFinal = Math.ceil(subtotalPostCupon - actualDescuentoCredito + costoEnvio);
+    const totalFinal = Math.max(0, Math.round(subtotalPostCupon - actualDescuentoCredito + costoEnvio));
     return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, costoEnvio, totalFinal };
 }
 
@@ -698,12 +698,12 @@ function ocultarAvisoErrorPrecios() {
   }
 }
 
-async function fetchPreciosWeb() {
+async function fetchPreciosWeb(bypassCache = false) {
   const host = (typeof window !== 'undefined' && window.location && window.location.hostname) ? window.location.hostname : '';
   const proto = (typeof window !== 'undefined' && window.location && window.location.protocol) ? window.location.protocol : '';
   const esGithubPages = /\.github\.io$/i.test(host);
 
-  if (!esGithubPages && proto.startsWith('http')) {
+  if (!bypassCache && !esGithubPages && proto.startsWith('http')) {
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 11000) : null;
@@ -732,6 +732,7 @@ async function fetchPreciosWeb() {
 }
 
 const CATALOGO_CACHE_KEY = 'huerta_catalogo_cache_v1';
+const CATALOGO_CACHE_TTL_MS = 30 * 60 * 1000;
 let ultimaFirmaCatalogo = '';
 const perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 
@@ -856,6 +857,12 @@ function hidratarCatalogoDesdeCache() {
       return false;
     }
     const parsed = JSON.parse(raw);
+    const cachedAt = Number(parsed?.cachedAt || 0);
+    if (!cachedAt || (Date.now() - cachedAt) > CATALOGO_CACHE_TTL_MS) {
+      try { localStorage.removeItem(CATALOGO_CACHE_KEY); } catch (eRm) {}
+      mostrarEsqueletosCatalogo();
+      return false;
+    }
     if (parsed && parsed.success && Array.isArray(parsed.productos) && parsed.productos.length > 0) {
       aplicarDatosCatalogo(parsed);
       recalcularCarrito();
@@ -868,11 +875,11 @@ function hidratarCatalogoDesdeCache() {
   return false;
 }
 
-async function cargarPrecios(force = false) {
+async function cargarPrecios(force = false, bypassCache = false) {
   if (cargandoPreciosPromise) {
     return cargandoPreciosPromise;
   }
-  if (!force && Date.now() - ultimoFetchPrecios < 3000) {
+  if (!force && !bypassCache && Date.now() - ultimoFetchPrecios < 3000) {
     return { huboCambios: false, cambiosPrecio: false, productosQuitados: false };
   }
 
@@ -882,7 +889,7 @@ async function cargarPrecios(force = false) {
 
     let data = null;
     try {
-      data = await fetchPreciosWeb();
+      data = await fetchPreciosWeb(bypassCache);
     } catch (e1) {
       console.warn('[PRECIOS] Falló intento 1 de getPreciosWeb:', e1.message);
     }
@@ -892,7 +899,7 @@ async function cargarPrecios(force = false) {
       console.log('[PRECIOS] Reintentando getPreciosWeb en 2 segundos...');
       await new Promise(resolve => setTimeout(resolve, 2000));
       try {
-        data = await fetchPreciosWeb();
+        data = await fetchPreciosWeb(bypassCache);
       } catch (e2) {
         console.warn('[PRECIOS] Falló intento 2 (reintento) de getPreciosWeb:', e2.message);
       }
@@ -903,6 +910,7 @@ async function cargarPrecios(force = false) {
       try {
         localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({
           success: true,
+          cachedAt: Date.now(),
           monto_minimo: data.monto_minimo,
           pedido_minimo: data.pedido_minimo,
           costo_envio: data.costo_envio,
@@ -3282,6 +3290,71 @@ function updateSummary() {
     }
 }
 
+let tipoDireccionSeleccionado = 'calle';
+
+function seleccionarTipoDireccion(tipo) {
+    tipoDireccionSeleccionado = tipo === 'barrio' ? 'barrio' : 'calle';
+    const btnCalle = document.getElementById('addr-type-calle');
+    const btnBarrio = document.getElementById('addr-type-barrio');
+    const boxCalle = document.getElementById('addr-fields-calle');
+    const boxBarrio = document.getElementById('addr-fields-barrio');
+    if (btnCalle && btnCalle.classList) btnCalle.classList.toggle('active', tipoDireccionSeleccionado === 'calle');
+    if (btnBarrio && btnBarrio.classList) btnBarrio.classList.toggle('active', tipoDireccionSeleccionado === 'barrio');
+    if (boxCalle) boxCalle.style.display = tipoDireccionSeleccionado === 'calle' ? 'grid' : 'none';
+    if (boxBarrio) boxBarrio.style.display = tipoDireccionSeleccionado === 'barrio' ? 'grid' : 'none';
+    componerDireccionFormulario();
+}
+
+function componerDireccionFormulario() {
+    const refVal = (document.getElementById('addr-ref')?.value || '').trim();
+    const hiddenDir = document.getElementById('address') || document.querySelector('[name="direccion"]');
+    if (!document.getElementById('addr-calle') && !document.getElementById('addr-barrio')) {
+        const legacyVal = (hiddenDir?.value || '').trim();
+        return {
+            ok: Boolean(legacyVal && /\d/.test(legacyVal)),
+            error: 'Completá la dirección: calle y altura, o barrio y lote.',
+            direccion: legacyVal,
+            barrio: '',
+            lote: ''
+        };
+    }
+
+    let direccion = '';
+    let barrio = '';
+    let lote = '';
+    if (tipoDireccionSeleccionado === 'barrio') {
+        barrio = (document.getElementById('addr-barrio')?.value || '').trim();
+        lote = (document.getElementById('addr-lote')?.value || '').trim();
+        const manzana = (document.getElementById('addr-manzana')?.value || '').trim();
+        if (!barrio || !lote) {
+            if (hiddenDir) hiddenDir.value = '';
+            return { ok: false, error: 'Completá el nombre del barrio cerrado y el lote o casa.', direccion: '', barrio, lote };
+        }
+        direccion = `Barrio ${barrio}, Lote/Casa ${lote}`;
+        if (manzana) direccion += `, Mz ${manzana}`;
+    } else {
+        const calle = (document.getElementById('addr-calle')?.value || '').trim();
+        const altura = (document.getElementById('addr-altura')?.value || '').trim();
+        if (!calle || !altura || !/\d/.test(altura)) {
+            if (hiddenDir) hiddenDir.value = '';
+            return { ok: false, error: 'Completá la calle y la altura numérica.', direccion: '', barrio: '', lote: '' };
+        }
+        direccion = `${calle} ${altura}`;
+    }
+    if (refVal) direccion += ` (${refVal})`;
+    if (hiddenDir) hiddenDir.value = direccion;
+    return { ok: true, error: '', direccion, barrio, lote };
+}
+
+if (typeof document !== 'undefined') {
+    ['addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote', 'addr-manzana', 'addr-ref'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && el.addEventListener) {
+            el.addEventListener('input', () => componerDireccionFormulario());
+        }
+    });
+}
+
 async function handleOrderSubmit(e) {
     e.preventDefault();
     
@@ -3307,10 +3380,19 @@ async function handleOrderSubmit(e) {
     // Capturar campos obligatorios y validar
     const nombre = document.querySelector('[name="nombre"]').value.trim();
     const telefono = document.querySelector('[name="telefono"]').value.trim();
-    const direccion = document.querySelector('[name="direccion"]').value.trim();
+    const telDigitos = telefono.replace(/\D/g, '');
+    const dirInfo = componerDireccionFormulario();
 
-    if (!nombre || !telefono || !direccion) {
-        alert("Por favor, completa los campos de nombre, teléfono y dirección.");
+    if (!nombre) {
+        alert("Por favor, completá tu nombre completo.");
+        return;
+    }
+    if (telDigitos.length < 10) {
+        alert("Ingresá un teléfono/WhatsApp válido con al menos 10 dígitos.");
+        return;
+    }
+    if (!dirInfo.ok) {
+        alert(dirInfo.error);
         return;
     }
 
@@ -3361,10 +3443,30 @@ async function processOrder(form) {
     // 4. Capturar campos obligatorios y validar (Evitar envíos vacíos)
     const nombre = document.querySelector('[name="nombre"]').value.trim();
     const telefono = document.querySelector('[name="telefono"]').value.trim();
-    const direccion = document.querySelector('[name="direccion"]').value.trim();
+    const telDigitos = telefono.replace(/\D/g, '');
+    const dirInfo = componerDireccionFormulario();
+    const direccion = dirInfo.direccion;
 
-    if (!nombre || !telefono || !direccion) {
-        alert("Por favor, completa los campos de nombre, teléfono y dirección.");
+    if (!nombre) {
+        alert("Por favor, completá tu nombre completo.");
+        orderSubmitting = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            actualizarTextoBotonFinalizar();
+        }
+        return;
+    }
+    if (telDigitos.length < 10) {
+        alert("Ingresá un teléfono/WhatsApp válido con al menos 10 dígitos.");
+        orderSubmitting = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            actualizarTextoBotonFinalizar();
+        }
+        return;
+    }
+    if (!dirInfo.ok) {
+        alert(dirInfo.error);
         orderSubmitting = false;
         if (submitBtn) {
             submitBtn.disabled = false;
@@ -3373,9 +3475,9 @@ async function processOrder(form) {
         return;
     }
 
-    // Volver a ejecutar cargarPrecios justo antes de enviar el pedido
+    // Volver a ejecutar cargarPrecios sin caché antes de enviar el pedido
     // Si hubo cambios de precio o catálogo, no enviarlo y mostrar aviso para revisar el total
-    const resPrecios = await cargarPrecios(true);
+    const resPrecios = await cargarPrecios(true, true);
     if (!preciosCargadosOk) {
         deshabilitarBotonFinalizar();
         orderSubmitting = false;
@@ -3439,7 +3541,28 @@ async function processOrder(form) {
 
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
     const { descuentoCupon, costoEnvio, totalFinal } = calcularTotalesCarrito(baseTotal);
-    const idToken = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb() : '';
+    let idToken = '';
+    if (typeof window.obtenerIdTokenWeb === 'function') {
+        try { idToken = await window.obtenerIdTokenWeb(); } catch (eTok1) { idToken = ''; }
+        if (!idToken) {
+            try { idToken = await window.obtenerIdTokenWeb(true); } catch (eTok2) { idToken = ''; }
+        }
+        if (!idToken) {
+            orderSubmitting = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                actualizarTextoBotonFinalizar();
+            }
+            window.continuarCheckoutPostLogin = true;
+            const msgSesion = "Tu sesión de Google venció. Volvé a iniciar sesión para enviar tu pedido.";
+            if (typeof window.solicitarLoginGoogle === 'function') {
+                window.solicitarLoginGoogle(msgSesion);
+            } else {
+                alert(msgSesion);
+            }
+            return;
+        }
+    }
 
     // Armar detalle_json: Market incluye EAN + nombre completo + cantidad + precio; Huerta igual que hoy
     const detalleJson = Object.values(cart).map(item => {
@@ -3491,6 +3614,9 @@ async function processOrder(form) {
         "detalle_json": detalleJson
     };
 
+    if (dirInfo.barrio) orderData.barrio = dirInfo.barrio;
+    if (dirInfo.lote) orderData.lote = dirInfo.lote;
+
     if (metodoPago === METODO_PAGO_ONLINE) {
         orderData.web_url = (typeof window !== 'undefined' && window.location && window.location.origin)
             ? window.location.origin
@@ -3502,12 +3628,17 @@ async function processOrder(form) {
 
     console.log("Enviando pedido a crearPedidoWeb:", orderData);
 
+    const pedidoController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const pedidoTimer = pedidoController ? setTimeout(() => pedidoController.abort(), 30000) : null;
+
     try {
         const response = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify(orderData)
+            body: JSON.stringify(orderData),
+            ...(pedidoController ? { signal: pedidoController.signal } : {})
         });
+        if (pedidoTimer) clearTimeout(pedidoTimer);
 
         if (!response.ok) {
             throw new Error(`Error en el servidor (HTTP ${response.status})`);
@@ -3519,13 +3650,14 @@ async function processOrder(form) {
             if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
                 const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
                 alert(`No hay stock suficiente para:\n${detalleFalt}`);
-                await cargarPrecios(true);
+                await cargarPrecios(true, true);
                 return;
             }
             throw new Error((resData && resData.error) || 'No se pudo registrar el pedido.');
         }
 
-        const totalConfirmado = (resData.total !== undefined && resData.total !== null) ? Number(resData.total) + costoEnvio : totalFinal;
+        // crearPedidoWeb ya devuelve resData.total con el envío incluido (no volver a sumarlo)
+        const totalConfirmado = (resData.total !== undefined && resData.total !== null) ? Number(resData.total) : totalFinal;
         const numeroConfirmado = resData.numero_pedido || numeroPedido;
 
         // Si es pago al recibir: muestra cartel de confirmación
@@ -3574,13 +3706,21 @@ async function processOrder(form) {
             return;
         }
     } catch (error) {
+        if (pedidoTimer) clearTimeout(pedidoTimer);
         console.error('Error al enviar el pedido:', error);
+        const esTimeout = error && error.name === 'AbortError';
+        const msgError = esTimeout
+            ? 'No pudimos confirmar si tu pedido entró. Revisá tu mail o escribinos por WhatsApp antes de volver a intentar.'
+            : (error?.message || (metodoPago === METODO_PAGO_ONLINE
+                ? 'Hubo un problema al conectar con Mercado Pago. Podés reintentar o elegir "Pagar al recibir".'
+                : 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.'));
         if (metodoPago === METODO_PAGO_ONLINE) {
-            mostrarErrorPagoOnline(error?.message || 'Hubo un problema al conectar con Mercado Pago. Podés reintentar o elegir "Pagar al recibir".');
+            mostrarErrorPagoOnline(msgError);
         } else {
-            alert(error?.message || 'Hubo un error al enviar el pedido. Por favor, intenta de nuevo o contáctanos por WhatsApp.');
+            alert(msgError);
         }
     } finally {
+        if (pedidoTimer) clearTimeout(pedidoTimer);
         orderSubmitting = false;
         if (submitBtn) {
             submitBtn.disabled = false;
