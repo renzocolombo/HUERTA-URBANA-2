@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=137');
+  navigator.serviceWorker.register('sw.js?v=138');
 }
 
 // Constantes y estado de método de pago
@@ -2639,9 +2639,7 @@ function renderCardProducto(prod) {
     const esKgCard = esProductoPorKg(prod);
     const minusCardLabel = esKgCard ? 'Quitar ½ kg' : 'Quitar uno';
     const plusCardLabel = esKgCard ? 'Sumar ½ kg' : 'Sumar uno';
-    const estCardHtml = (esKgCard && qty > 0)
-        ? `<span class="market-card-est">≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}</span>`
-        : '';
+    const estCardHtml = `<div class="market-card-est ${esKgCard && qty > 0 ? '' : 'is-empty'}">${esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;'}</div>`;
 
     const controlHtml = sinStock
         ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
@@ -2680,8 +2678,11 @@ function renderCardProducto(prod) {
                 <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
-                        ${oldPriceHtml}
-                        <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}${estCardHtml}
+                        <div class="market-card-price-main">
+                            ${oldPriceHtml}
+                            <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
+                        </div>
+                        ${estCardHtml}
                     </div>
                     <div class="market-card-action">
                         ${controlHtml}
