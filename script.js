@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=134');
+  navigator.serviceWorker.register('sw.js?v=135');
 }
 
 // Constantes y estado de método de pago
@@ -3496,6 +3496,12 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
 
     // Detalle de productos con cantidades
     const items = Object.values(cartSnapshot && Object.keys(cartSnapshot).length > 0 ? cartSnapshot : cart);
+    const qtyEl = document.getElementById('success-order-qty');
+    const countEl = document.getElementById('success-products-count');
+    const detailsEl = document.getElementById('success-products-details');
+    if (qtyEl) qtyEl.textContent = `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`;
+    if (countEl) countEl.textContent = String(items.length);
+    if (detailsEl && 'open' in detailsEl) detailsEl.open = false;
     const successPesoNote = document.getElementById('success-peso-note');
     if (successPesoNote) successPesoNote.style.display = items.some(esProductoPorKg) ? 'block' : 'none';
     let productsListHtml = '';
