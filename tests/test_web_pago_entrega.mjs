@@ -404,19 +404,25 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v147 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v147"), "sw.js debe tener cache v147");
-  assert(swCode.includes("style.css?v=112.0"), "sw.js debe cachear style.css?v=112.0");
-  assert(swCode.includes("script.js?v=113.0"), "sw.js debe cachear script.js?v=113.0");
+test("sw.js tiene versión huerta-urbana-static-v148 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v148"), "sw.js debe tener cache v148");
+  assert(swCode.includes("style.css?v=113.0"), "sw.js debe cachear style.css?v=113.0");
+  assert(swCode.includes("script.js?v=114.0"), "sw.js debe cachear script.js?v=114.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=112.0"), "index.html debe usar style.css?v=112.0");
-  assert(htmlCode.includes("script.js?v=113.0"), "index.html debe usar script.js?v=113.0");
+  assert(htmlCode.includes("style.css?v=113.0"), "index.html debe usar style.css?v=113.0");
+  assert(htmlCode.includes("script.js?v=114.0"), "index.html debe usar script.js?v=114.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=112.0"), "terminos.html debe usar style.css?v=112.0");
-  assert(privacidadCode.includes("style.css?v=112.0"), "privacidad.html debe usar style.css?v=112.0");
+  assert(terminosCode.includes("style.css?v=113.0"), "terminos.html debe usar style.css?v=113.0");
+  assert(privacidadCode.includes("style.css?v=113.0"), "privacidad.html debe usar style.css?v=113.0");
+});
+
+test("Armá tu lista queda como Próximamente con bandera LISTA_25_HABILITADA sin borrar el código", () => {
+  assert(scriptCode.includes("const LISTA_25_HABILITADA = false;"), "script.js debe tener bandera LISTA_25_HABILITADA = false");
+  assert(htmlCode.includes('id="card-arma-tu-lista"') && htmlCode.includes('id="badge-lista-25-proximamente"'), "index.html debe tener badge Próximamente");
+  assert(htmlCode.includes('¿Querés otra marca?') && htmlCode.includes('Recomendar producto'), "No se debe tocar la tarjeta de recomendación de marcas");
 });
 
 test("Checkout: sin Manzana, con Tortuguitas, novalidate y validación inline en todos los campos", () => {

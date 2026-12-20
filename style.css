@@ -6788,6 +6788,45 @@ header#header.app-topbar .grid-item-shipping {
     box-shadow: 0 14px 32px rgba(27, 138, 62, 0.14);
 }
 
+.custom-order-card.is-proximamente {
+    position: relative;
+    border-color: #d5e2cf;
+    background: #fafaf6;
+}
+
+.custom-order-card.is-proximamente:hover {
+    transform: none;
+    background: #fafaf6;
+    border-color: #d5e2cf;
+    box-shadow: 0 10px 26px rgba(27, 138, 62, 0.08);
+}
+
+.custom-order-proximamente-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: #e8f5ec;
+    border: 1px solid #bce8cb;
+    color: var(--hu-primary-dark, #146c30);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.custom-order-card.is-proximamente .custom-order-wa-btn {
+    background: #e2e8f0;
+    color: #475569;
+    cursor: default;
+    box-shadow: none;
+}
+
+.custom-order-card.is-proximamente .custom-order-wa-btn:hover {
+    background: #e2e8f0;
+    transform: none;
+}
+
 .custom-order-card-icon {
     width: 52px;
     height: 52px;

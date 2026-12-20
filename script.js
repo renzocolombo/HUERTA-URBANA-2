@@ -1,7 +1,41 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=147');
+  navigator.serviceWorker.register('sw.js?v=148');
+}
+
+// Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
+const LISTA_25_HABILITADA = false;
+
+function aplicarEstadoLista25() {
+  if (typeof document === 'undefined') return;
+  const card = document.getElementById('card-arma-tu-lista');
+  const badge = document.getElementById('badge-lista-25-proximamente');
+  const btn = document.getElementById('btn-arma-tu-lista');
+  if (!card) return;
+
+  if (!LISTA_25_HABILITADA) {
+    if (card.classList) card.classList.add('is-proximamente');
+    if (badge) badge.style.display = 'inline-flex';
+    if (btn) {
+      btn.setAttribute('aria-disabled', 'true');
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof mostrarAviso === 'function') {
+          mostrarAviso('¡Muy pronto vas a poder armar tu lista del 25!');
+        }
+      });
+    }
+  } else {
+    if (card.classList) card.classList.remove('is-proximamente');
+    if (badge) badge.style.display = 'none';
+    if (btn) btn.removeAttribute('aria-disabled');
+  }
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('DOMContentLoaded', aplicarEstadoLista25);
 }
 
 // Constantes y estado de método de pago
