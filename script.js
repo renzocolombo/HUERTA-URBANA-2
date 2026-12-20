@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=141');
+  navigator.serviceWorker.register('sw.js?v=142');
 }
 
 // Constantes y estado de método de pago
@@ -74,36 +74,63 @@ let openedFromCart = false;
 /* ── PWA: Sistema de Instalación ─────────────────────── */
 let deferredPrompt = null;
 
-// 1. Capturar el evento nativo de Chrome/Android
+const PWA_DISMISS_UNTIL_KEY = 'huerta_pwa_dismissed_until';
+const PWA_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function esCelularOTabletPWA() {
+  try {
+    const ua = String(navigator.userAgent || '').toLowerCase();
+    const uaMobile = /android|iphone|ipad|ipod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (uaMobile) return true;
+    const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+    const narrow = typeof window !== 'undefined' && window.innerWidth <= 820;
+    return Boolean(hasTouch && narrow);
+  } catch (e) {
+    return false;
+  }
+}
+
+function pwaBannerDescartado() {
+  try {
+    const until = Number(localStorage.getItem(PWA_DISMISS_UNTIL_KEY) || 0);
+    return until > Date.now();
+  } catch (e) {
+    return false;
+  }
+}
+
+function puedeMostrarPwaBanner() {
+  try {
+    const isInstalled = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const wasInstalledBefore = localStorage.getItem('huerta_pwa_instalada') === 'true';
+    const locked = document.documentElement.classList.contains('preview-locked');
+    const inCheckout = Boolean(document.body && document.body.classList.contains('is-checkout-open'));
+    return esCelularOTabletPWA() && !isInstalled && !wasInstalledBefore && !pwaBannerDescartado() && !locked && !inCheckout;
+  } catch (e) {
+    return false;
+  }
+}
+
+// 1. Capturar el evento nativo de Chrome/Android (solo celular/tablet)
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  console.log('PWA Evento capturado mostrando banner en 3 segundos');
   setTimeout(() => {
-    if (document.documentElement.classList.contains('preview-locked') || sessionStorage.getItem('pwa_dismissed') === 'true') return;
+    if (!puedeMostrarPwaBanner()) return;
     const banner = document.getElementById('pwa-banner');
     if (banner) {
       banner.classList.add('pwa-visible');
-      console.log('PWA Banner mostrado');
-    } else {
-      console.log('PWA ERROR banner no encontrado en el DOM');
     }
   }, 3000);
 });
 
-// 2. Mostrar el banner siempre en mobile si no está instalada (Independiente del evento)
+// 2. Mostrar el banner solo en celular/tablet si no está instalada (Independiente del evento)
 setTimeout(() => {
-  const ua = navigator.userAgent.toLowerCase();
-  const isMobile = ua.includes('android') || ua.includes('iphone') || ua.includes('ipad');
-  const isInstalled = window.matchMedia('(display-mode: standalone)').matches;
-  const wasInstalledBefore = localStorage.getItem('huerta_pwa_instalada') === 'true';
-  
-  if (isMobile && !isInstalled && !wasInstalledBefore && sessionStorage.getItem('pwa_dismissed') !== 'true' && !document.documentElement.classList.contains('preview-locked')) {
-    const banner = document.getElementById('pwa-banner');
-    if (banner) {
-      banner.classList.add('pwa-visible');
-      console.log('PWA Banner mostrado en mobile (Fallback manual)');
-    }
+  if (!puedeMostrarPwaBanner()) return;
+  const banner = document.getElementById('pwa-banner');
+  if (banner) {
+    banner.classList.add('pwa-visible');
   }
 }, 3000);
 
@@ -168,9 +195,10 @@ window.dismissPWABanner = function() {
   if (banner) {
     banner.style.display = 'none';
     banner.classList.remove('pwa-visible');
-    sessionStorage.setItem('pwa_dismissed', 'true');
-    console.log('PWA Banner descartado');
   }
+  try {
+    localStorage.setItem(PWA_DISMISS_UNTIL_KEY, String(Date.now() + PWA_DISMISS_MS));
+  } catch (e) {}
 };
 
 window.addEventListener('appinstalled', () => {
@@ -2263,6 +2291,8 @@ function setCheckoutOpen(activar) {
         document.body.classList.toggle('is-checkout-open', activo);
     }
     if (activo) {
+        const pwaBanner = document.getElementById('pwa-banner');
+        if (pwaBanner && pwaBanner.classList) pwaBanner.classList.remove('pwa-visible');
         const notesEl = document.getElementById('notes');
         if (notesEl && notesEl.addEventListener && !notesEl.dataset?.v2Autogrow) {
             if (notesEl.dataset) notesEl.dataset.v2Autogrow = '1';

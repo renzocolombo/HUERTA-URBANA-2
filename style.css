@@ -7847,7 +7847,8 @@ header#header.app-topbar .grid-item-shipping {
 
 /* ── Checkout definitivo ─────────────────────────────── */
 body.is-checkout-open #header,
-body.is-checkout-open .footer {
+body.is-checkout-open .footer,
+body.is-checkout-open .pwa-banner {
     display: none !important;
 }
 
