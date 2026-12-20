@@ -404,19 +404,28 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v146 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v146"), "sw.js debe tener cache v146");
-  assert(swCode.includes("style.css?v=111.0"), "sw.js debe cachear style.css?v=111.0");
-  assert(swCode.includes("script.js?v=112.0"), "sw.js debe cachear script.js?v=112.0");
+test("sw.js tiene versión huerta-urbana-static-v147 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v147"), "sw.js debe tener cache v147");
+  assert(swCode.includes("style.css?v=112.0"), "sw.js debe cachear style.css?v=112.0");
+  assert(swCode.includes("script.js?v=113.0"), "sw.js debe cachear script.js?v=113.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=111.0"), "index.html debe usar style.css?v=111.0");
-  assert(htmlCode.includes("script.js?v=112.0"), "index.html debe usar script.js?v=112.0");
+  assert(htmlCode.includes("style.css?v=112.0"), "index.html debe usar style.css?v=112.0");
+  assert(htmlCode.includes("script.js?v=113.0"), "index.html debe usar script.js?v=113.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=111.0"), "terminos.html debe usar style.css?v=111.0");
-  assert(privacidadCode.includes("style.css?v=111.0"), "privacidad.html debe usar style.css?v=111.0");
+  assert(terminosCode.includes("style.css?v=112.0"), "terminos.html debe usar style.css?v=112.0");
+  assert(privacidadCode.includes("style.css?v=112.0"), "privacidad.html debe usar style.css?v=112.0");
+});
+
+test("Checkout: sin Manzana, con Tortuguitas, novalidate y validación inline en todos los campos", () => {
+  assert(!htmlCode.includes('id="addr-manzana"'), "No debe existir el campo Manzana");
+  assert(htmlCode.includes('<option value="Tortuguitas">Tortuguitas</option>'), "Localidad debe incluir Tortuguitas");
+  assert(htmlCode.includes('<form id="order-form" novalidate>'), "order-form debe tener novalidate");
+  assert(scriptCode.includes("function validarCamposCheckout()"), "Debe existir validarCamposCheckout");
+  assert(scriptCode.includes("campo-invalido") && scriptCode.includes("campo-error-msg"), "Debe usar borde rojo y texto inline");
+  assert(scriptCode.includes("Falta la altura") && scriptCode.includes("Falta el lote o casa"), "Mensajes inline de dirección");
 });
 
 test("Pre-lanzamiento: total sin doble envío, bypassCache, timeout 30s, id_token, TTL caché, dirección estructurada y SW fallback", () => {
