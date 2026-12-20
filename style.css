@@ -8175,9 +8175,27 @@ body.is-checkout-open .checkout-v2-right-slot {
     }
     body.is-checkout-open .addr-fields-barrio {
         display: grid;
-        grid-template-columns: 1.35fr 0.9fr 0.75fr;
+        grid-template-columns: 1.35fr 1fr;
         gap: 6px;
         margin-bottom: 3px;
+    }
+    body.is-checkout-open .campo-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .campo-invalido {
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+        box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.15) !important;
+    }
+    .campo-error-msg {
+        display: block;
+        color: #dc2626;
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.2;
+        margin-top: 2px;
     }
     body.is-checkout-open .addr-ref-input {
         width: 100%;
@@ -8394,6 +8412,15 @@ body.is-checkout-open .checkout-v2-right-slot {
     }
     .addr-ref-input {
         width: 100%;
+    }
+    .campo-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .campo-error-msg {
+        font-size: 0.78rem;
+        margin-top: 3px;
     }
 
     body.is-checkout-open .checkout-v2-mobile-bar {

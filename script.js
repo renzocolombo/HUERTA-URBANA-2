@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=146');
+  navigator.serviceWorker.register('sw.js?v=147');
 }
 
 // Constantes y estado de método de pago
@@ -3302,7 +3302,35 @@ function seleccionarTipoDireccion(tipo) {
     if (btnBarrio && btnBarrio.classList) btnBarrio.classList.toggle('active', tipoDireccionSeleccionado === 'barrio');
     if (boxCalle) boxCalle.style.display = tipoDireccionSeleccionado === 'calle' ? 'grid' : 'none';
     if (boxBarrio) boxBarrio.style.display = tipoDireccionSeleccionado === 'barrio' ? 'grid' : 'none';
+    ['addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote'].forEach((id) => {
+        limpiarErrorCampo(document.getElementById(id));
+    });
     componerDireccionFormulario();
+}
+
+function mostrarErrorCampo(el, mensaje) {
+    if (!el) return;
+    if (el.classList) el.classList.add('campo-invalido');
+    if (el.setAttribute) el.setAttribute('aria-invalid', 'true');
+    const parent = el.parentElement;
+    if (!parent) return;
+    let msgEl = parent.querySelector ? parent.querySelector('.campo-error-msg') : null;
+    if (!msgEl && typeof document !== 'undefined' && document.createElement) {
+        msgEl = document.createElement('span');
+        msgEl.className = 'campo-error-msg';
+        msgEl.setAttribute('role', 'alert');
+        if (parent.appendChild) parent.appendChild(msgEl);
+    }
+    if (msgEl) msgEl.textContent = mensaje;
+}
+
+function limpiarErrorCampo(el) {
+    if (!el) return;
+    if (el.classList) el.classList.remove('campo-invalido');
+    if (el.removeAttribute) el.removeAttribute('aria-invalid');
+    const parent = el.parentElement;
+    const msgEl = (parent && parent.querySelector) ? parent.querySelector('.campo-error-msg') : null;
+    if (msgEl && msgEl.remove) msgEl.remove();
 }
 
 function componerDireccionFormulario() {
@@ -3325,13 +3353,11 @@ function componerDireccionFormulario() {
     if (tipoDireccionSeleccionado === 'barrio') {
         barrio = (document.getElementById('addr-barrio')?.value || '').trim();
         lote = (document.getElementById('addr-lote')?.value || '').trim();
-        const manzana = (document.getElementById('addr-manzana')?.value || '').trim();
         if (!barrio || !lote) {
             if (hiddenDir) hiddenDir.value = '';
             return { ok: false, error: 'Completá el nombre del barrio cerrado y el lote o casa.', direccion: '', barrio, lote };
         }
         direccion = `Barrio ${barrio}, Lote/Casa ${lote}`;
-        if (manzana) direccion += `, Mz ${manzana}`;
     } else {
         const calle = (document.getElementById('addr-calle')?.value || '').trim();
         const altura = (document.getElementById('addr-altura')?.value || '').trim();
@@ -3346,11 +3372,88 @@ function componerDireccionFormulario() {
     return { ok: true, error: '', direccion, barrio, lote };
 }
 
+function validarCamposCheckout() {
+    const hasStructured = Boolean(document.getElementById('addr-calle') || document.getElementById('addr-barrio'));
+    let primerInvalido = null;
+    const marcar = (el, msg) => {
+        mostrarErrorCampo(el, msg);
+        if (!primerInvalido && el) primerInvalido = el;
+    };
+
+    const elNombre = document.getElementById('fullname') || document.querySelector('[name="nombre"]');
+    const elTel = document.getElementById('phone') || document.querySelector('[name="telefono"]');
+    const elEmail = document.getElementById('email') || document.querySelector('[name="email"]');
+    const elLoc = document.getElementById('locality') || document.querySelector('[name="localidad"]');
+
+    const nombre = (elNombre?.value || '').trim();
+    const telefono = (elTel?.value || '').trim();
+    const telDigitos = telefono.replace(/\D/g, '');
+    const email = (elEmail?.value || '').trim();
+    const localidad = (elLoc?.value || '').trim();
+
+    if (!nombre) marcar(elNombre, 'Falta tu nombre');
+    else limpiarErrorCampo(elNombre);
+
+    if (!telefono) marcar(elTel, 'Falta el teléfono');
+    else if (telDigitos.length < 10) marcar(elTel, 'Ingresá al menos 10 dígitos');
+    else limpiarErrorCampo(elTel);
+
+    if (elEmail) {
+        if (!email) marcar(elEmail, 'Falta el correo');
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) marcar(elEmail, 'Correo inválido');
+        else limpiarErrorCampo(elEmail);
+    }
+
+    if (elLoc) {
+        if (!localidad) marcar(elLoc, 'Elegí una localidad');
+        else limpiarErrorCampo(elLoc);
+    }
+
+    if (hasStructured) {
+        if (tipoDireccionSeleccionado === 'barrio') {
+            const elBarrio = document.getElementById('addr-barrio');
+            const elLote = document.getElementById('addr-lote');
+            if (!(elBarrio?.value || '').trim()) marcar(elBarrio, 'Falta el nombre del barrio');
+            else limpiarErrorCampo(elBarrio);
+            if (!(elLote?.value || '').trim()) marcar(elLote, 'Falta el lote o casa');
+            else limpiarErrorCampo(elLote);
+        } else {
+            const elCalle = document.getElementById('addr-calle');
+            const elAltura = document.getElementById('addr-altura');
+            if (!(elCalle?.value || '').trim()) marcar(elCalle, 'Falta la calle');
+            else limpiarErrorCampo(elCalle);
+            const alturaVal = (elAltura?.value || '').trim();
+            if (!alturaVal || !/\d/.test(alturaVal)) marcar(elAltura, 'Falta la altura');
+            else limpiarErrorCampo(elAltura);
+        }
+    }
+
+    const dirInfo = componerDireccionFormulario();
+    if (!hasStructured && !dirInfo.ok) {
+        const elAddrLegacy = document.getElementById('address') || document.querySelector('[name="direccion"]');
+        marcar(elAddrLegacy, dirInfo.error);
+    }
+
+    if (primerInvalido) {
+        try { primerInvalido.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        try { primerInvalido.focus({ preventScroll: true }); } catch (e) { try { primerInvalido.focus(); } catch (e2) {} }
+        return { ok: false, nombre, telefono, dirInfo };
+    }
+    return { ok: true, nombre, telefono, dirInfo };
+}
+
 if (typeof document !== 'undefined') {
-    ['addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote', 'addr-manzana', 'addr-ref'].forEach((id) => {
+    ['fullname', 'phone', 'email', 'locality', 'addr-calle', 'addr-altura', 'addr-barrio', 'addr-lote', 'addr-ref'].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.addEventListener) {
-            el.addEventListener('input', () => componerDireccionFormulario());
+            const ev = id === 'locality' ? 'change' : 'input';
+            el.addEventListener(ev, () => {
+                limpiarErrorCampo(el);
+                if (id.startsWith('addr-')) componerDireccionFormulario();
+            });
+            if (id === 'locality') {
+                el.addEventListener('input', () => limpiarErrorCampo(el));
+            }
         }
     });
 }
@@ -3377,24 +3480,9 @@ async function handleOrderSubmit(e) {
         return;
     }
 
-    // Capturar campos obligatorios y validar
-    const nombre = document.querySelector('[name="nombre"]').value.trim();
-    const telefono = document.querySelector('[name="telefono"]').value.trim();
-    const telDigitos = telefono.replace(/\D/g, '');
-    const dirInfo = componerDireccionFormulario();
-
-    if (!nombre) {
-        alert("Por favor, completá tu nombre completo.");
-        return;
-    }
-    if (telDigitos.length < 10) {
-        alert("Ingresá un teléfono/WhatsApp válido con al menos 10 dígitos.");
-        return;
-    }
-    if (!dirInfo.ok) {
-        alert(dirInfo.error);
-        return;
-    }
+    // Validación inline de todos los campos obligatorios (sin globitos nativos)
+    const valRes = validarCamposCheckout();
+    if (!valRes.ok) return;
 
     processOrder(e.target);
 }
@@ -3440,40 +3528,18 @@ async function processOrder(form) {
         return;
     }
 
-    // 4. Capturar campos obligatorios y validar (Evitar envíos vacíos)
-    const nombre = document.querySelector('[name="nombre"]').value.trim();
-    const telefono = document.querySelector('[name="telefono"]').value.trim();
-    const telDigitos = telefono.replace(/\D/g, '');
-    const dirInfo = componerDireccionFormulario();
+    // 4. Validación inline de todos los campos obligatorios (sin globitos nativos)
+    const valRes = validarCamposCheckout();
+    if (!valRes.ok) {
+        orderSubmitting = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            actualizarTextoBotonFinalizar();
+        }
+        return;
+    }
+    const { nombre, telefono, dirInfo } = valRes;
     const direccion = dirInfo.direccion;
-
-    if (!nombre) {
-        alert("Por favor, completá tu nombre completo.");
-        orderSubmitting = false;
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            actualizarTextoBotonFinalizar();
-        }
-        return;
-    }
-    if (telDigitos.length < 10) {
-        alert("Ingresá un teléfono/WhatsApp válido con al menos 10 dígitos.");
-        orderSubmitting = false;
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            actualizarTextoBotonFinalizar();
-        }
-        return;
-    }
-    if (!dirInfo.ok) {
-        alert(dirInfo.error);
-        orderSubmitting = false;
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            actualizarTextoBotonFinalizar();
-        }
-        return;
-    }
 
     // Volver a ejecutar cargarPrecios sin caché antes de enviar el pedido
     // Si hubo cambios de precio o catálogo, no enviarlo y mostrar aviso para revisar el total

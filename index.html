@@ -129,7 +129,7 @@
       }
     </style>
 
-    <link rel="stylesheet" href="style.css?v=111.0">
+    <link rel="stylesheet" href="style.css?v=112.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -642,7 +642,7 @@
                             </button>
                         </div>
                         <h3>Datos de Entrega</h3>
-                        <form id="order-form">
+                        <form id="order-form" novalidate>
                             <!-- Campos de Control (Ocultos para Make/Google Sheets) -->
                             <input type="hidden" name="numero_pedido">
                             <input type="hidden" name="fecha">
@@ -659,11 +659,11 @@
                                 <div class="form-group">
                                     <label for="fullname">Nombre Completo</label>
                                     <input type="text" id="fullname" name="nombre" placeholder="Nombre y Apellido"
-                                        required autocomplete="name">
+                                        autocomplete="name">
                                 </div>
                                 <div class="form-group">
                                     <label for="phone">Teléfono / WhatsApp</label>
-                                    <input type="tel" id="phone" name="telefono" placeholder="Ej: 11 1234 5678" required
+                                    <input type="tel" id="phone" name="telefono" placeholder="Ej: 11 1234 5678"
                                         autocomplete="tel">
                                 </div>
                             </div>
@@ -672,7 +672,7 @@
                                 <div class="form-group full-width-group">
                                     <label for="email">Correo Electrónico</label>
                                     <input type="email" id="email" name="email" placeholder="ejemplo@correo.com"
-                                        required autocomplete="email">
+                                        autocomplete="email">
                                 </div>
                             </div>
 
@@ -684,20 +684,27 @@
                                         <button type="button" id="addr-type-barrio" class="addr-type-btn" onclick="seleccionarTipoDireccion('barrio')">Barrio cerrado</button>
                                     </div>
                                     <div id="addr-fields-calle" class="addr-fields-grid addr-fields-calle">
-                                        <input type="text" id="addr-calle" placeholder="Calle (ej: Av. Siempreviva)" autocomplete="address-line1">
-                                        <input type="text" id="addr-altura" inputmode="numeric" placeholder="Altura / N°" autocomplete="off">
+                                        <div class="campo-wrap">
+                                            <input type="text" id="addr-calle" placeholder="Calle (ej: Av. Siempreviva)" autocomplete="address-line1">
+                                        </div>
+                                        <div class="campo-wrap">
+                                            <input type="text" id="addr-altura" inputmode="numeric" placeholder="Altura / N°" autocomplete="off">
+                                        </div>
                                     </div>
                                     <div id="addr-fields-barrio" class="addr-fields-grid addr-fields-barrio" style="display: none;">
-                                        <input type="text" id="addr-barrio" placeholder="Nombre del barrio" autocomplete="off">
-                                        <input type="text" id="addr-lote" placeholder="Lote / Casa" autocomplete="off">
-                                        <input type="text" id="addr-manzana" placeholder="Mz (opcional)" autocomplete="off">
+                                        <div class="campo-wrap">
+                                            <input type="text" id="addr-barrio" placeholder="Nombre del barrio" autocomplete="off">
+                                        </div>
+                                        <div class="campo-wrap">
+                                            <input type="text" id="addr-lote" placeholder="Lote / Casa" autocomplete="off">
+                                        </div>
                                     </div>
                                     <input type="text" id="addr-ref" class="addr-ref-input" placeholder="Referencias / Entre calles (opcional)" autocomplete="off">
                                     <input type="hidden" id="address" name="direccion" value="">
                                 </div>
                                 <div class="form-group">
                                     <label for="locality">Localidad</label>
-                                    <select id="locality" name="localidad" required>
+                                    <select id="locality" name="localidad">
                                         <option value="" disabled selected>Seleccionar localidad</option>
                                         <option value="Del Viso">Del Viso</option>
                                         <option value="Fátima">Fátima</option>
@@ -707,6 +714,7 @@
                                         <option value="Manzone">Manzone</option>
                                         <option value="Pilar">Pilar</option>
                                         <option value="Presidente Derqui">Presidente Derqui</option>
+                                        <option value="Tortuguitas">Tortuguitas</option>
                                         <option value="Villa Astolfi">Villa Astolfi</option>
                                         <option value="Villa Rosa">Villa Rosa</option>
                                         <option value="Zelaya">Zelaya</option>
@@ -731,7 +739,7 @@
                                     </div>
                                     <div id="delivery-manual-container" class="delivery-manual-container" style="display: none;">
                                         <label for="delivery-day" class="delivery-manual-label">Elegí otro día y horario:</label>
-                                        <select id="delivery-day" name="dia_entrega" required>
+                                        <select id="delivery-day" name="dia_entrega">
                                             <option value="" disabled selected>Cargando fechas de entrega...</option>
                                         </select>
                                         <input type="hidden" id="delivery-time" name="horario_entrega" value="">
@@ -1396,7 +1404,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=112.0"></script>
+    <script src="script.js?v=113.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
