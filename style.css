@@ -2018,17 +2018,17 @@ select option {
 /* WhatsApp Floating Button */
 .whatsapp-float {
     position: fixed;
-    bottom: 30px;
-    right: 30px;
+    bottom: 20px;
+    right: 22px;
     background-color: #25d366;
     color: white;
-    width: 60px;
-    height: 60px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 35px;
+    font-size: 30px;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
     z-index: 1500;
     transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -5752,8 +5752,8 @@ header#header.app-topbar .grid-item-shipping {
 .floating-cart-panel {
     position: sticky;
     top: calc(var(--hu-header-h, 118px) + 16px);
-    height: calc(100vh - var(--hu-header-h, 118px) - 28px);
-    max-height: calc(100vh - var(--hu-header-h, 118px) - 28px);
+    height: calc(100vh - var(--hu-header-h, 118px) - 110px);
+    max-height: calc(100vh - var(--hu-header-h, 118px) - 110px);
     background: var(--hu-surface);
     border: 1px solid var(--hu-border);
     border-radius: 20px;
@@ -5771,7 +5771,7 @@ header#header.app-topbar .grid-item-shipping {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 13px 16px;
+    padding: 11px 14px;
     background: var(--hu-surface-cream, #fafaf6);
     border-bottom: 1px solid var(--hu-border);
     color: var(--hu-text);
@@ -5813,22 +5813,49 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .floating-cart-body {
-    padding: 12px 14px 14px;
+    padding: 10px 12px 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     flex: 1 1 auto;
     min-height: 0;
+    overflow: hidden;
 }
 
 .floating-cart-items {
     flex: 1 1 auto;
     min-height: 60px;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-right: 4px;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: #b7c9b9 transparent;
+    scrollbar-gutter: stable;
+}
+
+.floating-cart-items::-webkit-scrollbar {
+    width: 6px;
+}
+
+.floating-cart-items::-webkit-scrollbar-track {
+    background: rgba(27, 138, 62, 0.06);
+    border-radius: 99px;
+}
+
+.floating-cart-items::-webkit-scrollbar-thumb {
+    background: #b7c9b9;
+    border-radius: 99px;
+}
+
+.floating-cart-items::-webkit-scrollbar-thumb:hover {
+    background: #8ea991;
+}
+
+.btn-floating-full-cart {
+    flex-shrink: 0;
 }
 
 .floating-cart-empty {
@@ -5898,10 +5925,11 @@ header#header.app-topbar .grid-item-shipping {
 .floating-cart-progress-box {
     background: var(--hu-surface-cream);
     border-radius: 12px;
-    padding: 10px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
 .progress-line-head {
@@ -5936,7 +5964,10 @@ header#header.app-topbar .grid-item-shipping {
 .floating-cart-footer {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
+    flex-shrink: 0;
+    background: var(--hu-surface);
+    padding-top: 2px;
 }
 
 .floating-cart-total-row {
@@ -6029,17 +6060,22 @@ header#header.app-topbar .grid-item-shipping {
         display: none;
         position: fixed;
         right: 16px;
-        bottom: 78px;
+        bottom: calc(78px + env(safe-area-inset-bottom, 0px));
         top: auto;
         height: auto;
         width: 340px;
         max-width: calc(100vw - 24px);
-        max-height: 75vh;
+        max-height: calc(100vh - 104px - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px));
         z-index: 1050;
     }
 
     .floating-cart-panel.mobile-open {
         display: flex;
+    }
+
+    body:has(.floating-cart-panel.mobile-open) .whatsapp-float {
+        display: none !important;
     }
 
     .mobile-cart-bubble {
