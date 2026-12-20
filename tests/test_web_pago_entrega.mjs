@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v136 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v136"), "sw.js debe tener cache v136");
-  assert(swCode.includes("style.css?v=102.0"), "sw.js debe cachear style.css?v=102.0");
-  assert(swCode.includes("script.js?v=104.0"), "sw.js debe cachear script.js?v=104.0");
+test("sw.js tiene versión huerta-urbana-static-v137 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v137"), "sw.js debe tener cache v137");
+  assert(swCode.includes("style.css?v=103.0"), "sw.js debe cachear style.css?v=103.0");
+  assert(swCode.includes("script.js?v=105.0"), "sw.js debe cachear script.js?v=105.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=102.0"), "index.html debe usar style.css?v=102.0");
-  assert(htmlCode.includes("script.js?v=104.0"), "index.html debe usar script.js?v=104.0");
+  assert(htmlCode.includes("style.css?v=103.0"), "index.html debe usar style.css?v=103.0");
+  assert(htmlCode.includes("script.js?v=105.0"), "index.html debe usar script.js?v=105.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
-  assert(terminosCode.includes("style.css?v=102.0"), "terminos.html debe usar style.css?v=102.0");
-  assert(privacidadCode.includes("style.css?v=102.0"), "privacidad.html debe usar style.css?v=102.0");
+  assert(terminosCode.includes("style.css?v=103.0"), "terminos.html debe usar style.css?v=103.0");
+  assert(privacidadCode.includes("style.css?v=103.0"), "privacidad.html debe usar style.css?v=103.0");
 });
 
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
@@ -1078,6 +1078,30 @@ test("Teléfono del cliente: no usa número del negocio, respeta uid y mantiene 
   assert.strictEqual(phoneEl.value, '11 4444 3333', "Debe precargar el teléfono del mismo cliente");
   assert.strictEqual(phoneEl.readOnly, false, "El campo #phone debe seguir siendo editable");
   assert.strictEqual(phoneEl.disabled, false, "El campo #phone no debe estar deshabilitado");
+});
+
+test("Cantidad clara con unidad: ½ kg, 1 kg, 1½ kg, 1 atado, 1 u y Market sin cambios", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(0.5, { unit: 'kg', categoria: 'frutas' })", ctx), '½ kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'kg', categoria: 'frutas' })", ctx), '1 kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1.5, { unit: 'kg', categoria: 'frutas' })", ctx), '1½ kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'kg', categoria: 'frutas' })", ctx), '2 kg');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'atado', categoria: 'verduras' })", ctx), '1 atado');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'atado', categoria: 'verduras' })", ctx), '2 atados');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'frutas' })", ctx), '1 u');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'unidad', categoria: 'frutas' })", ctx), '2 u');
+  assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'market' })", ctx), '1');
 });
 
 console.log("\n==================================================================");

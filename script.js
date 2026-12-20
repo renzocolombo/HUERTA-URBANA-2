@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=136');
+  navigator.serviceWorker.register('sw.js?v=137');
 }
 
 // Constantes y estado de método de pago
@@ -1877,6 +1877,32 @@ function esProductoPorKg(item) {
     return u.includes('kg') || u.includes('kilo');
 }
 
+function formatearCantidadConUnidad(qty, item) {
+    const n = Number(qty) || 0;
+    const u = String(item?.unit || item?.unidad || 'kg').toLowerCase().trim();
+    const cat = String(item?.categoria || item?.seccion || '').toLowerCase().trim();
+    const esKg = u.includes('kg') || u.includes('kilo');
+    const esAtado = u.includes('atado');
+    const esMarket = cat === 'market';
+
+    if (esKg) {
+        const whole = Math.floor(n);
+        const frac = Math.round((n - whole) * 100);
+        if (frac === 50) {
+            return whole === 0 ? '½ kg' : `${whole}½ kg`;
+        }
+        return `${String(n).replace('.', ',')} kg`;
+    }
+    if (esAtado) {
+        const qtyStr = String(n).replace('.', ',');
+        return n === 1 ? '1 atado' : `${qtyStr} atados`;
+    }
+    if (!esMarket && (u === 'unidad' || u === 'u' || u === '')) {
+        return `${String(n).replace('.', ',')} u`;
+    }
+    return n === 0.5 ? '0,5' : String(n).replace('.', ',');
+}
+
 function carritoTienePorKg(cartObj) {
     return Object.values(cartObj || {}).some(esProductoPorKg);
 }
@@ -1914,7 +1940,10 @@ function updateCartModalContent() {
             const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
                 ? '/kg'
                 : (unitLower === 'unidad' ? '' : `/${item.unit}`);
-            const qtyDisp = item.qty === 0.5 ? '0,5' : String(item.qty).replace('.', ',');
+            const qtyDisp = formatearCantidadConUnidad(item.qty, item);
+            const esKgItem = esProductoPorKg(item);
+            const minusLabel = esKgItem ? 'Quitar ½ kg' : 'Quitar uno';
+            const plusLabel = esKgItem ? 'Sumar ½ kg' : 'Sumar uno';
             const { emoji, bg } = emojiYColorProducto(item);
             const mediaHtml = item.foto
                 ? `<img src="${item.foto}" alt="${item.name}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="cart-full-item-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
@@ -1938,9 +1967,9 @@ function updateCartModalContent() {
                         </div>
                         <div class="cart-full-item-actions">
                             <div class="market-qty-pill">
-                                <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="Quitar uno">−</button>
+                                <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="${minusLabel}" title="${minusLabel}">−</button>
                                 <span class="market-qty-val">${qtyDisp}</span>
-                                <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="Sumar uno">+</button>
+                                <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="${plusLabel}" title="${plusLabel}">+</button>
                             </div>
                             <div class="cart-full-item-right">
                                 <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
@@ -2606,15 +2635,21 @@ function renderCardProducto(prod) {
            <div class="market-card-placeholder market-card-placeholder--emoji" style="display:none; background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`
         : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:${bg};"><span class="product-emoji-fallback" role="img" aria-label="${prod.name}">${emoji}</span></div>`;
 
-    const qtyDisplay = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
+    const qtyDisplay = formatearCantidadConUnidad(qty, prod);
+    const esKgCard = esProductoPorKg(prod);
+    const minusCardLabel = esKgCard ? 'Quitar ½ kg' : 'Quitar uno';
+    const plusCardLabel = esKgCard ? 'Sumar ½ kg' : 'Sumar uno';
+    const estCardHtml = (esKgCard && qty > 0)
+        ? `<span class="market-card-est">≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}</span>`
+        : '';
 
     const controlHtml = sinStock
         ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
         : (qty > 0
             ? `<div class="market-qty-pill">
-                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="Quitar">−</button>
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusCardLabel}" title="${minusCardLabel}">−</button>
                     <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
-                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Sumar">+</button>
+                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
                </div>`
             : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+</button>`);
 
@@ -2646,7 +2681,7 @@ function renderCardProducto(prod) {
                 <div class="market-card-footer">
                     <div class="market-card-price">
                         ${oldPriceHtml}
-                        <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
+                        <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}${estCardHtml}
                     </div>
                     <div class="market-card-action">
                         ${controlHtml}
@@ -2848,11 +2883,10 @@ function updateSummary() {
             const unitLabel = item.unit || item.unidad || 'kg';
             const displayQty = item.qty === 0.5 ? '1/2' : item.qty;
             let itemText;
-            if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
+            if (esProductoPorKg(item)) {
+                itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+            } else if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
                 itemText = `${displayQty} ${pluralizar(item.qty, item.name)}`;
-            } else if (unitLabel.toLowerCase().includes('kg') || unitLabel.toLowerCase().includes('kilo')) {
-                const uKilo = item.qty <= 1 ? 'kilo' : 'kilos';
-                itemText = `${displayQty} ${uKilo} ${item.name}`;
             } else {
                 itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
             }
@@ -3051,9 +3085,12 @@ function updateSummary() {
             floatingItemsEl.innerHTML = '<p class="floating-cart-empty">Todavía no agregaste productos.</p>';
         } else {
             floatingItemsEl.innerHTML = cartEntries.map(item => {
-                const qtyDisp = item.qty === 0.5 ? '0,5' : String(item.qty).replace('.', ',');
+                const qtyDisp = formatearCantidadConUnidad(item.qty, item);
+                const esKgFloat = esProductoPorKg(item);
+                const minusFloatLabel = esKgFloat ? 'Quitar ½ kg' : 'Quitar';
+                const plusFloatLabel = esKgFloat ? 'Sumar ½ kg' : 'Sumar';
                 const sub = Math.floor(item.price * item.qty);
-                const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+                const subPrefix = esKgFloat ? '≈ ' : '';
                 return `
                     <div class="floating-cart-item">
                         <div class="floating-cart-item-info">
@@ -3061,9 +3098,9 @@ function updateSummary() {
                             <span>${subPrefix}$${sub.toLocaleString('es-AR')}</span>
                         </div>
                         <div class="floating-cart-item-ctrl">
-                            <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="Quitar">−</button>
+                            <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
                             <span>${qtyDisp}</span>
-                            <button type="button" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" aria-label="Sumar">+</button>
+                            <button type="button" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
                         </div>
                     </div>
                 `;
@@ -3732,12 +3769,15 @@ function renderUpsellGrid() {
         const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
         const badgeHtml = (tieneRebaja && pctRebaja > 0) ? `<span class="offer-badge-pct">-${pctRebaja}%</span>` : '';
 
-        const qtyDisp = qty === 0.5 ? '0,5' : String(qty).replace('.', ',');
+        const qtyDisp = formatearCantidadConUnidad(qty, prod);
+        const esKgUp = esProductoPorKg(prod);
+        const minusUpLabel = esKgUp ? `Quitar ½ kg de ${prod.name}` : `Quitar ${prod.name}`;
+        const plusUpLabel = esKgUp ? `Sumar ½ kg de ${prod.name}` : `Sumar ${prod.name}`;
         const actionHtml = qty > 0
             ? `<div class="upsell-qty-control" role="group" aria-label="Cantidad de ${prod.name}">
-                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', -1, '${prod.categoria}')" aria-label="Quitar ${prod.name}">−</button>
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusUpLabel}" title="${minusUpLabel}">−</button>
                     <span class="upsell-qty-val">${qtyDisp}</span>
-                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', 1, '${prod.categoria}')" aria-label="Sumar ${prod.name}">+</button>
+                    <button type="button" class="upsell-qty-btn" onclick="actualizarCantidadUpsell('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusUpLabel}" title="${plusUpLabel}">+</button>
                </div>`
             : `<button type="button" class="upsell-mini-add" onclick="agregarDesdeUpsell('${prod.id}', '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`;
 
