@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=143');
+  navigator.serviceWorker.register('sw.js?v=144');
 }
 
 // Constantes y estado de método de pago
@@ -4050,9 +4050,16 @@ function reintentarPagoMercadoPago() {
 function cerrarModalRetornoMP() {
     const modal = document.getElementById('mp-return-modal');
     if (modal) modal.style.display = 'none';
+    if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('mp-return-route');
+    }
     document.body.style.overflow = 'auto';
     try {
         const url = new URL(window.location.href);
+        const pathLower = (url.pathname || '').toLowerCase();
+        if (pathLower === '/pedido' || pathLower.indexOf('/pedido/') === 0) {
+            url.pathname = '/';
+        }
         ['pago', 'status', 'collection_status', 'collection_id', 'payment_id', 'preference_id', 'external_reference', 'pedido', 'numero_pedido', 'merchant_order_id', 'payment_type', 'site_id', 'processing_mode', 'merchant_account_id'].forEach(k => url.searchParams.delete(k));
         window.history.replaceState({}, '', url.toString());
     } catch (e) {}
@@ -4061,8 +4068,20 @@ function cerrarModalRetornoMP() {
 function manejarRetornoMercadoPago() {
     try {
         const params = new URLSearchParams(window.location.search);
-        const estadoRaw = (params.get('pago') || params.get('status') || params.get('collection_status') || '').toLowerCase().trim();
+        const pathLower = (window.location.pathname || '').toLowerCase();
+        let estadoPath = '';
+        if (/^\/pedido\/(exito|success|aprobado)(\/|$)/.test(pathLower)) {
+            estadoPath = 'exito';
+        } else if (/^\/pedido\/(pendiente|pending)(\/|$)/.test(pathLower)) {
+            estadoPath = 'pendiente';
+        } else if (/^\/pedido\/(error|failure|rechazado|fallo)(\/|$)/.test(pathLower)) {
+            estadoPath = 'error';
+        }
+        const estadoRaw = (params.get('pago') || params.get('status') || params.get('collection_status') || estadoPath || '').toLowerCase().trim();
         if (!estadoRaw) return;
+        if (document.documentElement && document.documentElement.classList) {
+            document.documentElement.classList.add('mp-return-route');
+        }
 
         const modal = document.getElementById('mp-return-modal');
         const iconWrap = document.getElementById('mp-return-icon-wrap');
