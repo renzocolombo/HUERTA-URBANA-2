@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=132');
+  navigator.serviceWorker.register('sw.js?v=133');
 }
 
 // Constantes y estado de método de pago
@@ -1184,11 +1184,103 @@ function emojiYColorProducto(prod) {
   return { emoji: '🛒', bg: '#f1f5f9' };
 }
 
+function unificarProductosDuplicados(productosData) {
+  if (!Array.isArray(productosData)) return [];
+
+  const getEan = (p) => String(p?.codigo_ean || p?.ean || '').trim();
+  const getPrecio = (p) => {
+    const n = Number(p?.precio);
+    return isNaN(n) ? 0 : n;
+  };
+  const getSeccionRaw = (p) => normalizarTextoCatalogo(p?.seccion || p?.categoriaPrincipal || p?.categoria || '');
+  const scoreFila = (p) => {
+    let s = 0;
+    if (getEan(p)) s += 4;
+    if (getPrecio(p) > 0) s += 2;
+    if (p?.sin_stock === false) s += 1;
+    return s;
+  };
+  const combinar = (a, b) => {
+    const aWins = scoreFila(a) >= scoreFila(b);
+    const ganador = aWins ? a : b;
+    const otro = aWins ? b : a;
+    const merged = { ...otro, ...ganador };
+
+    // Nunca dejar precio 0 si la otra fila tiene precio > 0
+    if (!(getPrecio(merged) > 0) && getPrecio(otro) > 0) {
+      merged.precio = otro.precio;
+    }
+    // Conservar EAN si alguna fila lo tiene
+    if (!getEan(merged) && getEan(otro)) {
+      merged.codigo_ean = getEan(otro);
+    }
+    // Preferir sin_stock false si alguna fila con precio tiene stock
+    if (ganador.sin_stock === true && otro.sin_stock === false) {
+      merged.sin_stock = false;
+    }
+    // Completar metadatos faltantes desde la otra fila
+    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'emoji', 'color_fondo']) {
+      if ((merged[k] === undefined || merged[k] === null || String(merged[k]).trim() === '') &&
+          otro[k] !== undefined && otro[k] !== null && String(otro[k]).trim() !== '') {
+        merged[k] = otro[k];
+      }
+    }
+    const dispA = a.disponible !== undefined && a.disponible !== null ? a.disponible : a.stock;
+    const dispB = b.disponible !== undefined && b.disponible !== null ? b.disponible : b.stock;
+    if ((merged.disponible === undefined || merged.disponible === null || merged.disponible === '') && dispB !== undefined && dispB !== null && dispB !== '') {
+      merged.disponible = dispB;
+    } else if ((merged.disponible === undefined || merged.disponible === null || merged.disponible === '') && dispA !== undefined && dispA !== null && dispA !== '') {
+      merged.disponible = dispA;
+    }
+    return merged;
+  };
+
+  const resultado = [];
+  const porEan = new Map();
+
+  for (const p of productosData) {
+    if (!p || p.activo === false) continue;
+    const ean = getEan(p);
+    const nombreNorm = normalizarTextoCatalogo(p.nombre || '');
+    const secNorm = getSeccionRaw(p);
+
+    let idx = -1;
+    if (ean && porEan.has(ean)) {
+      idx = porEan.get(ean);
+    } else if (nombreNorm) {
+      idx = resultado.findIndex(existing => {
+        const exNombre = normalizarTextoCatalogo(existing.nombre || '');
+        if (exNombre !== nombreNorm) return false;
+        const exEan = getEan(existing);
+        const exSec = getSeccionRaw(existing);
+        // Mismo nombre: unificar si mismo EAN, o misma sección, o si a alguna fila le falta sección
+        if (ean && exEan && ean !== exEan) return false;
+        return (!secNorm || !exSec || secNorm === exSec);
+      });
+    }
+
+    if (idx !== -1) {
+      const merged = combinar(resultado[idx], p);
+      resultado[idx] = merged;
+      const mergedEan = getEan(merged);
+      if (mergedEan) porEan.set(mergedEan, idx);
+    } else {
+      const newIdx = resultado.length;
+      resultado.push({ ...p });
+      if (ean) porEan.set(ean, newIdx);
+    }
+  }
+
+  return resultado;
+}
+
 function actualizarProductos(productosData) {
   PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'huevos': [], 'market': [] };
   destacadosIdsCache = [];
 
-  productosData.forEach((p) => {
+  const productosUnificados = unificarProductosDuplicados(productosData);
+
+  productosUnificados.forEach((p) => {
     if (p.activo === false) return;
     const categoria = determinarCategoria(p);
     const familia = determinarFamiliaProducto(p, categoria);
@@ -1219,6 +1311,7 @@ function actualizarProductos(productosData) {
       contenido: String(p.contenido || '').trim(),
       foto: optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400) || fotoLocalDeProducto(p.nombre) || '',
       disponible,
+      sin_stock: Boolean(p.sin_stock),
       name: titulo,
       subtituloTipo: subtitulo,
       price: Number(p.precio) || 0,
@@ -2454,7 +2547,7 @@ function switchFamily(fam) {
 function renderCardProducto(prod) {
     const cartItem = cart[prod.id] || { qty: 0 };
     const qty = cartItem.qty || 0;
-    const sinStock = prod.disponible !== null && prod.disponible <= 0;
+    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
     const unitLower = (prod.unit || 'kg').toLowerCase();
     const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
         ? '/kg'
@@ -2629,6 +2722,11 @@ function updateCustomQty(id, delta, category) {
     if (category === 'extras') category = 'market';
     const prod = buscarProductoCatalogo(id, 'custom');
     if (!prod) return;
+
+    if ((!(prod.price > 0) || prod.sin_stock === true) && delta > 0) {
+        mostrarAviso('Este producto todavía no está disponible');
+        return;
+    }
 
     if (prod.disponible !== null && prod.disponible <= 0 && delta > 0) {
         mostrarAviso('No hay más unidades disponibles');

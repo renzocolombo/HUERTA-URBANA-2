@@ -30,7 +30,7 @@ module.exports = async function handler(req, res) {
     }
 
     ultimaCopia = data;
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=45, stale-while-revalidate=45');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json(data);
   } catch (err) {

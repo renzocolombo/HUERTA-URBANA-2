@@ -404,16 +404,16 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v132 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v132"), "sw.js debe tener cache v132");
+test("sw.js tiene versión huerta-urbana-static-v133 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v133"), "sw.js debe tener cache v133");
   assert(swCode.includes("style.css?v=100.0"), "sw.js debe cachear style.css?v=100.0");
-  assert(swCode.includes("script.js?v=100.0"), "sw.js debe cachear script.js?v=100.0");
+  assert(swCode.includes("script.js?v=101.0"), "sw.js debe cachear script.js?v=101.0");
   assert(swCode.includes("auth.js?v=55.0"), "sw.js debe cachear auth.js?v=55.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=100.0"), "index.html debe usar style.css?v=100.0");
-  assert(htmlCode.includes("script.js?v=100.0"), "index.html debe usar script.js?v=100.0");
+  assert(htmlCode.includes("script.js?v=101.0"), "index.html debe usar script.js?v=101.0");
   assert(htmlCode.includes("auth.js?v=55.0"), "index.html debe usar auth.js?v=55.0");
   assert(terminosCode.includes("style.css?v=100.0"), "terminos.html debe usar style.css?v=100.0");
   assert(privacidadCode.includes("style.css?v=100.0"), "privacidad.html debe usar style.css?v=100.0");
@@ -422,7 +422,7 @@ test("index.html, terminos.html y privacidad.html usan versiones de caché actua
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
   const apiCode = fs.readFileSync('api/catalogo.js', 'utf8');
   const vercelJson = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-  assert(apiCode.includes("s-maxage=60, stale-while-revalidate=600"), "api/catalogo.js debe setear s-maxage=60 y stale-while-revalidate=600");
+  assert(apiCode.includes("s-maxage=45, stale-while-revalidate=45"), "api/catalogo.js debe setear s-maxage=45 y stale-while-revalidate=45 (< 2 min)");
   assert(apiCode.includes("10000"), "api/catalogo.js debe tener timeout de 10 s");
   assert(apiCode.includes("ultimaCopia"), "api/catalogo.js debe devolver la última copia si Google falla");
   assert(scriptCode.includes("fetch('/api/catalogo'"), "script.js debe consultar /api/catalogo en Vercel");
@@ -947,6 +947,47 @@ test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con enví
 
   vm.runInContext('volverAInicio();', ctx);
   assert.strictEqual(body.classList.contains('is-checkout-open'), false, "Al volver al inicio debe desactivar is-checkout-open");
+});
+
+test("Deduplicación de productos (Banana $0 vs $170 EAN) y bloqueo de precio $0 como Próximamente", () => {
+  const d = { style: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false }, innerHTML: '', textContent: '', innerText: '', value: '', dataset: {}, reset: () => {}, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, Map, Set, URLSearchParams,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    performance: { now: () => 0 }, navigator: { userAgent: 'Mozilla/5.0' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Image: function () {}, alert: () => {},
+    window: { location: { search: '?vista=huerta2026', hash: '' }, scrollTo: () => {}, addEventListener: () => {}, userUID: 'u1' },
+    document: { documentElement: d, body: d, addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => d }
+  });
+  vm.runInContext(scriptCode, ctx);
+  vm.runInContext(`
+    aplicarDatosCatalogo({
+      success: true,
+      productos: [
+        { nombre: 'Banana', categoriaPrincipal: 'Frutas', categoria: 'Frutas', unidad: 'kg', precio: 0, disponible: 24.525, seccion: 'frutas', familia: 'Banana', sin_stock: true },
+        { nombre: 'Banana', precio: 170, disponible: 24.525, codigo_ean: '2900000000018', id: '2900000000018', familia: 'Banana', sin_stock: false },
+        { nombre: 'Kiwi Sin Precio', seccion: 'frutas', unidad: 'kg', precio: 0, disponible: 10, sin_stock: false }
+      ]
+    });
+  `, ctx);
+
+  const todos = vm.runInContext('obtenerTodosLosProductos()', ctx);
+  const bananas = todos.filter(p => p.name.toLowerCase().includes('banana'));
+  assert.strictEqual(bananas.length, 1, "Debe unificar las dos filas de Banana en una sola");
+  assert.strictEqual(bananas[0].price, 170, "Debe conservar el precio $170");
+  assert.strictEqual(bananas[0].codigo_ean, '2900000000018', "Debe conservar el EAN");
+  assert.strictEqual(bananas[0].categoria, 'frutas', "Debe conservar la sección frutas");
+  assert.strictEqual(bananas[0].unit, 'kg', "Debe conservar la unidad kg");
+  assert.strictEqual(bananas[0].sin_stock, false, "Debe conservar sin_stock false");
+
+  const kiwi = todos.find(p => p.id === 'kiwi-sin-precio');
+  const kiwiCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("kiwi-sin-precio"))', ctx);
+  assert(kiwi && kiwiCard.includes('Próximamente') && !kiwiCard.includes('market-add-btn'), "Producto con precio $0 y stock debe mostrarse como Próximamente");
+  vm.runInContext('updateCustomQty("kiwi-sin-precio", 1, "frutas")', ctx);
+  assert.strictEqual(vm.runInContext('Boolean(cart["kiwi-sin-precio"])', ctx), false, "No se debe poder agregar al carrito un producto con precio $0");
 });
 
 console.log("\n==================================================================");
