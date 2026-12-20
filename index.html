@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Huerta Urbana | Frutas y Verduras Frescas a Domicilio en Pilar</title>
     <!-- SEO -->
@@ -53,6 +54,16 @@
           var temaParam = params.get('tema');
           if (temaParam && temaParam.trim()) {
             document.documentElement.setAttribute('data-tema', temaParam.trim().toLowerCase());
+          }
+          var pathLower = (window.location.pathname || '').toLowerCase();
+          var esRutaRetornoMP =
+            /^\/pedido\/(exito|success|aprobado|pendiente|pending|error|failure|rechazado|fallo)(\/|$)/.test(pathLower) ||
+            (
+              (pathLower === '/pedido' || pathLower.indexOf('/pedido/') === 0) &&
+              Boolean(params.get('pago') || params.get('status') || params.get('collection_status'))
+            );
+          if (esRutaRetornoMP) {
+            document.documentElement.classList.add('mp-return-route');
           }
           var vistaParam = params.get('vista');
           if (vistaParam !== null) {
@@ -107,6 +118,14 @@
       }
       html.preview-locked #preview-screen {
         display: flex !important;
+      }
+      html.preview-locked.mp-return-route #preview-screen {
+        display: none !important;
+      }
+      html.preview-locked.mp-return-route body > #mp-return-modal {
+        display: flex !important;
+        z-index: 100000 !important;
+        background: rgba(9, 23, 8, 0.94) !important;
       }
     </style>
 
@@ -1364,7 +1383,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=110.0"></script>
+    <script src="script.js?v=111.0"></script>
     <script type="module" src="auth.js?v=55.0"></script>
 </body>
 
