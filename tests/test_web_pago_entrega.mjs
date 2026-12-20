@@ -404,19 +404,29 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v150 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v150"), "sw.js debe tener cache v150");
+test("sw.js tiene versión huerta-urbana-static-v151 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v151"), "sw.js debe tener cache v151");
   assert(swCode.includes("style.css?v=115.0"), "sw.js debe cachear style.css?v=115.0");
-  assert(swCode.includes("script.js?v=116.0"), "sw.js debe cachear script.js?v=116.0");
+  assert(swCode.includes("script.js?v=117.0"), "sw.js debe cachear script.js?v=117.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=115.0"), "index.html debe usar style.css?v=115.0");
-  assert(htmlCode.includes("script.js?v=116.0"), "index.html debe usar script.js?v=116.0");
+  assert(htmlCode.includes("script.js?v=117.0"), "index.html debe usar script.js?v=117.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
   assert(terminosCode.includes("style.css?v=115.0"), "terminos.html debe usar style.css?v=115.0");
   assert(privacidadCode.includes("style.css?v=115.0"), "privacidad.html debe usar style.css?v=115.0");
+});
+
+test("processOrder acelera Ir a pagar: sin cargarPrecios previo, token en paralelo, location.assign y console.debug", () => {
+  const poIdx = scriptCode.indexOf("async function processOrder(form)");
+  const fetchIdx = scriptCode.indexOf("fetch(APPS_SCRIPT_URL", poIdx);
+  const beforeFetch = scriptCode.slice(poIdx, fetchIdx);
+  assert(!beforeFetch.includes("cargarPrecios("), "processOrder no debe llamar cargarPrecios antes de crearPedidoWeb");
+  assert(beforeFetch.includes("const tokenPromise ="), "Debe lanzar obtenerIdTokenWeb en paralelo");
+  assert(scriptCode.includes("window.location.assign(mpUrl)"), "Debe redirigir de inmediato con window.location.assign");
+  assert(scriptCode.includes("console.debug('[CHECKOUT PERF]'"), "Debe medir tiempos con console.debug");
 });
 
 test("Checkout ajustes: nombre sin @, barrio+calle y número+lote, sin referencias, timeout MP 60s y 'Preparando tu pago…'", () => {
