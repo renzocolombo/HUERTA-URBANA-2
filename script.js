@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=155');
+  navigator.serviceWorker.register('sw.js?v=156');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -1207,6 +1207,10 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'zapallito': 'img/productos/zapallito.webp',
   'zapallo anco': 'img/productos/zapallo-anco.webp',
   'morron rojo': 'img/productos/morron-rojo.webp',
+  'morron amarillo': 'img/productos/morron-amarillo.webp',
+  'morrón amarillo': 'img/productos/morron-amarillo.webp',
+  'morron verde': 'img/productos/morron-verde.webp',
+  'morrón verde': 'img/productos/morron-verde.webp',
   'pepino': 'img/productos/pepino.webp',
   'choclo': 'img/productos/choclo.webp',
   'ajo': 'img/productos/ajo.webp',
