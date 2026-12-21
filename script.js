@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=152');
+  navigator.serviceWorker.register('sw.js?v=153');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -1212,7 +1212,9 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'ajo': 'img/productos/ajo.webp',
   'huevos': 'img/productos/huevos.webp',
   'huevos blancos': 'img/productos/huevos.webp',
-  'huevos de color': 'img/productos/huevos.webp',
+  'huevos de color': 'img/productos/huevos-colorados.webp',
+  'huevos colorados': 'img/productos/huevos-colorados.webp',
+  'huevo colorado': 'img/productos/huevos-colorados.webp',
   'huevos n°1': 'img/productos/huevos.webp',
   'huevos n 1': 'img/productos/huevos.webp'
 };
