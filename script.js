@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=153');
+  navigator.serviceWorker.register('sw.js?v=154');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -3176,6 +3176,10 @@ function updateSummary() {
     const progressFreeText = document.getElementById('progress-free-text');
     const progressFreeFill = document.getElementById('progress-free-fill');
 
+    const floatingPanel = document.getElementById('floating-cart-panel');
+    if (floatingPanel && floatingPanel.classList) {
+        floatingPanel.classList.toggle('is-empty', cartEntries.length === 0);
+    }
     if (floatingBadge) floatingBadge.textContent = String(cartEntries.length);
     const floatingTotalLabel = document.getElementById('floating-cart-total-label');
     if (floatingTotalLabel) floatingTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';

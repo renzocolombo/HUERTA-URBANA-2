@@ -5481,13 +5481,21 @@ header#header.app-topbar .grid-item-shipping {
 
 .family-chips-scroll {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow-x: visible;
 }
 
-.family-chips-scroll::-webkit-scrollbar {
-    display: none;
+@media (max-width: 900px) {
+    .family-chips-scroll {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .family-chips-scroll::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .family-chip {
@@ -5765,6 +5773,21 @@ header#header.app-topbar .grid-item-shipping {
 
 .floating-cart-panel.is-minimized {
     height: auto;
+}
+
+.floating-cart-panel.is-empty {
+    height: auto;
+    max-height: calc(100vh - var(--hu-header-h, 118px) - 110px);
+}
+
+.floating-cart-panel.is-empty .floating-cart-items,
+.floating-cart-panel.is-empty .floating-cart-footer {
+    display: none;
+}
+
+.floating-cart-panel.is-empty .floating-cart-body {
+    padding: 10px 12px 12px;
+    gap: 0;
 }
 
 .floating-cart-header {
