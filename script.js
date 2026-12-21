@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=151');
+  navigator.serviceWorker.register('sw.js?v=152');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -1980,6 +1980,7 @@ function formatearCantidadConUnidad(qty, item) {
     const cat = String(item?.categoria || item?.seccion || '').toLowerCase().trim();
     const esKg = u.includes('kg') || u.includes('kilo');
     const esAtado = u.includes('atado');
+    const esMaple = u.includes('maple');
     const esMarket = cat === 'market';
 
     if (esKg) {
@@ -1993,6 +1994,10 @@ function formatearCantidadConUnidad(qty, item) {
     if (esAtado) {
         const qtyStr = String(n).replace('.', ',');
         return n === 1 ? '1 atado' : `${qtyStr} atados`;
+    }
+    if (esMaple) {
+        const qtyStr = String(n).replace('.', ',');
+        return n === 1 ? '1 maple' : `${qtyStr} maples`;
     }
     if (!esMarket && (u === 'unidad' || u === 'u' || u === '')) {
         return `${String(n).replace('.', ',')} u`;
