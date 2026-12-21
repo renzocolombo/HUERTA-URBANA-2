@@ -404,16 +404,16 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v155 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v155"), "sw.js debe tener cache v155");
+test("sw.js tiene versión huerta-urbana-static-v156 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v156"), "sw.js debe tener cache v156");
   assert(swCode.includes("style.css?v=117.0"), "sw.js debe cachear style.css?v=117.0");
-  assert(swCode.includes("script.js?v=121.0"), "sw.js debe cachear script.js?v=121.0");
+  assert(swCode.includes("script.js?v=122.0"), "sw.js debe cachear script.js?v=122.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=117.0"), "index.html debe usar style.css?v=117.0");
-  assert(htmlCode.includes("script.js?v=121.0"), "index.html debe usar script.js?v=121.0");
+  assert(htmlCode.includes("script.js?v=122.0"), "index.html debe usar script.js?v=122.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
   assert(terminosCode.includes("style.css?v=117.0"), "terminos.html debe usar style.css?v=117.0");
   assert(privacidadCode.includes("style.css?v=117.0"), "privacidad.html debe usar style.css?v=117.0");
@@ -421,6 +421,9 @@ test("index.html, terminos.html y privacidad.html usan versiones de caché actua
 
 test("Unidad maple (1 maple / 2 maples, entera) y foto huevos-colorados.webp", () => {
   assert(scriptCode.includes("'huevos colorados': 'img/productos/huevos-colorados.webp'"), "FOTOS_LOCALES_PRODUCTOS debe incluir huevos colorados");
+  assert(scriptCode.includes("'morron amarillo': 'img/productos/morron-amarillo.webp'") && scriptCode.includes("'morrón amarillo': 'img/productos/morron-amarillo.webp'"), "FOTOS_LOCALES_PRODUCTOS debe incluir morron amarillo");
+  assert(scriptCode.includes("'morron verde': 'img/productos/morron-verde.webp'") && scriptCode.includes("'morrón verde': 'img/productos/morron-verde.webp'"), "FOTOS_LOCALES_PRODUCTOS debe incluir morron verde");
+  assert(fs.existsSync('img/productos/morron-amarillo.webp') && fs.existsSync('img/productos/morron-verde.webp'), "Deben existir morron-amarillo.webp y morron-verde.webp");
   assert(fs.existsSync('img/productos/huevos-colorados.webp'), "Debe existir img/productos/huevos-colorados.webp");
   assert(scriptCode.includes("const esMaple = u.includes('maple');"), "formatearCantidadConUnidad debe soportar maple");
   assert(scriptCode.includes("return n === 1 ? '1 maple' : `${qtyStr} maples`;"), "Debe mostrar 1 maple / N maples");
