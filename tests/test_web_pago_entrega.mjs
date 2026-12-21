@@ -404,19 +404,31 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v156 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v156"), "sw.js debe tener cache v156");
-  assert(swCode.includes("style.css?v=117.0"), "sw.js debe cachear style.css?v=117.0");
-  assert(swCode.includes("script.js?v=122.0"), "sw.js debe cachear script.js?v=122.0");
+test("sw.js tiene versión huerta-urbana-static-v157 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v157"), "sw.js debe tener cache v157");
+  assert(swCode.includes("style.css?v=118.0"), "sw.js debe cachear style.css?v=118.0");
+  assert(swCode.includes("script.js?v=123.0"), "sw.js debe cachear script.js?v=123.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=117.0"), "index.html debe usar style.css?v=117.0");
-  assert(htmlCode.includes("script.js?v=122.0"), "index.html debe usar script.js?v=122.0");
+  assert(htmlCode.includes("style.css?v=118.0"), "index.html debe usar style.css?v=118.0");
+  assert(htmlCode.includes("script.js?v=123.0"), "index.html debe usar script.js?v=123.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
-  assert(terminosCode.includes("style.css?v=117.0"), "terminos.html debe usar style.css?v=117.0");
-  assert(privacidadCode.includes("style.css?v=117.0"), "privacidad.html debe usar style.css?v=117.0");
+  assert(terminosCode.includes("style.css?v=118.0"), "terminos.html debe usar style.css?v=118.0");
+  assert(privacidadCode.includes("style.css?v=118.0"), "privacidad.html debe usar style.css?v=118.0");
+});
+
+test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
+  const m = scriptCode.match(/function sufijoPrecioUnidad\(unit\)\s*\{[\s\S]*?\n\}/);
+  assert(m, "Debe existir sufijoPrecioUnidad");
+  const fn = new Function('unit', m[0].replace(/^function sufijoPrecioUnidad\(unit\)\s*\{/, '').replace(/\}$/, ''));
+  assert.strictEqual(fn('kg'), ' / kg');
+  assert.strictEqual(fn('unidad'), ' c/u');
+  assert.strictEqual(fn('un'), ' c/u');
+  assert.strictEqual(fn('atado'), ' / atado');
+  assert.strictEqual(fn('maple'), ' / maple');
+  assert.strictEqual(fn('bandeja'), ' / bandeja');
 });
 
 test("Unidad maple (1 maple / 2 maples, entera) y foto huevos-colorados.webp", () => {
