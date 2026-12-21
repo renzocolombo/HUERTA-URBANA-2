@@ -5775,21 +5775,6 @@ header#header.app-topbar .grid-item-shipping {
     height: auto;
 }
 
-.floating-cart-panel.is-empty {
-    height: auto;
-    max-height: calc(100vh - var(--hu-header-h, 118px) - 110px);
-}
-
-.floating-cart-panel.is-empty .floating-cart-items,
-.floating-cart-panel.is-empty .floating-cart-footer {
-    display: none;
-}
-
-.floating-cart-panel.is-empty .floating-cart-body {
-    padding: 10px 12px 12px;
-    gap: 0;
-}
-
 .floating-cart-header {
     display: flex;
     align-items: center;
