@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=156');
+  navigator.serviceWorker.register('sw.js?v=157');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -1974,6 +1974,16 @@ function quitarDelCarrito(id) {
     }
 }
 
+function sufijoPrecioUnidad(unit) {
+    const u = String(unit || '').toLowerCase().trim();
+    if (!u || u === 'unidad' || u === 'un' || u === 'u') return ' c/u';
+    if (u === 'kg' || u === 'kilo' || u.includes('kg')) return ' / kg';
+    if (u.includes('atado')) return ' / atado';
+    if (u.includes('maple')) return ' / maple';
+    if (u.includes('bandeja')) return ' / bandeja';
+    return ` / ${String(unit).trim()}`;
+}
+
 function esProductoPorKg(item) {
     if (!item || item.type === 'combo') return false;
     const u = String(item.unit || item.unidad || 'kg').toLowerCase().trim();
@@ -2045,9 +2055,7 @@ function updateCartModalContent() {
             total += subtotal;
 
             const unitLower = (item.unit || 'kg').toLowerCase();
-            const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
-                ? '/kg'
-                : (unitLower === 'unidad' ? '' : `/${item.unit}`);
+            const precioSuffix = sufijoPrecioUnidad(item.unit || item.unidad || 'kg');
             const qtyDisp = formatearCantidadConUnidad(item.qty, item);
             const esKgItem = esProductoPorKg(item);
             const minusLabel = esKgItem ? 'Quitar ½ kg' : 'Quitar uno';
@@ -2737,9 +2745,7 @@ function renderCardProducto(prod) {
     const qty = cartItem.qty || 0;
     const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
     const unitLower = (prod.unit || 'kg').toLowerCase();
-    const precioSuffix = (unitLower === 'kg' || unitLower === 'kilo')
-        ? '/kg'
-        : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+    const precioSuffix = sufijoPrecioUnidad(prod.unit || prod.unidad || 'kg');
 
     const { emoji, bg } = emojiYColorProducto(prod);
 
@@ -3011,11 +3017,12 @@ function updateSummary() {
             const mediaHtml = item.foto
                 ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
                 : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
+            const unitPriceText = `$${Math.floor(itemPrice).toLocaleString('es-AR')}${sufijoPrecioUnidad(unitLabel)}`;
             itemsHtml += `
                 <div class="summary-item summary-item--v2">
                     <div class="summary-item-v2-left">
                         ${mediaHtml}
-                        <span class="summary-item-v2-name">${itemText}</span>
+                        <span class="summary-item-v2-name">${itemText} <small class="summary-item-v2-unit">(${unitPriceText})</small></span>
                     </div>
                     <strong class="summary-item-v2-sub">${subtotalText}</strong>
                 </div>
@@ -3209,11 +3216,12 @@ function updateSummary() {
                 const plusFloatLabel = esKgFloat ? 'Sumar ½ kg' : 'Sumar';
                 const sub = Math.floor(item.price * item.qty);
                 const subPrefix = esKgFloat ? '≈ ' : '';
+                const unitPriceFloat = `$${Math.floor(item.price).toLocaleString('es-AR')}${sufijoPrecioUnidad(item.unit || item.unidad || 'kg')}`;
                 return `
                     <div class="floating-cart-item">
                         <div class="floating-cart-item-info">
                             <strong>${item.name}</strong>
-                            <span>${subPrefix}$${sub.toLocaleString('es-AR')}</span>
+                            <span>${subPrefix}$${sub.toLocaleString('es-AR')} <small class="floating-cart-unit-price">· ${unitPriceFloat}</small></span>
                         </div>
                         <div class="floating-cart-item-ctrl">
                             <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
@@ -4104,7 +4112,7 @@ function renderUpsellGrid() {
     grid.innerHTML = itemsVisibles.map(prod => {
         const qty = cart[prod.id]?.qty || 0;
         const unitLower = (prod.unit || 'kg').toLowerCase();
-        const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : '';
+        const suffix = sufijoPrecioUnidad(prod.unit || prod.unidad || 'kg');
         const mediaHtml = `<img src="${prod.foto}" alt="${prod.name}" width="240" height="240" decoding="async" referrerpolicy="no-referrer" class="upsell-card-img" onerror="reemplazarUpsellRoto('${prod.id}')">`;
 
         const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
@@ -4608,7 +4616,7 @@ function abrirDetalleProducto(id) {
         descEl.style.display = d ? 'block' : 'none';
     }
     const unitLower = (prod.unit || 'kg').toLowerCase();
-    const suffix = (unitLower === 'kg' || unitLower === 'kilo') ? '/kg' : (unitLower === 'unidad' ? '' : `/${prod.unit}`);
+    const suffix = sufijoPrecioUnidad(prod.unit || prod.unidad || 'kg');
     const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
     if (priceEl) priceEl.textContent = prod.price > 0 ? `$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}` : 'Próximamente';
     if (addBtn) {

@@ -5902,6 +5902,14 @@ header#header.app-topbar .grid-item-shipping {
     color: var(--hu-primary);
 }
 
+.floating-cart-unit-price,
+.summary-item-v2-unit {
+    color: var(--hu-text-muted, #64748b);
+    font-size: 0.68rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
 .floating-cart-item-ctrl {
     display: inline-flex;
     align-items: center;
