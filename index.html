@@ -72,7 +72,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.css?v=122.0">
+    <link rel="stylesheet" href="style.css?v=123.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -85,23 +85,6 @@
 </head>
 
 <body>
-    <!-- Banner PWA Install -->
-    <div id="pwa-banner" class="pwa-banner" role="banner" aria-label="Instalar aplicación">
-        <div class="pwa-banner-inner">
-            <div class="pwa-banner-text">
-                <span id="pwa-banner-icon" class="pwa-icon" aria-hidden="true">📱</span>
-                <div>
-                    <strong id="pwa-banner-title">Instalá Huerta Urbana en tu celular</strong>
-                    <small id="pwa-banner-subtitle">Accedé más rápido a tus pedidos</small>
-                </div>
-            </div>
-            <div class="pwa-banner-actions">
-                <button type="button" id="pwa-install-btn" class="pwa-btn-install">Instalar</button>
-                <button type="button" id="pwa-dismiss-btn" class="pwa-btn-dismiss" onclick="dismissPWABanner()" aria-label="Cerrar">✕</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Aviso de Error al cargar precios -->
     <div id="aviso-error-precios" class="aviso-error-precios" role="alert" style="display: none;">
         <div class="aviso-error-precios-inner">
@@ -180,6 +163,28 @@
             </div>
         </div>
     </header>
+
+    <!-- Franja de instalación de la app (debajo del encabezado, dentro del flujo) -->
+    <div id="pwa-banner-wrap" class="pwa-banner-wrap">
+        <div id="pwa-banner" class="pwa-banner" role="region" aria-label="Instalar aplicación">
+            <div class="pwa-banner-inner">
+                <div class="pwa-banner-text">
+                    <span class="pwa-leaf-badge" aria-hidden="true">
+                        <ion-icon name="leaf" class="pwa-leaf-icon"></ion-icon>
+                    </span>
+                    <div class="pwa-banner-copy">
+                        <strong id="pwa-banner-title">Instalá Huerta Urbana en tu celular</strong>
+                        <small id="pwa-banner-subtitle">Accedé más rápido a tus pedidos</small>
+                    </div>
+                </div>
+                <div class="pwa-banner-actions">
+                    <button type="button" id="pwa-install-btn" class="pwa-btn-install">Instalar</button>
+                    <span id="pwa-manual-hint" class="pwa-manual-hint" style="display: none;"></span>
+                    <button type="button" id="pwa-dismiss-btn" class="pwa-btn-dismiss" onclick="dismissPWABanner()" aria-label="Cerrar">✕</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <main class="market-app-main">
         <!-- App Shell: Sidebar dinámico + Contenido central + Carrito flotante derecho -->
@@ -1176,7 +1181,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=129.0"></script>
+    <script src="script.js?v=130.0"></script>
     <script type="module" src="auth.js?v=57.0"></script>
 </body>
 
