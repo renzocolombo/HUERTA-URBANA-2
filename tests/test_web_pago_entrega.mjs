@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v165 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v165"), "sw.js debe tener cache v165");
-  assert(swCode.includes("style.css?v=123.0"), "sw.js debe cachear style.css?v=123.0");
-  assert(swCode.includes("script.js?v=130.0"), "sw.js debe cachear script.js?v=130.0");
-  assert(swCode.includes("auth.js?v=57.0"), "sw.js debe cachear auth.js?v=57.0");
+test("sw.js tiene versión huerta-urbana-static-v166 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v166"), "sw.js debe tener cache v166");
+  assert(swCode.includes("style.css?v=124.0"), "sw.js debe cachear style.css?v=124.0");
+  assert(swCode.includes("script.js?v=131.0"), "sw.js debe cachear script.js?v=131.0");
+  assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=123.0"), "index.html debe usar style.css?v=123.0");
-  assert(htmlCode.includes("script.js?v=130.0"), "index.html debe usar script.js?v=130.0");
-  assert(htmlCode.includes("auth.js?v=57.0"), "index.html debe usar auth.js?v=57.0");
-  assert(terminosCode.includes("style.css?v=123.0"), "terminos.html debe usar style.css?v=123.0");
-  assert(privacidadCode.includes("style.css?v=123.0"), "privacidad.html debe usar style.css?v=123.0");
+  assert(htmlCode.includes("style.css?v=124.0"), "index.html debe usar style.css?v=124.0");
+  assert(htmlCode.includes("script.js?v=131.0"), "index.html debe usar script.js?v=131.0");
+  assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
+  assert(terminosCode.includes("style.css?v=124.0"), "terminos.html debe usar style.css?v=124.0");
+  assert(privacidadCode.includes("style.css?v=124.0"), "privacidad.html debe usar style.css?v=124.0");
 });
 
 test("Firebase Auth same-origin proxy (/__/auth/*), authDomain propio, guard doble toque y redirect solo si popup bloqueado", () => {
@@ -427,10 +427,13 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("Instalá Huerta Urbana en tu computadora"));
   assert(scriptCode.includes("Compartir → Agregar a inicio"));
   assert(scriptCode.includes("Menú ⋮ → Instalar app"));
-  assert(scriptCode.includes("Ícono instalar o Menú → Instalar"));
+  assert(scriptCode.includes("Ícono de instalar en la barra o Menú → Instalar"));
+  assert(htmlCode.includes('id="pwa-install-modal"') && htmlCode.includes("Pedís en 2 toques"));
+  assert(scriptCode.includes("get('pwa') === 'reset'"));
+  assert(scriptCode.includes("getInstalledRelatedApps"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=165', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=166', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {

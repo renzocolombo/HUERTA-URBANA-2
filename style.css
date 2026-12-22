@@ -2421,12 +2421,12 @@ select option {
     position: relative;
     width: 100%;
     margin: 10px 0 0;
-    background: #f3faf4;
-    color: var(--hu-primary-dark, #146c30);
+    background: var(--hu-primary, #1b8a3e);
+    color: #ffffff;
     padding: 9px 14px;
-    border: 1px solid #bce8cb;
+    border: 1px solid #157031;
     border-radius: 14px;
-    box-shadow: 0 2px 8px rgba(20, 108, 48, 0.06);
+    box-shadow: 0 4px 14px rgba(20, 108, 48, 0.22);
     opacity: 1;
     max-height: 72px;
     overflow: hidden;
@@ -2469,8 +2469,8 @@ select option {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: #ffffff;
-    border: 1px solid #cdebd6;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2479,7 +2479,7 @@ select option {
 
 .pwa-leaf-icon {
     font-size: 1.2rem;
-    color: var(--hu-primary, #1b8a3e);
+    color: #ffffff;
 }
 
 .pwa-banner-copy {
@@ -2493,7 +2493,7 @@ select option {
     font-weight: 700;
     font-size: 0.88rem;
     line-height: 1.2;
-    color: var(--hu-primary-dark, #146c30);
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2501,7 +2501,7 @@ select option {
 
 .pwa-banner-text small {
     font-size: 0.74rem;
-    color: var(--hu-text-muted, #5f6f63);
+    color: rgba(255, 255, 255, 0.88);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -2516,29 +2516,30 @@ select option {
 }
 
 .pwa-btn-install {
-    background: var(--hu-primary, #1b8a3e);
-    color: #fff;
+    background: #ffffff;
+    color: var(--hu-primary-dark, #146c30);
     border: none;
     padding: 7px 16px;
     border-radius: 99px;
     font-family: var(--hu-font-heading, 'Montserrat', sans-serif);
-    font-weight: 700;
+    font-weight: 800;
     font-size: 0.82rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.2s ease, transform 0.15s ease;
     white-space: nowrap;
 }
 
 .pwa-btn-install:hover {
-    background: var(--hu-primary-dark, #146c30);
+    background: #f0fdf4;
+    transform: translateY(-1px);
 }
 
 .pwa-manual-hint {
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     font-weight: 700;
-    color: var(--hu-primary-dark, #146c30);
-    background: #e4f4e8;
-    border: 1px solid #bce8cb;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 99px;
     padding: 5px 10px;
     white-space: nowrap;
@@ -2547,7 +2548,7 @@ select option {
 .pwa-btn-dismiss {
     background: transparent;
     border: none;
-    color: #64748b;
+    color: rgba(255, 255, 255, 0.85);
     font-size: 0.95rem;
     line-height: 1;
     cursor: pointer;
@@ -2563,8 +2564,178 @@ select option {
 }
 
 .pwa-btn-dismiss:hover {
-    color: var(--hu-primary-dark, #146c30);
-    background: rgba(27, 138, 62, 0.1);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+/* Modal central de instalación de la app */
+.pwa-install-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2600;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+
+.pwa-install-modal.is-open {
+    display: flex;
+    opacity: 1;
+}
+
+.pwa-install-modal.is-closing {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pwa-install-card {
+    background: #ffffff;
+    border: 1.5px solid #cdebd6;
+    border-radius: 24px;
+    padding: 28px 24px 20px;
+    width: 100%;
+    max-width: 390px;
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transform: translateY(12px) scale(0.97);
+    transition: transform 0.22s ease;
+}
+
+.pwa-install-modal.is-open .pwa-install-card {
+    transform: translateY(0) scale(1);
+}
+
+.pwa-install-modal.is-closing .pwa-install-card {
+    transform: translateY(10px) scale(0.96);
+}
+
+.pwa-modal-leaf-circle {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    background: #eaf7ee;
+    border: 1.5px solid #bce8cb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.pwa-modal-leaf-icon {
+    font-size: 2.2rem;
+    color: var(--hu-primary, #1b8a3e);
+}
+
+.pwa-modal-eyebrow {
+    font-family: var(--hu-font-heading, 'Montserrat', sans-serif);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--hu-primary, #1b8a3e);
+    margin-bottom: 6px;
+}
+
+.pwa-modal-title {
+    font-family: var(--hu-font-heading, 'Montserrat', sans-serif);
+    font-size: 1.32rem;
+    font-weight: 800;
+    line-height: 1.22;
+    color: var(--hu-text, #0f172a);
+    margin: 0 0 14px;
+}
+
+.pwa-modal-benefits {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 18px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    background: #f5fbf6;
+    border: 1px solid #d9efe0;
+    border-radius: 14px;
+    padding: 12px 16px;
+}
+
+.pwa-modal-benefits li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.pwa-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--hu-primary, #1b8a3e);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pwa-modal-steps {
+    width: 100%;
+    background: #fefce8;
+    border: 1px solid #fde68a;
+    color: #713f12;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 0 0 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.pwa-modal-install-btn {
+    width: 100%;
+    min-height: 48px;
+    border: none;
+    border-radius: 14px;
+    background: var(--hu-primary, #1b8a3e);
+    color: #ffffff;
+    font-family: var(--hu-font-heading, 'Montserrat', sans-serif);
+    font-size: 0.98rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(27, 138, 62, 0.25);
+    transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.pwa-modal-install-btn:hover {
+    background: var(--hu-primary-dark, #146c30);
+    transform: translateY(-1px);
+}
+
+.pwa-modal-later-btn {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 10px 14px 2px;
+    margin-top: 4px;
+}
+
+.pwa-modal-later-btn:hover {
+    color: #0f172a;
 }
 
 @media (max-width: 768px) {
