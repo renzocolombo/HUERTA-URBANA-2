@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=167', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=168', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -110,28 +110,44 @@ let metodoPagoSeleccionado = METODO_PAGO_AL_RECIBIR;
 let orderSubmitting = false;
 let openedFromCart = false;
 
-/* ── PWA: Sistema de Instalación ─────────────────────── */
+/* ── PWA: Sistema de Instalación (solo modal central) ─ */
 let deferredPrompt = null;
 
-const PWA_DISMISS_SESSION_KEY = 'huerta_pwa_dismissed_session';
 const PWA_MODAL_DISMISS_SESSION_KEY = 'huerta_pwa_modal_dismissed';
+const PWA_MODAL_LAST_SHOWN_DAY_KEY = 'huerta_pwa_modal_last_shown_day';
 const PWA_RESET_URL =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('pwa') === 'reset';
 
-// Limpiar bloqueo viejo de 7 días si existía en localStorage
-try { localStorage.removeItem('huerta_pwa_dismissed_until'); } catch (e) {}
+// Limpiar bloqueos viejos si existían en localStorage/sessionStorage
+try {
+  localStorage.removeItem('huerta_pwa_dismissed_until');
+  sessionStorage.removeItem('huerta_pwa_dismissed_session');
+} catch (e) {}
 
 if (PWA_RESET_URL) {
   try {
     localStorage.removeItem('huerta_pwa_instalada');
     localStorage.removeItem('huerta_pwa_dismissed_until');
-    sessionStorage.removeItem(PWA_DISMISS_SESSION_KEY);
+    localStorage.removeItem(PWA_MODAL_LAST_SHOWN_DAY_KEY);
+    sessionStorage.removeItem('huerta_pwa_dismissed_session');
     sessionStorage.removeItem(PWA_MODAL_DISMISS_SESSION_KEY);
   } catch (e) {}
 }
 
 let pwaModalPollTimer = null;
+
+function hoyClavePWA() {
+  try {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  } catch (e) {
+    return '';
+  }
+}
 
 function hayOtroModalAbiertoPWA() {
   try {
@@ -184,39 +200,43 @@ function instruccionManualPWA() {
   return 'Ícono de instalar en la barra o Menú → Instalar';
 }
 
-function pwaEstaInstalada() {
+function pwaEnStandalone() {
   try {
     const standaloneMedia = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     const standaloneIOS = Boolean(window.navigator && window.navigator.standalone === true);
-    const wasInstalled = localStorage.getItem('huerta_pwa_instalada') === 'true';
-    return standaloneMedia || standaloneIOS || wasInstalled;
+    return standaloneMedia || standaloneIOS;
   } catch (e) {
     return false;
   }
+}
+
+function pwaEstaInstalada() {
+  try {
+    return pwaEnStandalone() || localStorage.getItem('huerta_pwa_instalada') === 'true';
+  } catch (e) {
+    return false;
+  }
+}
+
+function soportaGetInstalledRelatedApps() {
+  return typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function';
 }
 
 async function verificarAppsRelacionadasPWA() {
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function') {
+  if (pwaEnStandalone()) return true;
+  if (soportaGetInstalledRelatedApps()) {
+    try {
       const apps = await navigator.getInstalledRelatedApps();
       if (Array.isArray(apps) && apps.length > 0) {
-        localStorage.setItem('huerta_pwa_instalada', 'true');
+        try { localStorage.setItem('huerta_pwa_instalada', 'true'); } catch (e) {}
         return true;
       }
-      if (!Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
-        localStorage.removeItem('huerta_pwa_instalada');
-      }
-    }
-  } catch (e) {}
-  return pwaEstaInstalada();
-}
-
-function pwaBannerDescartado() {
-  try {
-    return sessionStorage.getItem(PWA_DISMISS_SESSION_KEY) === '1';
-  } catch (e) {
-    return false;
+      // Si el navegador confirma explícitamente [] y no está en standalone, no está instalada
+      try { localStorage.removeItem('huerta_pwa_instalada'); } catch (e) {}
+      return false;
+    } catch (e) {}
   }
+  return pwaEstaInstalada();
 }
 
 function pwaModalDescartado() {
@@ -227,53 +247,30 @@ function pwaModalDescartado() {
   }
 }
 
-function puedeMostrarPwaBanner() {
+function pwaModalYaMostradoHoy() {
   try {
-    const inCheckout = Boolean(document.body && document.body.classList.contains('is-checkout-open'));
-    return !pwaEstaInstalada() && !pwaBannerDescartado() && !inCheckout;
+    return localStorage.getItem(PWA_MODAL_LAST_SHOWN_DAY_KEY) === hoyClavePWA();
   } catch (e) {
     return false;
   }
 }
 
-function configurarTextoPwaBanner() {
-  const titleEl = document.getElementById('pwa-banner-title');
-  const subEl = document.getElementById('pwa-banner-subtitle');
-  const installBtn = document.getElementById('pwa-install-btn');
-  const manualHint = document.getElementById('pwa-manual-hint');
+function configurarTextoPwaModal() {
   const modalTitle = document.getElementById('pwa-modal-title');
-  const tienePrompt = Boolean(deferredPrompt);
-  const textoTitulo = esIOSPWA() || esAndroidPWA()
-    ? 'Instalá Huerta Urbana en tu celular'
-    : 'Instalá Huerta Urbana en tu computadora';
-  if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
-  if (titleEl) titleEl.textContent = textoTitulo;
   if (modalTitle) {
     modalTitle.textContent = esIOSPWA() || esAndroidPWA()
       ? 'Instalá la app en tu celular'
       : 'Instalá la app en tu computadora';
   }
-  if (installBtn) installBtn.style.display = tienePrompt ? 'inline-flex' : 'none';
-  if (manualHint) {
-    manualHint.textContent = instruccionManualPWA();
-    manualHint.style.display = tienePrompt ? 'none' : 'inline-flex';
-  }
-}
-
-function mostrarPwaBannerSiCorresponde() {
-  if (!puedeMostrarPwaBanner()) return;
-  const banner = document.getElementById('pwa-banner');
-  if (!banner) return;
-  configurarTextoPwaBanner();
-  banner.classList.remove('pwa-hiding');
-  banner.style.display = '';
-  banner.classList.add('pwa-visible');
 }
 
 function abrirPwaInstallModal(forzar = false) {
   const modal = document.getElementById('pwa-install-modal');
   if (!modal) return false;
   if (!forzar && (pwaEstaInstalada() || pwaModalDescartado())) return false;
+  if (!forzar && !deferredPrompt && !soportaGetInstalledRelatedApps() && pwaModalYaMostradoHoy()) {
+    return false;
+  }
   if (!forzar && hayOtroModalAbiertoPWA()) {
     programarEsperaModalPWA();
     return false;
@@ -282,9 +279,10 @@ function abrirPwaInstallModal(forzar = false) {
     clearTimeout(pwaModalPollTimer);
     pwaModalPollTimer = null;
   }
-  configurarTextoPwaBanner();
+  configurarTextoPwaModal();
   const stepsEl = document.getElementById('pwa-modal-steps');
   if (stepsEl) stepsEl.style.display = 'none';
+  try { localStorage.setItem(PWA_MODAL_LAST_SHOWN_DAY_KEY, hoyClavePWA()); } catch (e) {}
   modal.classList.remove('is-closing');
   modal.style.display = 'flex';
   if (typeof requestAnimationFrame === 'function') {
@@ -306,14 +304,15 @@ window.cerrarPwaInstallModal = function() {
     }, 220);
   }
   try { sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1'); } catch (e) {}
-  mostrarPwaBannerSiCorresponde();
 };
 
 function programarEsperaModalPWA() {
   if (pwaModalPollTimer) return;
-  pwaModalPollTimer = setTimeout(() => {
+  pwaModalPollTimer = setTimeout(async () => {
     pwaModalPollTimer = null;
-    if (pwaEstaInstalada() || pwaModalDescartado()) return;
+    if (pwaModalDescartado()) return;
+    const instalada = await verificarAppsRelacionadasPWA();
+    if (instalada) return;
     if (hayOtroModalAbiertoPWA()) {
       programarEsperaModalPWA();
       return;
@@ -326,10 +325,9 @@ function programarEsperaModalPWA() {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  configurarTextoPwaBanner();
 });
 
-// 2. Guardar estado si el usuario instala la app
+// 2. Guardar estado si el usuario instala la app (incluye instalación desde el menú ⋮)
 window.addEventListener('appinstalled', () => {
   try { localStorage.setItem('huerta_pwa_instalada', 'true'); } catch (e) {}
   deferredPrompt = null;
@@ -337,11 +335,6 @@ window.addEventListener('appinstalled', () => {
   if (modal) {
     modal.style.display = 'none';
     modal.classList.remove('is-open', 'is-closing');
-  }
-  const banner = document.getElementById('pwa-banner');
-  if (banner) {
-    banner.classList.remove('pwa-visible');
-    banner.style.display = 'none';
   }
 });
 
@@ -356,66 +349,12 @@ if (PWA_RESET_URL) {
     if (instalada) return;
     if (!pwaModalDescartado()) {
       abrirPwaInstallModal(false);
-    } else {
-      mostrarPwaBannerSiCorresponde();
     }
   }, 5000);
 }
 
-// 3. Listeners de los botones del banner
+// 4. Listener del botón del modal central
 document.addEventListener('DOMContentLoaded', () => {
-  const btnInstalar = document.getElementById('pwa-install-btn');
-  const btnDismiss = document.getElementById('pwa-dismiss-btn');
-  const banner = document.getElementById('pwa-banner');
-
-  btnInstalar?.addEventListener('click', async () => {
-    // Ocultar banner inmediatamente
-    if (banner) {
-      banner.style.display = 'none';
-      banner.classList.remove('pwa-visible');
-    }
-
-    if (deferredPrompt) {
-      console.log('[PWA] Ejecutando deferredPrompt.prompt()');
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      console.log(`[PWA] El usuario eligió: ${outcome}`);
-      if (outcome === 'accepted') {
-        localStorage.setItem('huerta_pwa_instalada', 'true');
-      }
-      deferredPrompt = null;
-    } else {
-      console.log('[PWA] deferredPrompt no disponible, mostrando instrucciones manuales');
-      const ua = navigator.userAgent.toLowerCase();
-      const esIOS = /iphone|ipad|ipod/i.test(ua) || 
-                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-      if (esIOS) {
-        const safariView = document.getElementById('ios-safari-view');
-        const chromeView = document.getElementById('ios-chrome-view');
-        
-        // Detección específica Safari vs Chrome iOS
-        const isChromeIOS = ua.includes('crios');
-        const isSafariIOS = ua.includes('safari') && !isChromeIOS;
-
-        if (isChromeIOS) {
-          safariView.style.display = 'none';
-          chromeView.style.display = 'block';
-        } else {
-          safariView.style.display = 'block';
-          chromeView.style.display = 'none';
-        }
-        
-        document.getElementById('ios-install-modal').style.display = 'flex';
-      } else {
-        alert('Tocá los 3 puntitos arriba a la derecha y seleccioná Instalar aplicación');
-      }
-      banner.classList.remove('pwa-visible');
-    }
-  });
-
-  btnDismiss?.addEventListener('click', dismissPWABanner);
-
   const btnModalInstall = document.getElementById('pwa-modal-install-btn');
   btnModalInstall?.addEventListener('click', async () => {
     if (deferredPrompt) {
@@ -436,21 +375,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
-
-// Función global para asegurar cierre suave (solo durante esta sesión)
-window.dismissPWABanner = function() {
-  const banner = document.getElementById('pwa-banner');
-  if (banner) {
-    banner.classList.add('pwa-hiding');
-    setTimeout(() => {
-      banner.style.display = 'none';
-      banner.classList.remove('pwa-visible', 'pwa-hiding');
-    }, 260);
-  }
-  try {
-    sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, '1');
-  } catch (e) {}
-};
 
 const PRODUCTS = {
     combos: [
