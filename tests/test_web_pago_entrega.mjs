@@ -58,35 +58,17 @@ test("script.js habilita pago online cuando pago_online_habilitado es true o ?pr
     scriptCode.includes("pagoOnlineHabilitadoServidor") && scriptCode.includes("esPagoOnlineHabilitado"),
     "Debe evaluar pago_online_habilitado desde getPreciosWeb o ?prueba=online"
   );
-  assert(
-    scriptCode.includes("new URLSearchParams(window.location.search).get('vista') === 'huerta2026'"),
-    "Debe evaluar ?vista=huerta2026"
-  );
-  assert(
-    scriptCode.includes("sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026'"),
-    "Debe leer sesión desbloqueada desde sessionStorage"
-  );
 });
 
-test("index.html tiene pantalla Próximamente con textos, orden, fecha única, cuenta regresiva, WhatsApp y bloqueo de sesión ?vista=huerta2026", () => {
-  assert(htmlCode.includes("HUERTA URBANA MARKET"), "Debe mostrar logo/título Huerta Urbana Market");
-  const idxMarca = htmlCode.indexOf("HUERTA URBANA MARKET");
-  const idxEslogan = htmlCode.indexOf("Te devolvemos tu tiempo.");
-  const idxFrase = htmlCode.indexOf("Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa.");
-  const idxFecha = htmlCode.indexOf("Abrimos el lunes 21 de diciembre");
-  const idxCountdown = htmlCode.indexOf('id="preview-countdown"');
-  const idxWhatsapp = htmlCode.indexOf("https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF");
-
-  assert(idxMarca > 0 && idxEslogan > idxMarca, "Eslogan debe ir después del logo/nombre");
-  assert(idxFrase > idxEslogan, "Frase corta debe ir después del eslogan");
-  assert(idxFecha > idxFrase, "Fecha debe ir después de la frase corta");
-  assert(idxCountdown > idxFecha, "Cuenta regresiva debe ir debajo de la fecha");
-  assert(idxWhatsapp > idxCountdown, "Botón WhatsApp debe ir después de la fecha/cuenta regresiva");
-
-  const ocurrenciasFecha = htmlCode.split("Abrimos el lunes 21 de diciembre").length - 1;
-  assert.strictEqual(ocurrenciasFecha, 1, "La fecha debe aparecer una sola vez");
-  assert(!htmlCode.includes('id="preview-code-form"'), "No debe mostrar formulario de contraseña en pantalla Próximamente");
-  assert(htmlCode.includes("sessionStorage.setItem('huerta_vista_sesion', 'huerta2026')"), "Debe guardar ?vista=huerta2026 en sessionStorage");
+test("Tienda abierta: sin pantalla Próximamente, sin código de acceso y sin botón Vista previa / Bloquear", () => {
+  assert(!htmlCode.includes('id="preview-screen"'), "No debe existir #preview-screen");
+  assert(!htmlCode.includes('Abrimos el lunes 21 de diciembre'), "No debe aparecer el texto Abrimos el lunes 21 de diciembre");
+  assert(!htmlCode.includes('id="preview-access-form"'), "No debe existir el formulario de código de acceso");
+  assert(!htmlCode.includes('id="preview-tester-pill"'), "No debe existir el botón Modo Vista Previa / Bloquear");
+  assert(htmlCode.includes("classList.add('preview-unlocked')"), "Debe iniciar con preview-unlocked");
+  assert(scriptCode.includes("function estaTiendaBloqueada() {\n  return false;\n}") ||
+    scriptCode.includes("function estaTiendaBloqueada() {\r\n  return false;\r\n}"),
+    "estaTiendaBloqueada() debe devolver false (tienda abierta)");
 });
 
 test("script.js bloquea carrito y pedidos cuando la tienda está en modo Próximamente", () => {
@@ -404,16 +386,16 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v160 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v160"), "sw.js debe tener cache v160");
+test("sw.js tiene versión huerta-urbana-static-v161 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v161"), "sw.js debe tener cache v161");
   assert(swCode.includes("style.css?v=121.0"), "sw.js debe cachear style.css?v=121.0");
-  assert(swCode.includes("script.js?v=126.0"), "sw.js debe cachear script.js?v=126.0");
+  assert(swCode.includes("script.js?v=127.0"), "sw.js debe cachear script.js?v=127.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=121.0"), "index.html debe usar style.css?v=121.0");
-  assert(htmlCode.includes("script.js?v=126.0"), "index.html debe usar script.js?v=126.0");
+  assert(htmlCode.includes("script.js?v=127.0"), "index.html debe usar script.js?v=127.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
   assert(terminosCode.includes("style.css?v=121.0"), "terminos.html debe usar style.css?v=121.0");
   assert(privacidadCode.includes("style.css?v=121.0"), "privacidad.html debe usar style.css?v=121.0");

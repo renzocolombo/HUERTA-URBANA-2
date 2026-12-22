@@ -42,13 +42,14 @@
     <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2d5a27">
-    <!-- Modo Vista Previa / Próximamente Gatekeeper (Ejecución Inmediata) -->
+    <!-- Tema y ruta de retorno de Mercado Pago (Tienda Abierta) -->
     <script>
       (function() {
         try {
-          // Limpiar desbloqueos persistentes anteriores para que clientes normales vean Próximamente
           localStorage.removeItem('huerta_preview_unlocked');
           localStorage.removeItem('huerta_preview_unlocked_v2');
+          localStorage.removeItem('huerta_vista_persistente');
+          sessionStorage.removeItem('huerta_vista_sesion');
 
           var params = new URLSearchParams(window.location.search);
           var temaParam = params.get('tema');
@@ -65,69 +66,11 @@
           if (esRutaRetornoMP) {
             document.documentElement.classList.add('mp-return-route');
           }
-          var vistaParam = params.get('vista');
-          if (vistaParam !== null) {
-            var val = vistaParam.trim().toLowerCase();
-            if (val === 'huerta2026') {
-              sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
-            } else if (val === 'lock' || val === 'false' || val === '0' || val === 'cerrar') {
-              sessionStorage.removeItem('huerta_vista_sesion');
-              localStorage.removeItem('huerta_vista_persistente');
-            }
-          }
-          if (
-            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
-            localStorage.getItem('huerta_vista_persistente') === 'huerta2026'
-          ) {
-            document.documentElement.classList.add('preview-unlocked');
-            document.documentElement.classList.remove('preview-locked');
-          } else {
-            document.documentElement.classList.add('preview-locked');
-            document.documentElement.classList.remove('preview-unlocked');
-            if (window.location.hash) {
-              history.replaceState(null, document.title, window.location.pathname + window.location.search);
-            }
-          }
-        } catch (e) {
-          document.documentElement.classList.add('preview-locked');
-        }
+          document.documentElement.classList.add('preview-unlocked');
+          document.documentElement.classList.remove('preview-locked');
+        } catch (e) {}
       })();
     </script>
-    <style id="preview-gate-critical-css">
-      html.preview-locked body {
-        overflow-x: hidden;
-        background: #091708 !important;
-        margin: 0;
-        padding: 0;
-      }
-      html.preview-locked body > *:not(#preview-screen) {
-        display: none !important;
-      }
-      html.preview-locked .pwa-banner,
-      html.preview-locked .whatsapp-float,
-      html.preview-locked .toast-notification,
-      html.preview-locked .modal,
-      html.preview-locked .modal-overlay,
-      html.preview-locked .login-bottom-sheet-overlay,
-      html.preview-locked .user-panel-overlay,
-      html.preview-locked #preview-tester-pill {
-        display: none !important;
-      }
-      #preview-screen {
-        display: none;
-      }
-      html.preview-locked #preview-screen {
-        display: flex !important;
-      }
-      html.preview-locked.mp-return-route #preview-screen {
-        display: none !important;
-      }
-      html.preview-locked.mp-return-route body > #mp-return-modal {
-        display: flex !important;
-        z-index: 100000 !important;
-        background: rgba(9, 23, 8, 0.94) !important;
-      }
-    </style>
 
     <link rel="stylesheet" href="style.css?v=121.0">
 
@@ -142,86 +85,6 @@
 </head>
 
 <body>
-    <!-- ============================================== -->
-    <!-- PANTALLA MODO PRÓXIMAMENTE (COMING SOON)      -->
-    <!-- ============================================== -->
-    <div id="preview-screen" class="preview-screen" role="region" aria-label="Próximamente Huerta Urbana Market">
-        <div class="preview-backdrop-glow preview-glow-1"></div>
-        <div class="preview-backdrop-glow preview-glow-2"></div>
-        
-        <div class="preview-card">
-            <!-- 1. Logo / Nombre -->
-            <div class="preview-brand">
-                <div class="preview-logo-circle">
-                    <ion-icon name="leaf" class="preview-leaf-icon"></ion-icon>
-                </div>
-                <h1 class="preview-title">HUERTA URBANA MARKET</h1>
-            </div>
-
-            <!-- 2. Eslogan protagonista -->
-            <div class="preview-slogan-wrap">
-                <p class="preview-slogan-hero">
-                    <span class="preview-slogan-text">Te devolvemos tu tiempo.</span>
-                    <svg class="preview-slogan-underline" viewBox="0 0 280 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <path d="M4 10C72 3.5 198 2.5 276 9" stroke="url(#huertaUnderlineGrad)" stroke-width="3.2" stroke-linecap="round"/>
-                        <defs>
-                            <linearGradient id="huertaUnderlineGrad" x1="4" y1="8" x2="276" y2="8" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#22c55e" stop-opacity="0.35"/>
-                                <stop offset="0.5" stop-color="#86efac"/>
-                                <stop offset="1" stop-color="#22c55e" stop-opacity="0.45"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
-                </p>
-            </div>
-
-            <!-- 3. Frase corta -->
-            <p class="preview-description">
-                Frutas, verduras y almacén de primera, elegidos por nosotros y en tu casa.
-            </p>
-
-            <!-- 4. Cartel de fecha única + cuenta regresiva -->
-            <div class="preview-date-box">
-                <div class="preview-badge">
-                    <span class="preview-badge-dot"></span>
-                    <span>Abrimos el lunes 21 de diciembre</span>
-                </div>
-                <p id="preview-countdown" class="preview-countdown" aria-live="polite"></p>
-            </div>
-
-            <!-- 5. Botón de WhatsApp -->
-            <a href="https://wa.me/5491178865740?text=Hola!%20Quiero%20que%20me%20avisen%20cuando%20abran%20%F0%9F%8C%BF" 
-               target="_blank" 
-               rel="noopener noreferrer" 
-               class="preview-whatsapp-btn">
-                <ion-icon name="logo-whatsapp"></ion-icon>
-                <span>Avisame por WhatsApp</span>
-            </a>
-
-            <div class="preview-access-wrap">
-                <button type="button" id="preview-access-toggle" class="preview-access-toggle" aria-expanded="false">¿Tenés código de acceso?</button>
-                <form id="preview-access-form" class="preview-access-form" style="display: none;" autocomplete="off">
-                    <input type="text" id="preview-access-input" class="preview-access-input" placeholder="Código" aria-label="Código de acceso" autocomplete="off">
-                    <button type="submit" class="preview-access-submit">Entrar</button>
-                </form>
-                <p id="preview-access-error" class="preview-access-error" style="display: none;" role="alert">Código incorrecto</p>
-            </div>
-
-            <footer class="preview-footer">
-                <p>&copy; 2026 Huerta Urbana Market.</p>
-            </footer>
-        </div>
-    </div>
-
-    <!-- Floating Badge para cuando el tester está en modo preview desbloqueado -->
-    <div id="preview-tester-pill" class="preview-tester-pill" style="display: none;">
-        <span class="pill-dot"></span>
-        <span class="pill-text">Modo Vista Previa</span>
-        <button type="button" id="preview-lock-btn" class="pill-action-btn" title="Cerrar vista previa y volver a pantalla Próximamente">
-            Bloquear
-        </button>
-    </div>
-
     <!-- Banner PWA Install -->
     <div id="pwa-banner" class="pwa-banner" role="banner" aria-label="Instalar aplicación">
         <div class="pwa-banner-inner">
@@ -1283,103 +1146,6 @@
         </div>
     </div>
 
-    <script>
-      // Gestión de modo vista previa (?vista=huerta2026 guardado en sessionStorage) y cuenta regresiva
-      document.addEventListener('DOMContentLoaded', function() {
-        // Cuenta regresiva hasta el lunes 21 de diciembre de 2026 (hora Argentina)
-        var countdownEl = document.getElementById('preview-countdown');
-        if (countdownEl) {
-          try {
-            var partes = new Intl.DateTimeFormat('en-CA', {
-              timeZone: 'America/Argentina/Buenos_Aires',
-              year: 'numeric',
-              month: '2-digit',
-              day: '2-digit'
-            }).format(new Date()).split('-');
-            var hoyUtc = Date.UTC(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
-            var aperturaUtc = Date.UTC(2026, 11, 21);
-            var dias = Math.round((aperturaUtc - hoyUtc) / 86400000);
-            if (dias > 1) {
-              countdownEl.textContent = 'Faltan ' + dias + ' días';
-            } else if (dias === 1) {
-              countdownEl.textContent = 'Falta 1 día';
-            } else if (dias === 0) {
-              countdownEl.textContent = '¡Abrimos hoy!';
-            } else {
-              countdownEl.style.display = 'none';
-            }
-          } catch (e) {
-            countdownEl.style.display = 'none';
-          }
-        }
-
-        var isUnlocked = false;
-        try {
-          isUnlocked =
-            sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
-            localStorage.getItem('huerta_vista_persistente') === 'huerta2026';
-        } catch (e) {}
-
-        var accessToggle = document.getElementById('preview-access-toggle');
-        var accessForm = document.getElementById('preview-access-form');
-        var accessInput = document.getElementById('preview-access-input');
-        var accessError = document.getElementById('preview-access-error');
-        if (accessToggle && accessForm) {
-          accessToggle.addEventListener('click', function() {
-            var opening = accessForm.style.display === 'none';
-            accessForm.style.display = opening ? 'flex' : 'none';
-            accessToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
-            if (accessError) accessError.style.display = 'none';
-            if (opening && accessInput) accessInput.focus();
-          });
-        }
-        if (accessForm && accessInput) {
-          accessForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            var norm = String(accessInput.value || '')
-              .trim()
-              .toLowerCase()
-              .normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '');
-            if (norm === 'mama') {
-              try {
-                sessionStorage.setItem('huerta_vista_sesion', 'huerta2026');
-                localStorage.setItem('huerta_vista_persistente', 'huerta2026');
-              } catch (err) {}
-              if (accessError) accessError.style.display = 'none';
-              window.location.reload();
-            } else {
-              if (accessError) {
-                accessError.textContent = 'Código incorrecto';
-                accessError.style.display = 'block';
-              }
-            }
-          });
-        }
-
-        var testerPill = document.getElementById('preview-tester-pill');
-        if (testerPill && isUnlocked) {
-          testerPill.style.display = 'inline-flex';
-        }
-
-        var lockBtn = document.getElementById('preview-lock-btn');
-        if (lockBtn) {
-          lockBtn.addEventListener('click', function() {
-            try {
-              localStorage.removeItem('huerta_preview_unlocked');
-              localStorage.removeItem('huerta_preview_unlocked_v2');
-              localStorage.removeItem('huerta_vista_persistente');
-              sessionStorage.removeItem('huerta_vista_sesion');
-            } catch (e) {}
-            var url = new URL(window.location.href);
-            url.searchParams.delete('vista');
-            url.searchParams.delete('preview');
-            url.searchParams.delete('prueba');
-            window.location.href = url.pathname + url.search;
-          });
-        }
-      });
-    </script>
     <!-- Burbuja flotante de carrito en celular (390 px) -->
     <button type="button" id="mobile-cart-bubble" class="mobile-cart-bubble" style="display: none;" onclick="abrirCarritoMobile()" aria-label="Ver mi pedido">
         <span class="mobile-cart-bubble-icon">
@@ -1410,7 +1176,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=126.0"></script>
+    <script src="script.js?v=127.0"></script>
     <script type="module" src="auth.js?v=56.0"></script>
 </body>
 

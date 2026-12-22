@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=160');
+  navigator.serviceWorker.register('sw.js?v=161');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -38,13 +38,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('DOMContentLoaded', aplicarEstadoLista25);
 }
 
-// Constantes y estado de método de pago
-const TIENDA_VISTA_DESBLOQUEADA =
-  typeof window !== 'undefined' &&
-  typeof sessionStorage !== 'undefined' &&
-  (new URLSearchParams(window.location.search).get('vista') === 'huerta2026' ||
-   sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026' ||
-   (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026'));
+// Constantes y estado de método de pago (Tienda abierta al público)
+const TIENDA_VISTA_DESBLOQUEADA = true;
 
 const PRUEBA_ONLINE_URL =
   typeof window !== 'undefined' &&
@@ -69,34 +64,10 @@ function esNavegadorInternoMP() {
 }
 
 function estaTiendaBloqueada() {
-  try {
-    if (typeof document !== 'undefined' && document.documentElement.classList.contains('preview-locked')) {
-      return true;
-    }
-    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') {
-      return false;
-    }
-    if (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') {
-      return false;
-    }
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026') {
-      return false;
-    }
-    return true;
-  } catch (e) {
-    return true;
-  }
+  return false;
 }
 function esModoVistaPrevia() {
-  try {
-    return (
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('huerta_vista_sesion') === 'huerta2026') ||
-      (typeof localStorage !== 'undefined' && localStorage.getItem('huerta_vista_persistente') === 'huerta2026') ||
-      (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista') === 'huerta2026')
-    );
-  } catch (e) {
-    return false;
-  }
+  return false;
 }
 
 const METODO_PAGO_ONLINE = 'online';
