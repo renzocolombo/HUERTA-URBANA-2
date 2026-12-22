@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v168 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v168"), "sw.js debe tener cache v168");
-  assert(swCode.includes("style.css?v=126.0"), "sw.js debe cachear style.css?v=126.0");
-  assert(swCode.includes("script.js?v=133.0"), "sw.js debe cachear script.js?v=133.0");
+test("sw.js tiene versión huerta-urbana-static-v169 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v169"), "sw.js debe tener cache v169");
+  assert(swCode.includes("style.css?v=127.0"), "sw.js debe cachear style.css?v=127.0");
+  assert(swCode.includes("script.js?v=134.0"), "sw.js debe cachear script.js?v=134.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=126.0"), "index.html debe usar style.css?v=126.0");
-  assert(htmlCode.includes("script.js?v=133.0"), "index.html debe usar script.js?v=133.0");
+  assert(htmlCode.includes("style.css?v=127.0"), "index.html debe usar style.css?v=127.0");
+  assert(htmlCode.includes("script.js?v=134.0"), "index.html debe usar script.js?v=134.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.css?v=126.0"), "terminos.html debe usar style.css?v=126.0");
-  assert(privacidadCode.includes("style.css?v=126.0"), "privacidad.html debe usar style.css?v=126.0");
+  assert(terminosCode.includes("style.css?v=127.0"), "terminos.html debe usar style.css?v=127.0");
+  assert(privacidadCode.includes("style.css?v=127.0"), "privacidad.html debe usar style.css?v=127.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=168', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=169', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -692,8 +692,25 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(styleCode.includes("width: 44px;\n    height: 44px;") || styleCode.includes("width: 44px;\r\n    height: 44px;"), "Botón + de tarjetas debe medir 44px para el dedo");
   assert(htmlCode.includes('class="logo-market-tag">MARKET') && htmlCode.includes('id="catalog-search-btn"') && styleCode.includes("font-style: normal") && styleCode.includes("border-bottom: 2.5px solid var(--hu-lime"), "Header debe tener logo grande con MARKET en lima, eslogan Montserrat normal, buscador con botón verde y borde lima");
   assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="checkout-v2-shipping-val"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
-  assert(!scriptCode.includes("Últimos ${") && !scriptCode.includes("Stock máximo disponible:") && scriptCode.includes("No hay más unidades disponibles"), "No debe mostrar información de stock en la web y debe avisar 'No hay más unidades disponibles' al superar el límite");
+  assert(scriptCode.includes("Sin stock") && scriptCode.includes("Máx. disponible") && scriptCode.includes("calcularMaximoDisponible") && scriptCode.includes("reconciliarCarritoConStock"), "Debe limitar + al disponible, mostrar 'Máx. disponible' y 'Sin stock', y reconciliar carrito");
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
+});
+
+test("Stock real (disponible y stock_minimo_web_kg): tope en +, Sin stock, reconciliación y 'Nos quedamos sin…'", () => {
+  assert(scriptCode.includes("stock_minimo_web_kg"), "script.js debe preservar stock_minimo_web_kg");
+  assert(scriptCode.includes("nos quedamos sin"), "processOrder debe detectar 'Nos quedamos sin…' y recargar catálogo");
+  const calcMatch = scriptCode.match(/function calcularMaximoDisponible\(prod\)\s*\{[\s\S]*?\n\}/);
+  assert(calcMatch, "Debe existir calcularMaximoDisponible");
+  const esKgFn = (p) => String(p?.unit || p?.unidad || '').toLowerCase().includes('kg');
+  const calcFn = new Function('esProductoPorKg', 'prod', calcMatch[0].replace(/^function calcularMaximoDisponible\(prod\)\s*\{/, '').replace(/\}$/, ''));
+  assert.strictEqual(calcFn(esKgFn, { unit: 'kg', disponible: 1.75, sin_stock: false }), 1.5, "kg debe redondear hacia abajo en pasos de 0.5");
+  assert.strictEqual(calcFn(esKgFn, { unit: 'kg', disponible: 0.4, sin_stock: true }), 0, "sin_stock: true debe devolver 0");
+  assert.strictEqual(calcFn(esKgFn, { unit: 'unidad', disponible: 2.9, sin_stock: false }), 2, "unidad debe truncar a entero");
+  assert.strictEqual(calcFn(esKgFn, { unit: 'unidad', disponible: 0, sin_stock: false }), 0, "disponible 0 debe devolver 0");
+  assert.strictEqual(calcFn(esKgFn, { unit: 'unidad', disponible: null, sin_stock: false }), null, "disponible null sin límite");
+  assert(scriptCode.includes('class="market-sin-stock-label">Sin stock</span>'), "Tarjeta sin stock debe mostrar 'Sin stock'");
+  assert(scriptCode.includes('<span class="stock-max-label">Máx. disponible</span>'), "Tarjeta al tope debe mostrar 'Máx. disponible'");
+  assert(scriptCode.includes('<small class="stock-max-label">Máx. disponible</small>'), "Carrito y Tu pedido completo deben mostrar 'Máx. disponible'");
 });
 
 test("Pago online en checkout, web_url, pantallas de vuelta (back_urls) y Reintentar 30 min", () => {

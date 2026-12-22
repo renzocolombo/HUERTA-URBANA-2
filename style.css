@@ -9144,3 +9144,47 @@ select {
     font-weight: 600;
     color: #dc2626;
 }
+
+/* Stock máximo y sin stock (v169) */
+.market-sin-stock-label,
+.stock-max-label {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #b45309;
+}
+
+.market-sin-stock-label {
+    color: #dc2626;
+}
+
+.market-add-btn.is-disabled,
+.market-add-btn:disabled {
+    background: #e5e7eb;
+    color: #6b7280;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+.market-qty-btn.is-disabled,
+.market-qty-btn:disabled,
+.floating-cart-item-ctrl button.is-disabled,
+.floating-cart-item-ctrl button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.cart-full-item-ctrl-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.floating-cart-item-info .stock-max-label {
+    display: block;
+    margin-top: 2px;
+}
