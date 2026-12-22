@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=168', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=169', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1457,6 +1457,10 @@ function unificarProductosDuplicados(productosData) {
     } else if ((merged.disponible === undefined || merged.disponible === null || merged.disponible === '') && dispA !== undefined && dispA !== null && dispA !== '') {
       merged.disponible = dispA;
     }
+    if ((merged.stock_minimo_web_kg === undefined || merged.stock_minimo_web_kg === null || merged.stock_minimo_web_kg === '') &&
+        otro.stock_minimo_web_kg !== undefined && otro.stock_minimo_web_kg !== null && otro.stock_minimo_web_kg !== '') {
+      merged.stock_minimo_web_kg = otro.stock_minimo_web_kg;
+    }
     return merged;
   };
 
@@ -1499,6 +1503,89 @@ function unificarProductosDuplicados(productosData) {
   return resultado;
 }
 
+function calcularMaximoDisponible(prod) {
+  if (!prod) return 0;
+  if (prod.sin_stock === true) return 0;
+  const dispRaw = prod.disponible;
+  if (dispRaw === undefined || dispRaw === null || dispRaw === '' || isNaN(Number(dispRaw))) {
+    return null;
+  }
+  const disp = Math.max(0, Number(dispRaw));
+  if (esProductoPorKg(prod)) {
+    return Math.floor((disp + 1e-9) * 2) / 2;
+  }
+  return Math.floor(disp + 1e-9);
+}
+
+function productoSinStock(prod) {
+  if (!prod) return true;
+  if (prod.sin_stock === true) return true;
+  const max = calcularMaximoDisponible(prod);
+  return max !== null && max <= 0;
+}
+
+function llegoAlTopeStock(prod, currentQty) {
+  const max = calcularMaximoDisponible(prod);
+  if (max === null) return false;
+  const step = esProductoPorKg(prod) ? 0.5 : (prod?.step || 1);
+  return currentQty >= max - 1e-9 || (currentQty + step) > max + 1e-9;
+}
+
+let silenciarAvisoReconciliacion = false;
+
+function reconciliarCarritoConStock(mostrarMensaje = true) {
+  const keys = Object.keys(cart || {});
+  if (keys.length === 0) return false;
+
+  const quitados = [];
+  const ajustados = [];
+  let huboCambios = false;
+
+  keys.forEach((id) => {
+    const item = cart[id];
+    if (!item || item.type === 'combo') return;
+    const prod = buscarProductoCatalogo(id, 'custom');
+    if (!prod) return;
+
+    item.disponible = prod.disponible;
+    item.sin_stock = prod.sin_stock;
+    item.stock_minimo_web_kg = prod.stock_minimo_web_kg;
+    if (prod.price > 0) item.price = prod.price;
+
+    const minQty = prod.min || (esProductoPorKg(prod) ? 0.5 : 1);
+    if (productoSinStock(prod) || !(prod.price > 0)) {
+      delete cart[id];
+      quitados.push(item.name || prod.name);
+      huboCambios = true;
+      return;
+    }
+
+    const maxDisp = calcularMaximoDisponible(prod);
+    if (maxDisp !== null && item.qty > maxDisp + 1e-9) {
+      if (maxDisp < minQty - 1e-9) {
+        delete cart[id];
+        quitados.push(item.name || prod.name);
+      } else {
+        item.qty = maxDisp;
+        ajustados.push(`${item.name || prod.name} (${formatearCantidadConUnidad(maxDisp, prod)})`);
+      }
+      huboCambios = true;
+    }
+  });
+
+  if (huboCambios) {
+    try { sessionStorage.setItem('huerta_cart', JSON.stringify(cart)); } catch (e) {}
+    if (mostrarMensaje && !silenciarAvisoReconciliacion && typeof mostrarAviso === 'function') {
+      const partes = [];
+      if (quitados.length > 0) partes.push(`Sin stock (se quitó del carrito): ${quitados.join(', ')}`);
+      if (ajustados.length > 0) partes.push(`Ajustamos al máximo disponible: ${ajustados.join(', ')}`);
+      if (partes.length > 0) mostrarAviso(partes.join(' · '));
+    }
+    if (typeof updateSummary === 'function') updateSummary();
+  }
+  return huboCambios;
+}
+
 function actualizarProductos(productosData) {
   PRODUCTS.individual = { 'verduras': [], 'frutas': [], 'huevos': [], 'market': [] };
   destacadosIdsCache = [];
@@ -1521,9 +1608,10 @@ function actualizarProductos(productosData) {
       ? Math.max(0, Number(dispRaw))
       : null;
 
-    if (disponible !== null && disponible <= 0 && !esModoVistaPrevia()) {
-      return;
-    }
+    const stockMinRaw = p.stock_minimo_web_kg;
+    const stock_minimo_web_kg = (stockMinRaw !== undefined && stockMinRaw !== null && stockMinRaw !== '' && !isNaN(Number(stockMinRaw)))
+      ? Math.max(0, Number(stockMinRaw))
+      : null;
 
     const fotoUrlDashboard = optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400);
     const fotoSlugVal = String(p.foto_slug || p.fotoSlug || '').trim();
@@ -1542,6 +1630,7 @@ function actualizarProductos(productosData) {
       descripcion: String(p.descripcion || '').trim(),
       foto: fotoFinal,
       disponible,
+      stock_minimo_web_kg,
       sin_stock: Boolean(p.sin_stock),
       name: titulo,
       subtituloTipo: subtitulo,
@@ -1557,6 +1646,7 @@ function actualizarProductos(productosData) {
     });
   });
 
+  reconciliarCarritoConStock(true);
   precargarPrimerasFotos(obtenerTodosLosProductos(), 6);
   renderSidebarDynamic();
   renderCategoryCards();
@@ -2204,6 +2294,11 @@ function updateCartModalContent() {
                 ? `updateComboQty('${item.id}', 1)`
                 : `updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')`;
 
+            const prodRef = (item.type !== 'combo' ? buscarProductoCatalogo(item.id, 'custom') : null) || item;
+            const enTope = item.type !== 'combo' && llegoAlTopeStock(prodRef, item.qty);
+            const plusDisabledAttr = enTope ? 'disabled aria-disabled="true"' : '';
+            const maxLabelHtml = enTope ? '<small class="stock-max-label">Máx. disponible</small>' : '';
+
             html += `
                 <div class="cart-full-item-row">
                     <div class="cart-full-item-media">${mediaHtml}</div>
@@ -2213,10 +2308,13 @@ function updateCartModalContent() {
                             <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${precioSuffix}</span>
                         </div>
                         <div class="cart-full-item-actions">
-                            <div class="market-qty-pill">
-                                <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="${minusLabel}" title="${minusLabel}">−</button>
-                                <span class="market-qty-val">${qtyDisp}</span>
-                                <button type="button" class="market-qty-btn" onclick="${onPlus}" aria-label="${plusLabel}" title="${plusLabel}">+</button>
+                            <div class="cart-full-item-ctrl-wrap">
+                                <div class="market-qty-pill">
+                                    <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="${minusLabel}" title="${minusLabel}">−</button>
+                                    <span class="market-qty-val">${qtyDisp}</span>
+                                    <button type="button" class="market-qty-btn ${enTope ? 'is-disabled' : ''}" onclick="${onPlus}" ${plusDisabledAttr} aria-label="${plusLabel}" title="${plusLabel}">+</button>
+                                </div>
+                                ${maxLabelHtml}
                             </div>
                             <div class="cart-full-item-right">
                                 <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
@@ -2796,7 +2894,7 @@ function renderOffersRow() {
     const titleEl = document.getElementById('home-offers-title');
     if (!section || !grid) return;
 
-    const conStock = obtenerTodosLosProductos().filter(p => p.disponible === null || p.disponible > 0);
+    const conStock = obtenerTodosLosProductos().filter(p => !productoSinStock(p) && p.price > 0);
     const ofertas = conStock.filter(p => Boolean(p.rebaja) || (p.precio_anterior > p.price && p.price > 0));
 
     let items = ofertas;
@@ -2874,7 +2972,9 @@ function switchFamily(fam) {
 function renderCardProducto(prod) {
     const cartItem = cart[prod.id] || { qty: 0 };
     const qty = cartItem.qty || 0;
-    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
+    const sinPrecio = !(prod.price > 0);
+    const sinStock = !sinPrecio && productoSinStock(prod);
+    const enTope = !sinPrecio && !sinStock && qty > 0 && llegoAlTopeStock(prod, qty);
     const unitLower = (prod.unit || 'kg').toLowerCase();
     const precioSuffix = sufijoPrecioUnidad(prod.unit || prod.unidad || 'kg');
 
@@ -2889,17 +2989,24 @@ function renderCardProducto(prod) {
     const esKgCard = esProductoPorKg(prod);
     const minusCardLabel = esKgCard ? 'Quitar ½ kg' : 'Quitar uno';
     const plusCardLabel = esKgCard ? 'Sumar ½ kg' : 'Sumar uno';
-    const estCardHtml = `<div class="market-card-est ${esKgCard && qty > 0 ? '' : 'is-empty'}">${esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;'}</div>`;
+    const estContent = sinStock
+        ? `<span class="market-sin-stock-label">Sin stock</span>`
+        : (enTope
+            ? `<span class="stock-max-label">Máx. disponible</span>`
+            : (esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;'));
+    const estCardHtml = `<div class="market-card-est ${sinStock || enTope || (esKgCard && qty > 0) ? '' : 'is-empty'}">${estContent}</div>`;
 
-    const controlHtml = sinStock
+    const controlHtml = sinPrecio
         ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
-        : (qty > 0
-            ? `<div class="market-qty-pill">
-                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusCardLabel}" title="${minusCardLabel}">−</button>
-                    <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
-                    <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
-               </div>`
-            : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`);
+        : (sinStock
+            ? `<button type="button" class="market-add-btn is-disabled" disabled aria-disabled="true" aria-label="${prod.name} sin stock">+ Agregar</button>`
+            : (qty > 0
+                ? `<div class="market-qty-pill">
+                        <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusCardLabel}" title="${minusCardLabel}">−</button>
+                        <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
+                        <button type="button" class="market-qty-btn ${enTope ? 'is-disabled' : ''}" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" ${enTope ? 'disabled aria-disabled="true"' : ''} aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
+                   </div>`
+                : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`));
 
     const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
     const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
@@ -3059,13 +3166,13 @@ function updateCustomQty(id, delta, category) {
     const prod = buscarProductoCatalogo(id, 'custom');
     if (!prod) return;
 
-    if ((!(prod.price > 0) || prod.sin_stock === true) && delta > 0) {
+    if (!(prod.price > 0) && delta > 0) {
         mostrarAviso('Este producto todavía no está disponible');
         return;
     }
 
-    if (prod.disponible !== null && prod.disponible <= 0 && delta > 0) {
-        mostrarAviso('No hay más unidades disponibles');
+    if (productoSinStock(prod) && delta > 0) {
+        mostrarAviso('Sin stock');
         return;
     }
 
@@ -3078,13 +3185,14 @@ function updateCustomQty(id, delta, category) {
     const min = prod.min;
 
     if (delta > 0) {
+        const maxDisp = calcularMaximoDisponible(prod);
         let nextQty = (currentQty === 0) ? min : Math.round((currentQty + step) * 100) / 100;
-        if (prod.disponible !== null && nextQty > prod.disponible) {
-            if (currentQty >= prod.disponible) {
-                mostrarAviso('No hay más unidades disponibles');
+        if (maxDisp !== null && nextQty > maxDisp + 1e-9) {
+            if (currentQty >= maxDisp - 1e-9) {
+                mostrarAviso('Máx. disponible');
                 return;
             }
-            nextQty = prod.disponible;
+            nextQty = maxDisp;
         }
         cart[id].qty = nextQty;
     } else {
@@ -3345,16 +3453,20 @@ function updateSummary() {
                 const sub = Math.floor(item.price * item.qty);
                 const subPrefix = esKgFloat ? '≈ ' : '';
                 const unitPriceFloat = `$${Math.floor(item.price).toLocaleString('es-AR')}${sufijoPrecioUnidad(item.unit || item.unidad || 'kg')}`;
+                const prodRefFloat = buscarProductoCatalogo(item.id, 'custom') || item;
+                const enTopeFloat = llegoAlTopeStock(prodRefFloat, item.qty);
+                const maxFloatHtml = enTopeFloat ? '<small class="stock-max-label">Máx. disponible</small>' : '';
                 return `
                     <div class="floating-cart-item">
                         <div class="floating-cart-item-info">
                             <strong>${item.name}</strong>
                             <span>${subPrefix}$${sub.toLocaleString('es-AR')} <small class="floating-cart-unit-price">· ${unitPriceFloat}</small></span>
+                            ${maxFloatHtml}
                         </div>
                         <div class="floating-cart-item-ctrl">
                             <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
                             <span>${qtyDisp}</span>
-                            <button type="button" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
+                            <button type="button" class="${enTopeFloat ? 'is-disabled' : ''}" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" ${enTopeFloat ? 'disabled aria-disabled="true"' : ''} aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
                         </div>
                     </div>
                 `;
@@ -3906,13 +4018,18 @@ async function processOrder(form) {
         if (!resData || !resData.ok) {
             if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
                 const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
-                alert(`No hay stock suficiente para:\n${detalleFalt}`);
-                await cargarPrecios(true, true);
+                const msgFalt = `Nos quedamos sin stock suficiente para:\n${detalleFalt}`;
+                if (typeof mostrarAviso === 'function') mostrarAviso(msgFalt.replace(/\n/g, ' '));
+                alert(msgFalt);
+                silenciarAvisoReconciliacion = true;
+                try { await cargarPrecios(true, true); } finally { silenciarAvisoReconciliacion = false; }
                 return;
             }
             const errTxt = String((resData && resData.error) || 'No se pudo registrar el pedido.');
-            if (/(precio|stock|sin stock|disponible|minimo|mínimo)/i.test(errTxt)) {
-                await cargarPrecios(true, true);
+            if (/(nos quedamos sin|precio|stock|sin stock|disponible|minimo|mínimo)/i.test(errTxt)) {
+                if (typeof mostrarAviso === 'function') mostrarAviso(errTxt);
+                silenciarAvisoReconciliacion = true;
+                try { await cargarPrecios(true, true); } finally { silenciarAvisoReconciliacion = false; }
             }
             throw new Error(errTxt);
         }
@@ -4152,7 +4269,7 @@ function esFotoValidaUpsell(url) {
 }
 
 function obtenerProductosUpsell() {
-    const disponibles = obtenerTodosLosProductos().filter(p => (p.disponible === null || p.disponible > 0) && !cart[p.id] && p.price > 0 && esFotoValidaUpsell(p.foto) && !upsellFotosRotas.has(p.id));
+    const disponibles = obtenerTodosLosProductos().filter(p => !productoSinStock(p) && !cart[p.id] && p.price > 0 && esFotoValidaUpsell(p.foto) && !upsellFotosRotas.has(p.id));
     if (disponibles.length === 0) {
         upsellPoolCandidatos = [];
         return [];
@@ -4745,12 +4862,22 @@ function abrirDetalleProducto(id) {
     }
     const unitLower = (prod.unit || 'kg').toLowerCase();
     const suffix = sufijoPrecioUnidad(prod.unit || prod.unidad || 'kg');
-    const sinStock = (prod.disponible !== null && prod.disponible <= 0) || !(prod.price > 0) || prod.sin_stock === true;
-    if (priceEl) priceEl.textContent = prod.price > 0 ? `$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}` : 'Próximamente';
+    const sinPrecio = !(prod.price > 0);
+    const sinStock = !sinPrecio && productoSinStock(prod);
+    const enTope = !sinPrecio && !sinStock && (cart[prod.id]?.qty || 0) > 0 && llegoAlTopeStock(prod, cart[prod.id].qty);
+    if (priceEl) priceEl.textContent = !sinPrecio ? `$${Math.floor(prod.price).toLocaleString('es-AR')}${suffix}` : 'Próximamente';
     if (addBtn) {
-        if (sinStock) {
+        if (sinPrecio) {
             addBtn.disabled = true;
             addBtn.textContent = 'Próximamente';
+            addBtn.onclick = null;
+        } else if (sinStock) {
+            addBtn.disabled = true;
+            addBtn.textContent = 'Sin stock';
+            addBtn.onclick = null;
+        } else if (enTope) {
+            addBtn.disabled = true;
+            addBtn.textContent = 'Máx. disponible';
             addBtn.onclick = null;
         } else {
             addBtn.disabled = false;
