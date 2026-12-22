@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=157');
+  navigator.serviceWorker.register('sw.js?v=158');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -2797,9 +2797,9 @@ function renderCardProducto(prod) {
                 <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
+                        <div class="market-card-old-row ${oldPriceHtml ? '' : 'is-empty'}">${oldPriceHtml || '&nbsp;'}</div>
                         <div class="market-card-price-main">
-                            ${oldPriceHtml}
-                            <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span>${precioSuffix}</span>` : ''}
+                            <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span class="market-card-unit">${precioSuffix}</span>` : ''}
                         </div>
                         ${estCardHtml}
                     </div>
