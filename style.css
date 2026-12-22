@@ -8789,19 +8789,31 @@ body.is-checkout-open .checkout-v2-right-slot {
     height: 100%;
 }
 
-.market-card-footer {
-    min-height: 44px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
+.market-card-old-row {
+    display: block;
+    height: 14px;
+    line-height: 14px;
+    margin: 0 0 1px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.market-card-price {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    flex: 1;
-    min-width: 0;
+.market-card-old-row.is-empty {
+    visibility: hidden;
+}
+
+.market-card-old-row .market-card-old-price,
+.market-card-old-row .price-old,
+.market-card-old-row s,
+.market-card-old-row del {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    text-decoration: line-through;
+    margin: 0;
 }
 
 .market-card-price-main {
@@ -8811,6 +8823,38 @@ body.is-checkout-open .checkout-v2-right-slot {
     white-space: nowrap;
     gap: 2px;
     line-height: 1.15;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.market-card-price-main strong {
+    font-size: clamp(0.84rem, 1.05vw, 1.05rem);
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.market-card-price-main .market-card-unit,
+.market-card-price-main span {
+    font-size: clamp(0.62rem, 0.78vw, 0.74rem);
+    color: var(--hu-text-muted, #64748b);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.market-card-footer {
+    min-height: 58px;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.market-card-price {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .market-card-action {
