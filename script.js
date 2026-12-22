@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=159');
+  navigator.serviceWorker.register('sw.js?v=160');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -2780,10 +2780,9 @@ function renderCardProducto(prod) {
         : '';
 
     const descText = String(prod.descripcion || '').trim();
-    const descEsc = descText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const descHtml = descText
-        ? `<p class="market-card-desc" title="${descEsc}">${descEsc}</p>`
-        : '';
+    const catLabel = String(prod.subtituloTipo || prod.familia || '').trim();
+    const metaText = (descText && catLabel) ? `${descText} · ${catLabel}` : (descText || catLabel);
+    const metaEsc = metaText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     return `
         <article class="market-product-card" data-product-id="${prod.id}">
@@ -2793,8 +2792,7 @@ function renderCardProducto(prod) {
             </div>
             <div class="market-card-body">
                 <h4 class="market-card-title" onclick="abrirDetalleProducto('${prod.id}')" style="cursor:pointer;">${prod.name}</h4>
-                ${descHtml}
-                <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
+                <p class="market-card-sub" title="${metaEsc}">${metaEsc}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
                         <div class="market-card-price-main">

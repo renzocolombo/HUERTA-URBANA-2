@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v159 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v159"), "sw.js debe tener cache v159");
-  assert(swCode.includes("style.css?v=120.0"), "sw.js debe cachear style.css?v=120.0");
-  assert(swCode.includes("script.js?v=125.0"), "sw.js debe cachear script.js?v=125.0");
+test("sw.js tiene versión huerta-urbana-static-v160 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v160"), "sw.js debe tener cache v160");
+  assert(swCode.includes("style.css?v=121.0"), "sw.js debe cachear style.css?v=121.0");
+  assert(swCode.includes("script.js?v=126.0"), "sw.js debe cachear script.js?v=126.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=120.0"), "index.html debe usar style.css?v=120.0");
-  assert(htmlCode.includes("script.js?v=125.0"), "index.html debe usar script.js?v=125.0");
+  assert(htmlCode.includes("style.css?v=121.0"), "index.html debe usar style.css?v=121.0");
+  assert(htmlCode.includes("script.js?v=126.0"), "index.html debe usar script.js?v=126.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
-  assert(terminosCode.includes("style.css?v=120.0"), "terminos.html debe usar style.css?v=120.0");
-  assert(privacidadCode.includes("style.css?v=120.0"), "privacidad.html debe usar style.css?v=120.0");
+  assert(terminosCode.includes("style.css?v=121.0"), "terminos.html debe usar style.css?v=121.0");
+  assert(privacidadCode.includes("style.css?v=121.0"), "privacidad.html debe usar style.css?v=121.0");
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -1115,13 +1115,13 @@ test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/
   assert.strictEqual(ec.foto, 'img/productos/banana.webp', "Debe usar foto_slug cuando no hay URL de dashboard");
   assert.strictEqual(ec.categoria, 'frutas', "Banana ecuador debe quedar en frutas");
   const ecCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("banana-ecuador"))', ctx);
-  assert(ecCard.includes('market-card-desc') && ecCard.includes('Dulce y cremosa'), "Debe mostrar descripción corta debajo del nombre");
+  assert(ecCard.includes('market-card-sub') && ecCard.includes('Dulce y cremosa') && ecCard.includes(' · '), "Debe mostrar descripción corta junto a la categoría en una línea");
 
   const dash = vm.runInContext('buscarProductoCatalogo("banana-dashboard")', ctx);
   assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w400', "URL de dashboard debe tener prioridad sobre foto_slug");
 
   const peraCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("pera-williams"))', ctx);
-  assert(!peraCard.includes('market-card-desc'), "Si no hay descripción, no debe ocupar lugar");
+  assert(!peraCard.includes('· Frutas') && peraCard.includes('market-card-sub'), "Si no hay descripción, solo muestra la categoría sin separador");
 
   vm.runInContext('abrirDetalleProducto("banana-ecuador")', ctx);
   assert.strictEqual(pdDesc.textContent, 'Dulce y cremosa, ideal para licuados y meriendas saludables.', "El modal de detalle debe mostrar la descripción completa");
