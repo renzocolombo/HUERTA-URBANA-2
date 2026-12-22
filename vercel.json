@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/__/auth/:path*", "destination": "https://huerta-urbana-ccb50.firebaseapp.com/__/auth/:path*" },
+    { "source": "/__/firebase/init.json", "destination": "https://huerta-urbana-ccb50.firebaseapp.com/__/firebase/init.json" },
     { "source": "/pedido", "destination": "/index.html" },
     { "source": "/pedido/:path*", "destination": "/index.html" }
   ],
