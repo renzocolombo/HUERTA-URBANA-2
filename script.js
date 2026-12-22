@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=163', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=164', { scope: '/' });
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -79,8 +79,10 @@ let openedFromCart = false;
 /* ── PWA: Sistema de Instalación ─────────────────────── */
 let deferredPrompt = null;
 
-const PWA_DISMISS_UNTIL_KEY = 'huerta_pwa_dismissed_until';
-const PWA_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+const PWA_DISMISS_SESSION_KEY = 'huerta_pwa_dismissed_session';
+
+// Limpiar bloqueo viejo de 7 días si existía en localStorage
+try { localStorage.removeItem('huerta_pwa_dismissed_until'); } catch (e) {}
 
 function esIOSPWA() {
   try {
@@ -113,8 +115,7 @@ function pwaEstaInstalada() {
 
 function pwaBannerDescartado() {
   try {
-    const until = Number(localStorage.getItem(PWA_DISMISS_UNTIL_KEY) || 0);
-    return until > Date.now();
+    return sessionStorage.getItem(PWA_DISMISS_SESSION_KEY) === '1';
   } catch (e) {
     return false;
   }
@@ -123,8 +124,7 @@ function pwaBannerDescartado() {
 function puedeMostrarPwaBanner() {
   try {
     const inCheckout = Boolean(document.body && document.body.classList.contains('is-checkout-open'));
-    if (pwaEstaInstalada() || pwaBannerDescartado() || inCheckout) return false;
-    return Boolean(deferredPrompt || esIOSPWA());
+    return !pwaEstaInstalada() && !pwaBannerDescartado() && !inCheckout;
   } catch (e) {
     return false;
   }
@@ -135,21 +135,26 @@ function configurarTextoPwaBanner() {
   const titleEl = document.getElementById('pwa-banner-title');
   const subEl = document.getElementById('pwa-banner-subtitle');
   const installBtn = document.getElementById('pwa-install-btn');
+  const tienePrompt = Boolean(deferredPrompt);
   if (esIOSPWA()) {
     if (iconEl) iconEl.textContent = '📱';
-    if (titleEl) titleEl.textContent = 'Agregala a tu inicio: tocá Compartir → Agregar a inicio';
-    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
+    if (titleEl) titleEl.textContent = 'Tocá Compartir → Agregar a inicio';
+    if (subEl) subEl.textContent = 'Agregá Huerta Urbana a tu pantalla de inicio';
     if (installBtn) installBtn.style.display = 'none';
   } else if (esAndroidPWA()) {
     if (iconEl) iconEl.textContent = '📱';
     if (titleEl) titleEl.textContent = 'Instalá Huerta Urbana en tu celular';
-    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
-    if (installBtn) installBtn.style.display = 'inline-flex';
+    if (subEl) subEl.textContent = tienePrompt
+      ? 'Accedé más rápido a tus pedidos'
+      : 'Tocá el menú ⋮ → Instalar app';
+    if (installBtn) installBtn.style.display = tienePrompt ? 'inline-flex' : 'none';
   } else {
     if (iconEl) iconEl.textContent = '💻';
     if (titleEl) titleEl.textContent = 'Instalá Huerta Urbana en tu computadora';
-    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
-    if (installBtn) installBtn.style.display = 'inline-flex';
+    if (subEl) subEl.textContent = tienePrompt
+      ? 'Accedé más rápido a tus pedidos'
+      : 'Tocá el ícono de instalar en la barra de direcciones o Menú → Instalar Huerta Urbana';
+    if (installBtn) installBtn.style.display = tienePrompt ? 'inline-flex' : 'none';
   }
 }
 
@@ -158,6 +163,7 @@ function mostrarPwaBannerSiCorresponde() {
   const banner = document.getElementById('pwa-banner');
   if (!banner) return;
   configurarTextoPwaBanner();
+  banner.style.display = '';
   banner.classList.add('pwa-visible');
 }
 
@@ -165,7 +171,7 @@ function mostrarPwaBannerSiCorresponde() {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  setTimeout(() => mostrarPwaBannerSiCorresponde(), 2000);
+  setTimeout(() => mostrarPwaBannerSiCorresponde(), 1200);
 });
 
 // 2. Guardar estado si el usuario instala la app
@@ -179,10 +185,10 @@ window.addEventListener('appinstalled', () => {
   }
 });
 
-// 3. En iOS Safari (sin beforeinstallprompt), mostrar las instrucciones manuales
+// 3. Mostrar en cada visita aunque no haya beforeinstallprompt (con instrucciones según dispositivo)
 setTimeout(() => {
-  if (esIOSPWA()) mostrarPwaBannerSiCorresponde();
-}, 3000);
+  mostrarPwaBannerSiCorresponde();
+}, 2500);
 
 // 3. Listeners de los botones del banner
 document.addEventListener('DOMContentLoaded', () => {
@@ -239,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnDismiss?.addEventListener('click', dismissPWABanner);
 });
 
-// Función global para asegurar cierre inmediato
+// Función global para asegurar cierre inmediato (solo durante esta sesión)
 window.dismissPWABanner = function() {
   const banner = document.getElementById('pwa-banner');
   if (banner) {
@@ -247,19 +253,9 @@ window.dismissPWABanner = function() {
     banner.classList.remove('pwa-visible');
   }
   try {
-    localStorage.setItem(PWA_DISMISS_UNTIL_KEY, String(Date.now() + PWA_DISMISS_MS));
+    sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, '1');
   } catch (e) {}
 };
-
-window.addEventListener('appinstalled', () => {
-  console.log('[PWA] Aplicación instalada con éxito');
-  localStorage.setItem('huerta_pwa_instalada', 'true');
-  const banner = document.getElementById('pwa-banner');
-  if (banner) {
-      banner.style.display = 'none';
-      banner.classList.remove('pwa-visible');
-  }
-});
 
 const PRODUCTS = {
     combos: [
