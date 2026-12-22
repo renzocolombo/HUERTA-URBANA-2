@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=169', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=170', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1354,16 +1354,20 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'huevos n 1': 'img/productos/huevos.webp'
 };
 
+const FOTOS_LOCALES_VERSION = '2';
+
 function fotoPorSlug(slug) {
   const raw = String(slug || '').trim().toLowerCase().replace(/\.webp$/i, '');
   const clean = raw.replace(/[^a-z0-9-_]/g, '');
   if (!clean) return '';
-  return `img/productos/${clean}.webp`;
+  return `img/productos/${clean}.webp?v=${FOTOS_LOCALES_VERSION}`;
 }
 
 function fotoLocalDeProducto(nombre) {
   const k = normalizarTextoCatalogo(nombre);
-  return FOTOS_LOCALES_PRODUCTOS[k] || '';
+  const url = FOTOS_LOCALES_PRODUCTOS[k] || '';
+  if (!url) return '';
+  return url.includes('?') ? url : `${url}?v=${FOTOS_LOCALES_VERSION}`;
 }
 
 function emojiYColorProducto(prod) {
