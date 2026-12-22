@@ -421,6 +421,8 @@ onAuthStateChanged(auth, async (user) => {
         if (popupTimeout) clearTimeout(popupTimeout);
         popupTimeout = setTimeout(() => {
             if (document.documentElement.classList.contains('preview-locked')) return;
+            const pwaModal = document.getElementById('pwa-install-modal');
+            if (pwaModal && pwaModal.classList.contains('is-open')) return;
             if (sessionStorage.getItem('login_popup_cerrado') !== 'true' && !auth.currentUser) {
                 loginBottomSheet.classList.remove('hidden');
                 loginBottomSheet.style.display = 'flex';

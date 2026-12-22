@@ -72,7 +72,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.css?v=123.0">
+    <link rel="stylesheet" href="style.css?v=124.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -1181,8 +1181,27 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=130.0"></script>
-    <script type="module" src="auth.js?v=57.0"></script>
+    <!-- Modal central de instalación de la app (1 vez por sesión, a los 5 s) -->
+    <div id="pwa-install-modal" class="pwa-install-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" onclick="if(event.target===this) cerrarPwaInstallModal();">
+        <div class="pwa-install-card">
+            <div class="pwa-modal-leaf-circle" aria-hidden="true">
+                <ion-icon name="leaf" class="pwa-modal-leaf-icon"></ion-icon>
+            </div>
+            <span class="pwa-modal-eyebrow">HUERTA URBANA</span>
+            <h2 id="pwa-modal-title" class="pwa-modal-title">Instalá la app en tu celular</h2>
+            <ul class="pwa-modal-benefits">
+                <li><span class="pwa-check" aria-hidden="true">✓</span> Pedís en 2 toques</li>
+                <li><span class="pwa-check" aria-hidden="true">✓</span> Ves tus pedidos y ofertas</li>
+                <li><span class="pwa-check" aria-hidden="true">✓</span> Sin buscar la página</li>
+            </ul>
+            <p id="pwa-modal-steps" class="pwa-modal-steps" style="display: none;"></p>
+            <button type="button" id="pwa-modal-install-btn" class="pwa-modal-install-btn">Instalar app</button>
+            <button type="button" id="pwa-modal-later-btn" class="pwa-modal-later-btn" onclick="cerrarPwaInstallModal()">Ahora no</button>
+        </div>
+    </div>
+
+    <script src="script.js?v=131.0"></script>
+    <script type="module" src="auth.js?v=58.0"></script>
 </body>
 
 </html>
