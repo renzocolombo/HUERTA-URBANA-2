@@ -5638,7 +5638,7 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .market-card-body {
-    padding: 11px 12px 12px;
+    padding: 7px 11px 11px;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -5648,10 +5648,10 @@ header#header.app-topbar .grid-item-shipping {
     font-family: var(--hu-font-heading);
     font-size: 0.9rem;
     font-weight: 700;
-    line-height: 1.28;
-    min-height: calc(1.28em * 2);
+    line-height: 1.24;
+    min-height: calc(1.24em * 2);
     color: var(--hu-text);
-    margin: 0 0 3px;
+    margin: 0 0 2px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -5661,7 +5661,7 @@ header#header.app-topbar .grid-item-shipping {
 .market-card-sub {
     font-size: 0.74rem;
     color: var(--hu-text-muted);
-    margin: 0 0 10px;
+    margin: 0 0 6px;
 }
 
 .market-card-footer {
@@ -8790,103 +8790,113 @@ body.is-checkout-open .checkout-v2-right-slot {
 }
 
 .market-card-old-row {
-    display: block;
-    height: 14px;
-    line-height: 14px;
-    margin: 0 0 1px;
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: #94a3b8;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.market-card-old-row.is-empty {
-    visibility: hidden;
-}
-
-.market-card-old-row .market-card-old-price,
-.market-card-old-row .price-old,
-.market-card-old-row s,
-.market-card-old-row del {
-    font-size: 0.72rem;
-    color: #94a3b8;
-    text-decoration: line-through;
-    margin: 0;
-}
-
-.market-card-price-main {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-    gap: 2px;
-    line-height: 1.15;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.market-card-price-main strong {
-    font-size: clamp(0.84rem, 1.05vw, 1.05rem);
-    flex-shrink: 1;
-    min-width: 0;
-}
-
-.market-card-price-main .market-card-unit,
-.market-card-price-main span {
-    font-size: clamp(0.62rem, 0.78vw, 0.74rem);
-    color: var(--hu-text-muted, #64748b);
-    white-space: nowrap;
-    flex-shrink: 0;
+    display: none;
 }
 
 .market-card-footer {
-    min-height: 58px;
-    align-items: flex-end;
-    justify-content: space-between;
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
     gap: 6px;
+    min-height: 0;
 }
 
 .market-card-price {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    flex: 1;
+    width: 100%;
     min-width: 0;
-    overflow: hidden;
+    overflow: visible;
+}
+
+.market-card-price-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 5px;
+    line-height: 1.2;
+    width: 100%;
+    overflow: visible;
+}
+
+.market-card-price-main .offer-old-price {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    text-decoration: line-through;
+    font-weight: 500;
+    white-space: nowrap;
+    margin: 0;
+}
+
+.market-card-price-main .market-card-price-new,
+.market-card-price-main strong {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--hu-text);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.market-card-price-main .market-card-unit,
+.market-card-price-main span {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--hu-text-muted, #64748b);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .market-card-action {
     flex-shrink: 0;
-    width: 108px;
-    height: 40px;
+    width: 100%;
+    height: 38px;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
 }
 
 .market-add-btn {
-    width: 40px;
-    height: 40px;
+    width: 100%;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    box-shadow: 0 2px 6px rgba(27, 138, 62, 0.18);
+    white-space: nowrap;
+}
+
+.market-add-btn:hover {
+    transform: none;
+    background: var(--hu-primary-dark);
 }
 
 .market-qty-pill {
-    width: 108px;
+    width: 100%;
     height: 38px;
     display: grid;
-    grid-template-columns: 28px 1fr 28px;
+    grid-template-columns: 36px 1fr 36px;
     align-items: center;
     gap: 0;
-    padding: 0 3px;
+    padding: 0 4px;
+    border-radius: 10px;
     box-sizing: border-box;
     flex-shrink: 0;
 }
 
+.market-qty-btn {
+    width: 28px;
+    height: 28px;
+    margin: 0 auto;
+}
+
 .market-qty-val {
     text-align: center;
-    font-size: 0.78rem;
-    padding: 0 2px;
+    font-size: 0.82rem;
+    padding: 0 4px;
     overflow: hidden;
 }
 
@@ -8911,37 +8921,45 @@ body.is-checkout-open .checkout-v2-right-slot {
 
 @media (max-width: 480px) {
     .market-card-body {
-        padding: 8px 8px 10px;
+        padding: 6px 9px 9px;
     }
 
-    .market-card-price strong {
-        font-size: 0.94rem;
+    .market-card-price-main .market-card-price-new,
+    .market-card-price-main strong {
+        font-size: 1.02rem;
     }
 
-    .market-card-price span {
-        font-size: 0.68rem;
+    .market-card-price-main .market-card-unit,
+    .market-card-price-main span {
+        font-size: 0.72rem;
     }
 
     .market-card-action {
-        width: 96px;
+        width: 100%;
         height: 38px;
     }
 
+    .market-add-btn {
+        width: 100%;
+        height: 38px;
+        font-size: 0.84rem;
+    }
+
     .market-qty-pill {
-        width: 96px;
-        height: 36px;
-        grid-template-columns: 24px 1fr 24px;
-        padding: 0 2px;
+        width: 100%;
+        height: 38px;
+        grid-template-columns: 32px 1fr 32px;
+        padding: 0 3px;
     }
 
     .market-qty-btn {
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
     }
 
     .market-qty-val {
-        font-size: 0.72rem;
-        padding: 0 1px;
+        font-size: 0.78rem;
+        padding: 0 2px;
     }
 }
 

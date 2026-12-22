@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=158');
+  navigator.serviceWorker.register('sw.js?v=159');
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -2768,7 +2768,7 @@ function renderCardProducto(prod) {
                     <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
                     <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
                </div>`
-            : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+</button>`);
+            : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`);
 
     const tieneRebaja = (prod.rebaja || prod.precio_anterior > prod.price) && prod.precio_anterior > prod.price && prod.price > 0;
     const pctRebaja = tieneRebaja ? Math.round((1 - (prod.price / prod.precio_anterior)) * 100) : 0;
@@ -2797,9 +2797,8 @@ function renderCardProducto(prod) {
                 <p class="market-card-sub">${prod.subtituloTipo || prod.familia}</p>
                 <div class="market-card-footer">
                     <div class="market-card-price">
-                        <div class="market-card-old-row ${oldPriceHtml ? '' : 'is-empty'}">${oldPriceHtml || '&nbsp;'}</div>
                         <div class="market-card-price-main">
-                            <strong>$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span class="market-card-unit">${precioSuffix}</span>` : ''}
+                            ${oldPriceHtml}<strong class="market-card-price-new">$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span class="market-card-unit">${precioSuffix}</span>` : ''}
                         </div>
                         ${estCardHtml}
                     </div>
