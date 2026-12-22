@@ -72,7 +72,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.css?v=121.0">
+    <link rel="stylesheet" href="style.css?v=122.0">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
@@ -89,15 +89,15 @@
     <div id="pwa-banner" class="pwa-banner" role="banner" aria-label="Instalar aplicación">
         <div class="pwa-banner-inner">
             <div class="pwa-banner-text">
-                <span class="pwa-icon">🌿</span>
+                <span id="pwa-banner-icon" class="pwa-icon" aria-hidden="true">📱</span>
                 <div>
-                    <strong>Instalá Huerta Urbana en tu celular</strong>
-                    <small>Accedé más rápido a tus pedidos</small>
+                    <strong id="pwa-banner-title">Instalá Huerta Urbana en tu celular</strong>
+                    <small id="pwa-banner-subtitle">Accedé más rápido a tus pedidos</small>
                 </div>
             </div>
             <div class="pwa-banner-actions">
-                <button id="pwa-install-btn" class="pwa-btn-install">Instalar</button>
-                <button id="pwa-dismiss-btn" class="pwa-btn-dismiss" onclick="dismissPWABanner()">Ahora no</button>
+                <button type="button" id="pwa-install-btn" class="pwa-btn-install">Instalar</button>
+                <button type="button" id="pwa-dismiss-btn" class="pwa-btn-dismiss" onclick="dismissPWABanner()" aria-label="Cerrar">✕</button>
             </div>
         </div>
     </div>
@@ -1176,7 +1176,7 @@
     </div>
 
     <script src="entregaCalendario.js?v=1.0"></script>
-    <script src="script.js?v=127.0"></script>
+    <script src="script.js?v=128.0"></script>
     <script type="module" src="auth.js?v=56.0"></script>
 </body>
 

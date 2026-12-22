@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=161');
+  navigator.serviceWorker.register('/sw.js?v=162', { scope: '/' });
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
@@ -82,15 +82,30 @@ let deferredPrompt = null;
 const PWA_DISMISS_UNTIL_KEY = 'huerta_pwa_dismissed_until';
 const PWA_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
 
-function esCelularOTabletPWA() {
+function esIOSPWA() {
   try {
     const ua = String(navigator.userAgent || '').toLowerCase();
-    const uaMobile = /android|iphone|ipad|ipod/i.test(ua) ||
+    return /iphone|ipad|ipod/i.test(ua) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (uaMobile) return true;
-    const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
-    const narrow = typeof window !== 'undefined' && window.innerWidth <= 820;
-    return Boolean(hasTouch && narrow);
+  } catch (e) {
+    return false;
+  }
+}
+
+function esAndroidPWA() {
+  try {
+    return /android/i.test(String(navigator.userAgent || '').toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+
+function pwaEstaInstalada() {
+  try {
+    const standaloneMedia = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const standaloneIOS = Boolean(window.navigator && window.navigator.standalone === true);
+    const wasInstalled = localStorage.getItem('huerta_pwa_instalada') === 'true';
+    return standaloneMedia || standaloneIOS || wasInstalled;
   } catch (e) {
     return false;
   }
@@ -107,36 +122,66 @@ function pwaBannerDescartado() {
 
 function puedeMostrarPwaBanner() {
   try {
-    const isInstalled = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    const wasInstalledBefore = localStorage.getItem('huerta_pwa_instalada') === 'true';
-    const locked = document.documentElement.classList.contains('preview-locked');
     const inCheckout = Boolean(document.body && document.body.classList.contains('is-checkout-open'));
-    return esCelularOTabletPWA() && !isInstalled && !wasInstalledBefore && !pwaBannerDescartado() && !locked && !inCheckout;
+    if (pwaEstaInstalada() || pwaBannerDescartado() || inCheckout) return false;
+    return Boolean(deferredPrompt || esIOSPWA());
   } catch (e) {
     return false;
   }
 }
 
-// 1. Capturar el evento nativo de Chrome/Android (solo celular/tablet)
+function configurarTextoPwaBanner() {
+  const iconEl = document.getElementById('pwa-banner-icon');
+  const titleEl = document.getElementById('pwa-banner-title');
+  const subEl = document.getElementById('pwa-banner-subtitle');
+  const installBtn = document.getElementById('pwa-install-btn');
+  if (esIOSPWA()) {
+    if (iconEl) iconEl.textContent = '📱';
+    if (titleEl) titleEl.textContent = 'Agregala a tu inicio: tocá Compartir → Agregar a inicio';
+    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
+    if (installBtn) installBtn.style.display = 'none';
+  } else if (esAndroidPWA()) {
+    if (iconEl) iconEl.textContent = '📱';
+    if (titleEl) titleEl.textContent = 'Instalá Huerta Urbana en tu celular';
+    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
+    if (installBtn) installBtn.style.display = 'inline-flex';
+  } else {
+    if (iconEl) iconEl.textContent = '💻';
+    if (titleEl) titleEl.textContent = 'Instalá Huerta Urbana en tu computadora';
+    if (subEl) subEl.textContent = 'Accedé más rápido a tus pedidos';
+    if (installBtn) installBtn.style.display = 'inline-flex';
+  }
+}
+
+function mostrarPwaBannerSiCorresponde() {
+  if (!puedeMostrarPwaBanner()) return;
+  const banner = document.getElementById('pwa-banner');
+  if (!banner) return;
+  configurarTextoPwaBanner();
+  banner.classList.add('pwa-visible');
+}
+
+// 1. Capturar el evento nativo de Chrome/Edge/Android (PC y celular)
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  setTimeout(() => {
-    if (!puedeMostrarPwaBanner()) return;
-    const banner = document.getElementById('pwa-banner');
-    if (banner) {
-      banner.classList.add('pwa-visible');
-    }
-  }, 3000);
+  setTimeout(() => mostrarPwaBannerSiCorresponde(), 2000);
 });
 
-// 2. Mostrar el banner solo en celular/tablet si no está instalada (Independiente del evento)
-setTimeout(() => {
-  if (!puedeMostrarPwaBanner()) return;
+// 2. Guardar estado si el usuario instala la app
+window.addEventListener('appinstalled', () => {
+  try { localStorage.setItem('huerta_pwa_instalada', 'true'); } catch (e) {}
+  deferredPrompt = null;
   const banner = document.getElementById('pwa-banner');
   if (banner) {
-    banner.classList.add('pwa-visible');
+    banner.classList.remove('pwa-visible');
+    banner.style.display = 'none';
   }
+});
+
+// 3. En iOS Safari (sin beforeinstallprompt), mostrar las instrucciones manuales
+setTimeout(() => {
+  if (esIOSPWA()) mostrarPwaBannerSiCorresponde();
 }, 3000);
 
 // 3. Listeners de los botones del banner
