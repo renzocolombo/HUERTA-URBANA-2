@@ -386,20 +386,34 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v166 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v166"), "sw.js debe tener cache v166");
-  assert(swCode.includes("style.css?v=124.0"), "sw.js debe cachear style.css?v=124.0");
-  assert(swCode.includes("script.js?v=131.0"), "sw.js debe cachear script.js?v=131.0");
+test("sw.js tiene versión huerta-urbana-static-v167 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v167"), "sw.js debe tener cache v167");
+  assert(swCode.includes("style.css?v=125.0"), "sw.js debe cachear style.css?v=125.0");
+  assert(swCode.includes("script.js?v=132.0"), "sw.js debe cachear script.js?v=132.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=124.0"), "index.html debe usar style.css?v=124.0");
-  assert(htmlCode.includes("script.js?v=131.0"), "index.html debe usar script.js?v=131.0");
+  assert(htmlCode.includes("style.css?v=125.0"), "index.html debe usar style.css?v=125.0");
+  assert(htmlCode.includes("script.js?v=132.0"), "index.html debe usar script.js?v=132.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.css?v=124.0"), "terminos.html debe usar style.css?v=124.0");
-  assert(privacidadCode.includes("style.css?v=124.0"), "privacidad.html debe usar style.css?v=124.0");
+  assert(terminosCode.includes("style.css?v=125.0"), "terminos.html debe usar style.css?v=125.0");
+  assert(privacidadCode.includes("style.css?v=125.0"), "privacidad.html debe usar style.css?v=125.0");
+});
+
+test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
+  assert(/const\s+REDES_VISIBLES\s*=\s*\{\s*instagram:\s*false,\s*tiktok:\s*false\s*\}/.test(scriptCode), "script.js debe definir REDES_VISIBLES = { instagram: false, tiktok: false }");
+  assert(scriptCode.includes("function aplicarVisibilidadRedes()"), "script.js debe definir aplicarVisibilidadRedes()");
+  assert(htmlCode.includes('class="social-btn instagram"'), "index.html debe conservar el link de Instagram");
+  assert(htmlCode.includes('class="social-btn tiktok"'), "index.html debe conservar el link de TikTok");
+  assert(terminosCode.includes('class="social-btn instagram"'), "terminos.html debe conservar el link de Instagram");
+  assert(privacidadCode.includes('class="social-btn instagram"'), "privacidad.html debe conservar el link de Instagram");
+  assert(terminosCode.includes("logo-whatsapp"), "terminos.html debe mantener WhatsApp visible");
+  assert(privacidadCode.includes("logo-whatsapp"), "privacidad.html debe mantener WhatsApp visible");
+  const cssCode = fs.readFileSync("style.css", "utf8");
+  assert(cssCode.includes(".social-btn.instagram:not(.is-visible)"), "style.css debe ocultar Instagram cuando no tenga .is-visible");
+  assert(cssCode.includes(".social-btn.tiktok:not(.is-visible)"), "style.css debe ocultar TikTok cuando no tenga .is-visible");
 });
 
 test("Firebase Auth same-origin proxy (/__/auth/*), authDomain propio, guard doble toque y redirect solo si popup bloqueado", () => {
@@ -433,7 +447,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("getInstalledRelatedApps"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=166', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=167', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {

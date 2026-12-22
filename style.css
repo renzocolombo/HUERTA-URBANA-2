@@ -1767,6 +1767,15 @@ select option {
     transition: var(--transition);
 }
 
+.social-btn.instagram:not(.is-visible),
+.social-btn.tiktok:not(.is-visible) {
+    display: none !important;
+}
+
+.social-links:not(:has(a:not(.instagram):not(.tiktok))):not(.has-visible-red) {
+    display: none !important;
+}
+
 .instagram {
     background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
 }

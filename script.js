@@ -1,7 +1,41 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=166', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=167', { scope: '/' });
+}
+
+// Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
+const REDES_VISIBLES = { instagram: false, tiktok: false };
+
+function aplicarVisibilidadRedes() {
+  if (typeof document === 'undefined') return;
+  const igVisible = Boolean(REDES_VISIBLES.instagram);
+  const ttVisible = Boolean(REDES_VISIBLES.tiktok);
+
+  document.querySelectorAll('.social-btn.instagram, [data-red="instagram"]').forEach((el) => {
+    el.classList.toggle('is-visible', igVisible);
+  });
+  document.querySelectorAll('.social-btn.tiktok, [data-red="tiktok"]').forEach((el) => {
+    el.classList.toggle('is-visible', ttVisible);
+  });
+
+  document.querySelectorAll('.social-links').forEach((container) => {
+    const links = Array.from(container.querySelectorAll('a, button'));
+    const algunoVisible = links.some((el) => {
+      if (el.classList.contains('instagram') || el.getAttribute('data-red') === 'instagram') return igVisible;
+      if (el.classList.contains('tiktok') || el.getAttribute('data-red') === 'tiktok') return ttVisible;
+      return true;
+    });
+    container.classList.toggle('has-visible-red', algunoVisible);
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', aplicarVisibilidadRedes);
+  } else {
+    aplicarVisibilidadRedes();
+  }
 }
 
 // Bandera para desactivar/activar fácilmente el cartel "Armá tu lista" (mínimo 25 productos)
