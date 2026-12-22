@@ -404,19 +404,19 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v158 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v158"), "sw.js debe tener cache v158");
-  assert(swCode.includes("style.css?v=119.0"), "sw.js debe cachear style.css?v=119.0");
-  assert(swCode.includes("script.js?v=124.0"), "sw.js debe cachear script.js?v=124.0");
+test("sw.js tiene versión huerta-urbana-static-v159 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v159"), "sw.js debe tener cache v159");
+  assert(swCode.includes("style.css?v=120.0"), "sw.js debe cachear style.css?v=120.0");
+  assert(swCode.includes("script.js?v=125.0"), "sw.js debe cachear script.js?v=125.0");
   assert(swCode.includes("auth.js?v=56.0"), "sw.js debe cachear auth.js?v=56.0");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=119.0"), "index.html debe usar style.css?v=119.0");
-  assert(htmlCode.includes("script.js?v=124.0"), "index.html debe usar script.js?v=124.0");
+  assert(htmlCode.includes("style.css?v=120.0"), "index.html debe usar style.css?v=120.0");
+  assert(htmlCode.includes("script.js?v=125.0"), "index.html debe usar script.js?v=125.0");
   assert(htmlCode.includes("auth.js?v=56.0"), "index.html debe usar auth.js?v=56.0");
-  assert(terminosCode.includes("style.css?v=119.0"), "terminos.html debe usar style.css?v=119.0");
-  assert(privacidadCode.includes("style.css?v=119.0"), "privacidad.html debe usar style.css?v=119.0");
+  assert(terminosCode.includes("style.css?v=120.0"), "terminos.html debe usar style.css?v=120.0");
+  assert(privacidadCode.includes("style.css?v=120.0"), "privacidad.html debe usar style.css?v=120.0");
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
