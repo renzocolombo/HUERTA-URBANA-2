@@ -1,9 +1,14 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 
+const isProdCustomDomain =
+    typeof window !== 'undefined' &&
+    window.location &&
+    /^(www\.)?huertaurbana\.com\.ar$/i.test(window.location.hostname || '');
+
 const firebaseConfig = {
     apiKey: "AIzaSyAvvea8h7o1S5ol-FWEo9HSR95edlsIQgQ",
-    authDomain: "huerta-urbana-ccb50.firebaseapp.com",
+    authDomain: isProdCustomDomain ? "huertaurbana.com.ar" : "huerta-urbana-ccb50.firebaseapp.com",
     projectId: "huerta-urbana-ccb50",
     storageBucket: "huerta-urbana-ccb50.firebasestorage.app",
     messagingSenderId: "451307881409",
@@ -16,6 +21,9 @@ const provider = new GoogleAuthProvider();
 
 const APPS_SCRIPT_URL_AUTH = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
 
+const LOGIN_ERROR_MSG = "No pudimos iniciar sesión. Probá de nuevo.";
+let loginEnProgreso = false;
+
 window.obtenerIdTokenWeb = async function(forceRefresh = false) {
     if (!auth.currentUser) return '';
     try {
@@ -26,10 +34,22 @@ window.obtenerIdTokenWeb = async function(forceRefresh = false) {
     }
 };
 
-// Procesar resultado de redirección si se usó signInWithRedirect como respaldo
-getRedirectResult(auth).catch((error) => {
-    console.warn("[AUTH] Error en getRedirectResult:", error);
-});
+// Procesar resultado de redirección ANTES de cualquier otra cosa
+const redirectResultReady = getRedirectResult(auth)
+    .then((result) => {
+        if (result && result.user) {
+            console.log("[AUTH] Sesión restaurada por redirect:", result.user.email || result.user.uid);
+        }
+        return result;
+    })
+    .catch((error) => {
+        console.warn("[AUTH] Error en getRedirectResult:", error);
+        const code = error && error.code ? String(error.code) : '';
+        if (code && code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+            alert(LOGIN_ERROR_MSG);
+        }
+        return null;
+    });
 
 // Detección de navegador interno (Instagram, Facebook, WhatsApp)
 function esNavegadorInterno() {
@@ -74,18 +94,63 @@ if (btnCopyInapp) {
     });
 }
 
-// Iniciar sesión con Google (Popup y respaldo con Redirección)
+function setEstadoBotonesLogin(cargando) {
+    const popupBtn = document.getElementById('btn-login-google-popup');
+    const panelBtn = document.getElementById('btn-logout');
+    if (popupBtn) {
+        if (cargando) {
+            if (!popupBtn.dataset.origHtml) popupBtn.dataset.origHtml = popupBtn.innerHTML;
+            popupBtn.disabled = true;
+            popupBtn.textContent = 'Conectando con Google…';
+        } else {
+            popupBtn.disabled = false;
+            if (popupBtn.dataset.origHtml) popupBtn.innerHTML = popupBtn.dataset.origHtml;
+        }
+    }
+    if (panelBtn && !auth.currentUser) {
+        if (cargando) {
+            if (!panelBtn.dataset.origHtml) panelBtn.dataset.origHtml = panelBtn.innerHTML;
+            panelBtn.disabled = true;
+            panelBtn.textContent = 'Conectando con Google…';
+        } else {
+            panelBtn.disabled = false;
+            if (panelBtn.dataset.origHtml) panelBtn.innerHTML = panelBtn.dataset.origHtml;
+        }
+    }
+}
+
+// Iniciar sesión con Google: popup primero, redirect SOLO si el popup está bloqueado
 async function iniciarLoginGoogle() {
+    if (loginEnProgreso) return;
+    loginEnProgreso = true;
+    setEstadoBotonesLogin(true);
+    let redirigiendo = false;
     try {
+        await redirectResultReady;
         console.log("[AUTH] Intentando login con popup...");
         await signInWithPopup(auth, provider);
     } catch (popupError) {
-        console.warn("[AUTH] Falló signInWithPopup, intentando signInWithRedirect como respaldo:", popupError);
-        try {
-            await signInWithRedirect(auth, provider);
-        } catch (redirectError) {
-            console.error("[AUTH] Falló signInWithRedirect:", redirectError);
-            alert("No se pudo iniciar sesión con Google. Si estás usando una app como Instagram o WhatsApp, abrí esta página en Chrome o Safari.");
+        const code = popupError && popupError.code ? String(popupError.code) : '';
+        console.warn("[AUTH] Error en signInWithPopup:", code, popupError);
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+            try {
+                redirigiendo = true;
+                await signInWithRedirect(auth, provider);
+                return;
+            } catch (redirectError) {
+                redirigiendo = false;
+                console.error("[AUTH] Falló signInWithRedirect:", redirectError);
+                alert(LOGIN_ERROR_MSG);
+            }
+        } else if (code === 'auth/cancelled-popup-request') {
+            // Doble solicitud o cierre inmediato silencioso
+        } else {
+            alert(LOGIN_ERROR_MSG);
+        }
+    } finally {
+        if (!redirigiendo) {
+            loginEnProgreso = false;
+            setEstadoBotonesLogin(false);
         }
     }
 }
