@@ -5662,6 +5662,10 @@ header#header.app-topbar .grid-item-shipping {
     font-size: 0.74rem;
     color: var(--hu-text-muted);
     margin: 0 0 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.3em;
 }
 
 .market-card-footer {
