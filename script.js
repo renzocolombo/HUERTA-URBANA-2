@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=170', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=171', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1322,6 +1322,7 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'cereza': 'img/productos/cereza.webp',
   'kiwi': 'img/productos/kiwi.webp',
   'palta': 'img/productos/palta.webp',
+  'mango': 'img/productos/mango.webp',
   'sandia': 'img/productos/sandia.webp',
   'melon': 'img/productos/melon.webp',
   'papa': 'img/productos/papa.webp',
