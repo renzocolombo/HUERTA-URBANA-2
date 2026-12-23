@@ -386,17 +386,17 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v170 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v170"), "sw.js debe tener cache v170");
+test("sw.js tiene versión huerta-urbana-static-v171 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v171"), "sw.js debe tener cache v171");
   assert(swCode.includes("style.css?v=127.0"), "sw.js debe cachear style.css?v=127.0");
-  assert(swCode.includes("script.js?v=135.0"), "sw.js debe cachear script.js?v=135.0");
+  assert(swCode.includes("script.js?v=136.0"), "sw.js debe cachear script.js?v=136.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
   assert(htmlCode.includes("style.css?v=127.0"), "index.html debe usar style.css?v=127.0");
-  assert(htmlCode.includes("script.js?v=135.0"), "index.html debe usar script.js?v=135.0");
+  assert(htmlCode.includes("script.js?v=136.0"), "index.html debe usar script.js?v=136.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
   assert(terminosCode.includes("style.css?v=127.0"), "terminos.html debe usar style.css?v=127.0");
   assert(privacidadCode.includes("style.css?v=127.0"), "privacidad.html debe usar style.css?v=127.0");
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=170', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=171', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
