@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=172', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=173', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -534,10 +534,31 @@ function calcularTotalesCarrito(baseTotal) {
 }
 
 // ==================== CALENDARIO Y ENTREGAS (v2) ====================
+const FERIADOS_CACHE_KEY = 'huerta_feriados_cache_v1';
+const FERIADOS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 let serverTimeOffset = 0;
 let feriadosCerrados = [];
 
-async function sincronizarFeriadosYReloj() {
+async function sincronizarFeriadosYReloj(force = false) {
+    if (!force) {
+        try {
+            const raw = localStorage.getItem(FERIADOS_CACHE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                const age = Date.now() - Number(parsed?.cachedAt || 0);
+                if (parsed?.cachedAt && age >= 0 && age < FERIADOS_CACHE_TTL_MS) {
+                    if (typeof parsed.serverTimeOffset === 'number' && !isNaN(parsed.serverTimeOffset)) {
+                        serverTimeOffset = parsed.serverTimeOffset;
+                    }
+                    if (Array.isArray(parsed.feriados)) {
+                        feriadosCerrados = parsed.feriados;
+                    }
+                    return;
+                }
+            }
+        } catch (e) {}
+    }
+
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -561,6 +582,13 @@ async function sincronizarFeriadosYReloj() {
         if (data && Array.isArray(data.feriados)) {
             feriadosCerrados = data.feriados;
         }
+        try {
+            localStorage.setItem(FERIADOS_CACHE_KEY, JSON.stringify({
+                serverTimeOffset,
+                feriados: feriadosCerrados,
+                cachedAt: Date.now()
+            }));
+        } catch (e) {}
     } catch (e) {
         console.warn('No se pudo sincronizar feriados/reloj con el servidor (fallback reloj local y feriados vacíos):', e);
         serverTimeOffset = 0;
