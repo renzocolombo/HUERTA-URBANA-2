@@ -9189,25 +9189,49 @@ select {
     margin-top: 2px;
 }
 
-/* Reserva de espacio para reducir CLS (v172) */
-.market-banner-carousel {
+/* Reserva de espacio para reducir CLS (v173) */
+.market-banners-section {
+    min-height: 224px;
+}
+
+.market-banners-carousel {
     min-height: 200px;
 }
 
-.category-cards-grid {
-    min-height: 154px;
+.market-banners-dots {
+    min-height: 16px;
 }
 
-#offers-section {
-    min-height: 310px;
+.home-categories-section {
+    min-height: 204px;
+}
+
+.category-cards-grid {
+    min-height: 156px;
+}
+
+#home-offers-section {
+    min-height: 360px;
 }
 
 @media (max-width: 768px) {
-    .market-banner-carousel {
+    .market-banners-section {
+        min-height: 194px;
+    }
+
+    .market-banners-carousel {
         min-height: 170px;
     }
 
+    .home-categories-section {
+        min-height: 156px;
+    }
+
     .category-cards-grid {
-        min-height: 112px;
+        min-height: 116px;
+    }
+
+    #home-offers-section {
+        min-height: 310px;
     }
 }

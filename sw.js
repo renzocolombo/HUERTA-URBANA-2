@@ -1,9 +1,9 @@
-const CACHE_NAME = 'huerta-urbana-static-v172';
+const CACHE_NAME = 'huerta-urbana-static-v173';
 const ASSETS = [
   './',
-  './style.css?v=128.0',
+  './style.min.css?v=1.0',
   './entregaCalendario.js?v=1.0',
-  './script.js?v=137.0',
+  './script.min.js?v=1.0',
   './auth.js?v=58.0',
   './img/favicon.png',
   './img/categorias/frutas.webp',
@@ -61,8 +61,10 @@ self.addEventListener('fetch', (e) => {
     url.pathname.endsWith('index.html') || 
     url.pathname === '/' ||
     url.pathname.includes('script.js') ||
+    url.pathname.includes('script.min.js') ||
     url.pathname.includes('entregaCalendario.js') ||
     url.pathname.includes('style.css') ||
+    url.pathname.includes('style.min.css') ||
     url.pathname.includes('auth.js');
 
   if (isNetworkFirst) {
