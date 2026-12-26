@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=171', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=172', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -2772,7 +2772,8 @@ function renderBanners() {
             titulo: 'Te devolvemos tu tiempo',
             subtitulo: 'Frutas, verduras y almacén elegidos cada mañana, directo en tu casa.',
             badge: 'Huerta Urbana Market',
-            imagen: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=1200',
+            imagen: 'img/banners/banner-1-1200.webp',
+            imagenMobile: 'img/banners/banner-1-600.webp',
             alt: 'Frutas, verduras y almacén frescos en Huerta Urbana',
             familia: 'Verduras'
         },
@@ -2781,7 +2782,8 @@ function renderBanners() {
             titulo: `Envío gratis desde $${envioGratisDesdeConfig.toLocaleString('es-AR')}`,
             subtitulo: 'Armá tu compra semanal de huerta y market sin pagar envío.',
             badge: 'Beneficio',
-            imagen: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=1200',
+            imagen: 'img/banners/banner-2-1200.webp',
+            imagenMobile: 'img/banners/banner-2-600.webp',
             alt: 'Frutas frescas seleccionadas para envío gratis',
             familia: 'Frutas'
         },
@@ -2790,7 +2792,8 @@ function renderBanners() {
             titulo: 'Invitá a un amigo: 10% para él y $5.000 para vos',
             subtitulo: 'Compartí tu código personal desde Mi cuenta y sumá crédito.',
             badge: 'Referidos',
-            imagen: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=80&w=1200',
+            imagen: 'img/banners/banner-3-1200.webp',
+            imagenMobile: 'img/banners/banner-3-600.webp',
             alt: 'Verduras frescas y productos de almacén',
             familia: 'Todas'
         },
@@ -2799,7 +2802,8 @@ function renderBanners() {
             titulo: 'Entregas en Pilar y barrios cerrados: elegí día y horario',
             subtitulo: 'Seleccioná el turno que mejor se adapte a tu rutina al finalizar.',
             badge: 'Entregas',
-            imagen: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&q=80&w=1200',
+            imagen: 'img/banners/banner-4-1200.webp',
+            imagenMobile: 'img/banners/banner-4-600.webp',
             alt: 'Cajón de frutas y verduras listo para entregar',
             familia: 'Todas'
         }
@@ -2811,11 +2815,14 @@ function renderBanners() {
     container.innerHTML = lista.map((b, idx) => {
         if (b.imagen) {
             const imgUrl = optimizarUrlFoto(b.imagen, 1200);
+            const srcsetAttr = b.imagenMobile
+                ? `srcset="${b.imagenMobile} 600w, ${imgUrl} 1200w" sizes="(max-width: 768px) 100vw, 1200px"`
+                : '';
             const tituloBanner = b.titulo || 'Te devolvemos tu tiempo';
             const subBanner = b.subtitulo || 'Frutas, verduras y almacén elegidos para vos.';
             const badgeBanner = b.badge || 'Huerta Urbana Market';
             const inner = `
-                <img src="${imgUrl}" alt="${b.alt || tituloBanner}" width="1200" height="320" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
+                <img src="${imgUrl}" ${srcsetAttr} alt="${b.alt || tituloBanner}" width="1200" height="320" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" class="market-banner-img">
                 <div class="market-banner-overlay">
                     <span class="market-banner-badge">${badgeBanner}</span>
                     ${idx === 0 ? `<h1 class="market-banner-hero-title">${tituloBanner}</h1>` : `<strong class="market-banner-hero-title">${tituloBanner}</strong>`}

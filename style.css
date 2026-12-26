@@ -9188,3 +9188,26 @@ select {
     display: block;
     margin-top: 2px;
 }
+
+/* Reserva de espacio para reducir CLS (v172) */
+.market-banner-carousel {
+    min-height: 200px;
+}
+
+.category-cards-grid {
+    min-height: 154px;
+}
+
+#offers-section {
+    min-height: 310px;
+}
+
+@media (max-width: 768px) {
+    .market-banner-carousel {
+        min-height: 170px;
+    }
+
+    .category-cards-grid {
+        min-height: 112px;
+    }
+}
