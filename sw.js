@@ -1,9 +1,9 @@
-const CACHE_NAME = 'huerta-urbana-static-v171';
+const CACHE_NAME = 'huerta-urbana-static-v172';
 const ASSETS = [
   './',
-  './style.css?v=127.0',
+  './style.css?v=128.0',
   './entregaCalendario.js?v=1.0',
-  './script.js?v=136.0',
+  './script.js?v=137.0',
   './auth.js?v=58.0',
   './img/favicon.png',
   './img/categorias/frutas.webp',
@@ -82,9 +82,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // 3. Resto de assets: Cache First (Velocidad para imágenes/iconos)
+  // 3. Resto de assets: Cache First (respetar ?v= para cache-busting real de fotos)
+  const hasVersionParam = /[?&]v=/.test(url.search || '');
+  const matchOpts = hasVersionParam ? { ignoreSearch: false } : { ignoreSearch: true };
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((response) => {
+    caches.match(e.request, matchOpts).then((response) => {
       return response || fetch(e.request);
     })
   );

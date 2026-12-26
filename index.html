@@ -25,8 +25,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
+    <link rel="preload" as="image" href="img/banners/banner-1-1200.webp" media="(min-width: 769px)">
+    <link rel="preload" as="image" href="img/banners/banner-1-600.webp" media="(max-width: 768px)">
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Playfair+Display:wght@700&display=swap"
         rel="stylesheet">
     
     <!-- Etiquetas específicas para iPhone/iOS -->
@@ -72,15 +74,31 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.css?v=127.0">
+    <link rel="stylesheet" href="style.css?v=128.0">
 
-    <!-- Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R"></script>
+    <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'G-RE23859X6R');
+      (function() {
+        var cargarGA = function() {
+          if (document.getElementById('huerta-ga-script')) return;
+          var s = document.createElement('script');
+          s.id = 'huerta-ga-script';
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=G-RE23859X6R';
+          document.head.appendChild(s);
+        };
+        window.addEventListener('load', function() {
+          if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(cargarGA, { timeout: 2500 });
+          } else {
+            setTimeout(cargarGA, 1200);
+          }
+        }, { once: true });
+      })();
     </script>
 </head>
 
@@ -1178,7 +1196,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=136.0"></script>
+    <script src="script.js?v=137.0"></script>
     <script type="module" src="auth.js?v=58.0"></script>
 </body>
 

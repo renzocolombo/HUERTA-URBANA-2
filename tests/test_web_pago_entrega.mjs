@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v171 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v171"), "sw.js debe tener cache v171");
-  assert(swCode.includes("style.css?v=127.0"), "sw.js debe cachear style.css?v=127.0");
-  assert(swCode.includes("script.js?v=136.0"), "sw.js debe cachear script.js?v=136.0");
+test("sw.js tiene versión huerta-urbana-static-v172 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v172"), "sw.js debe tener cache v172");
+  assert(swCode.includes("style.css?v=128.0"), "sw.js debe cachear style.css?v=128.0");
+  assert(swCode.includes("script.js?v=137.0"), "sw.js debe cachear script.js?v=137.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.css?v=127.0"), "index.html debe usar style.css?v=127.0");
-  assert(htmlCode.includes("script.js?v=136.0"), "index.html debe usar script.js?v=136.0");
+  assert(htmlCode.includes("style.css?v=128.0"), "index.html debe usar style.css?v=128.0");
+  assert(htmlCode.includes("script.js?v=137.0"), "index.html debe usar script.js?v=137.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.css?v=127.0"), "terminos.html debe usar style.css?v=127.0");
-  assert(privacidadCode.includes("style.css?v=127.0"), "privacidad.html debe usar style.css?v=127.0");
+  assert(terminosCode.includes("style.css?v=128.0"), "terminos.html debe usar style.css?v=128.0");
+  assert(privacidadCode.includes("style.css?v=128.0"), "privacidad.html debe usar style.css?v=128.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=171', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=172', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -551,7 +551,7 @@ test("Checkout tiene barra sticky desktop con total y Confirmar Pedido, y normal
 test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
   const apiCode = fs.readFileSync('api/catalogo.js', 'utf8');
   const vercelJson = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-  assert(apiCode.includes("s-maxage=45, stale-while-revalidate=45"), "api/catalogo.js debe setear s-maxage=45 y stale-while-revalidate=45 (< 2 min)");
+  assert(apiCode.includes("s-maxage=60, stale-while-revalidate=300"), "api/catalogo.js debe setear s-maxage=60 y stale-while-revalidate=300");
   assert(apiCode.includes("10000"), "api/catalogo.js debe tener timeout de 10 s");
   assert(apiCode.includes("ultimaCopia"), "api/catalogo.js debe devolver la última copia si Google falla");
   assert(scriptCode.includes("fetch('/api/catalogo'"), "script.js debe consultar /api/catalogo en Vercel");
@@ -694,6 +694,19 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="checkout-v2-shipping-val"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
   assert(scriptCode.includes("Sin stock") && scriptCode.includes("Máx. disponible") && scriptCode.includes("calcularMaximoDisponible") && scriptCode.includes("reconciliarCarritoConStock"), "Debe limitar + al disponible, mostrar 'Máx. disponible' y 'Sin stock', y reconciliar carrito");
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
+});
+
+test("Velocidad web v172: banners locales WebP con srcset, SWR 300, gtag diferido y SW respeta ?v=", () => {
+  assert(scriptCode.includes("img/banners/banner-1-1200.webp") && scriptCode.includes("img/banners/banner-1-600.webp"), "Debe usar banners locales 1200/600 WebP");
+  assert(!scriptCode.includes("photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=1200"), "No debe pedir banners a Unsplash");
+  assert(scriptCode.includes("srcset=") && scriptCode.includes('fetchpriority="high"'), "Banners deben incluir srcset y fetchpriority=high en el primero");
+  for (let i = 1; i <= 4; i++) {
+    assert(fs.existsSync(`img/banners/banner-${i}-1200.webp`) && fs.existsSync(`img/banners/banner-${i}-600.webp`), `Falta banner-${i} webp`);
+  }
+  const apiCatalogo = fs.readFileSync("api/catalogo.js", "utf8");
+  assert(apiCatalogo.includes("s-maxage=60, stale-while-revalidate=300"), "api/catalogo.js debe usar s-maxage=60, stale-while-revalidate=300");
+  assert(htmlCode.includes("requestIdleCallback(cargarGA"), "gtag.js debe cargarse diferido");
+  assert(swCode.includes("ignoreSearch: false"), "sw.js no debe ignorar ?v= en assets");
 });
 
 test("Stock real (disponible y stock_minimo_web_kg): tope en +, Sin stock, reconciliación y 'Nos quedamos sin…'", () => {
