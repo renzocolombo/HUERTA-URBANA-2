@@ -9235,3 +9235,58 @@ select {
         min-height: 310px;
     }
 }
+
+/* Ajuste ancho contador para unidades largas (bandeja, bandejas, cabeza) v174 */
+.cart-full-item-actions .market-qty-pill {
+    display: inline-flex;
+    width: auto;
+    min-width: 136px;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 0 5px;
+}
+
+.cart-full-item-actions .market-qty-val {
+    overflow: visible;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    padding: 0 4px;
+}
+
+.cart-full-item-actions .market-qty-btn {
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    .market-qty-pill {
+        grid-template-columns: 28px 1fr 28px;
+        padding: 0 3px;
+    }
+
+    .market-qty-btn {
+        width: 26px;
+        height: 26px;
+        min-width: 26px;
+        min-height: 26px;
+    }
+
+    .market-qty-val {
+        font-size: 0.69rem;
+        padding: 0 1px;
+        overflow: visible;
+        white-space: nowrap;
+    }
+
+    .cart-full-item-actions .market-qty-pill {
+        display: inline-flex;
+        width: auto;
+        min-width: 0;
+        padding: 0 4px;
+        gap: 3px;
+    }
+
+    .cart-full-item-actions .market-qty-val {
+        font-size: 0.73rem;
+        padding: 0 3px;
+    }
+}
