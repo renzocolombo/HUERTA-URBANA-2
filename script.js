@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=173', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=174', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -444,7 +444,7 @@ if (!PRODUCTS.individual.extras) {
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzWSEDWrGAkLRPj_ugVL6ZIm9qZBxLu93VemH6eSXv0xx6RNSyakn-4q2T7Ik6TpyX7/exec';
 
-let MIN_PURCHASE = 35000;
+let MIN_PURCHASE = 30000;
 const COSTO_ENVIO = 3500;
 const ENVIO_GRATIS_DESDE = 80000;
 let costoEnvioConfig = COSTO_ENVIO;
@@ -1477,7 +1477,7 @@ function unificarProductosDuplicados(productosData) {
       merged.sin_stock = false;
     }
     // Completar metadatos faltantes desde la otra fila
-    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
+    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'step', 'min', 'permite_decimales', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
       if ((merged[k] === undefined || merged[k] === null || String(merged[k]).trim() === '') &&
           otro[k] !== undefined && otro[k] !== null && String(otro[k]).trim() !== '') {
         merged[k] = otro[k];
@@ -1632,9 +1632,21 @@ function actualizarProductos(productosData) {
     const { titulo, subtitulo } = construirTituloYSubtitulo(p, familia);
 
     let unit = String(p.unit || p.unidad || 'kg').trim() || 'kg';
-    const esPorKilo = unit.toLowerCase() === 'kg' || unit.toLowerCase() === 'kilo';
-    let step = esPorKilo ? 0.5 : 1;
-    let min = esPorKilo ? 0.5 : 1;
+    const uLow = unit.toLowerCase();
+    const esPorKilo = uLow === 'kg' || uLow === 'kilo' || uLow.includes('kg');
+    const permiteDecimales = (p.permite_decimales !== undefined && p.permite_decimales !== null && p.permite_decimales !== '')
+      ? normalizarBoolConfig(p.permite_decimales)
+      : esPorKilo;
+    let step = (!isNaN(Number(p.step)) && Number(p.step) > 0)
+      ? Number(p.step)
+      : (permiteDecimales ? 0.5 : 1);
+    let min = (!isNaN(Number(p.min)) && Number(p.min) > 0)
+      ? Number(p.min)
+      : (permiteDecimales ? 0.5 : 1);
+    if (!permiteDecimales) {
+      step = Math.max(1, Math.round(step));
+      min = Math.max(1, Math.round(min));
+    }
 
     const dispRaw = p.disponible !== undefined && p.disponible !== null ? p.disponible : p.stock;
     const disponible = (dispRaw !== undefined && dispRaw !== null && dispRaw !== '' && !isNaN(Number(dispRaw)))
@@ -1673,6 +1685,7 @@ function actualizarProductos(productosData) {
       unit,
       step,
       min,
+      permite_decimales: permiteDecimales,
       categoria,
       familia,
       subcategoria: familia
@@ -2235,6 +2248,7 @@ function sufijoPrecioUnidad(unit) {
     if (u.includes('atado')) return ' / atado';
     if (u.includes('maple')) return ' / maple';
     if (u.includes('bandeja')) return ' / bandeja';
+    if (u.includes('cabeza')) return ' / cabeza';
     return ` / ${String(unit).trim()}`;
 }
 
@@ -2249,30 +2263,32 @@ function formatearCantidadConUnidad(qty, item) {
     const u = String(item?.unit || item?.unidad || 'kg').toLowerCase().trim();
     const cat = String(item?.categoria || item?.seccion || '').toLowerCase().trim();
     const esKg = u.includes('kg') || u.includes('kilo');
+    const esBandeja = u.includes('bandeja');
+    const esCabeza = u.includes('cabeza');
     const esAtado = u.includes('atado');
     const esMaple = u.includes('maple');
     const esMarket = cat === 'market';
+    const qtyStr = String(n).replace('.', ',');
 
     if (esKg) {
-        const whole = Math.floor(n);
-        const frac = Math.round((n - whole) * 100);
-        if (frac === 50) {
-            return whole === 0 ? '½ kg' : `${whole}½ kg`;
-        }
-        return `${String(n).replace('.', ',')} kg`;
+        return `${qtyStr} kg`;
+    }
+    if (esBandeja) {
+        return n === 1 ? '1 bandeja' : `${qtyStr} bandejas`;
+    }
+    if (esCabeza) {
+        return n === 1 ? '1 cabeza' : `${qtyStr} cabezas`;
     }
     if (esAtado) {
-        const qtyStr = String(n).replace('.', ',');
         return n === 1 ? '1 atado' : `${qtyStr} atados`;
     }
     if (esMaple) {
-        const qtyStr = String(n).replace('.', ',');
         return n === 1 ? '1 maple' : `${qtyStr} maples`;
     }
     if (!esMarket && (u === 'unidad' || u === 'u' || u === '')) {
-        return `${String(n).replace('.', ',')} u`;
+        return `${qtyStr} u`;
     }
-    return n === 0.5 ? '0,5' : String(n).replace('.', ',');
+    return qtyStr;
 }
 
 function carritoTienePorKg(cartObj) {
@@ -3277,15 +3293,7 @@ function updateSummary() {
 
             total += subtotal;
             const unitLabel = item.unit || item.unidad || 'kg';
-            const displayQty = item.qty === 0.5 ? '1/2' : item.qty;
-            let itemText;
-            if (esProductoPorKg(item)) {
-                itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
-            } else if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
-                itemText = `${displayQty} ${pluralizar(item.qty, item.name)}`;
-            } else {
-                itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
-            }
+            const itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
             const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
             const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
@@ -4038,40 +4046,83 @@ async function processOrder(form) {
     const pedidoController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const pedidoTimer = pedidoController ? setTimeout(() => pedidoController.abort(), timeoutMs) : null;
 
+    const esErrorSesion = (txt) => /(sesi[oó]n|token|autentic|no autorizad|unauthorized|inici[aá]\s+sesi[oó]n|expirad|invalid\s+id)/i.test(String(txt || ''));
+
+    const enviarPedidoAlServidor = async (tokenUsado) => {
+        const payload = { ...orderData, id_token: tokenUsado };
+        const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const tmr = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+            const resp = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify(payload),
+                ...(ctrl ? { signal: ctrl.signal } : {})
+            });
+            if (tmr) clearTimeout(tmr);
+            if (!resp.ok) throw new Error(`Error en el servidor (HTTP ${resp.status})`);
+            return await resp.json();
+        } catch (errEnv) {
+            if (tmr) clearTimeout(tmr);
+            throw errEnv;
+        }
+    };
+
     const perfServerT0 = perfNow();
     try {
-        const response = await fetch(APPS_SCRIPT_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify(orderData),
-            ...(pedidoController ? { signal: pedidoController.signal } : {})
-        });
-        if (pedidoTimer) clearTimeout(pedidoTimer);
-
-        if (!response.ok) {
-            throw new Error(`Error en el servidor (HTTP ${response.status})`);
-        }
-
-        const resData = await response.json();
+        let resData = await enviarPedidoAlServidor(idToken);
         perfServerMs = Math.round(perfNow() - perfServerT0);
+
+        // Si el servidor rechaza por sesión/token vencido, renovar en silencio y reintentar UNA vez
+        if ((!resData || !resData.ok) && esErrorSesion(resData?.error) && typeof window.obtenerIdTokenWeb === 'function') {
+            let nuevoToken = '';
+            try { nuevoToken = await window.obtenerIdTokenWeb(true); } catch (eRen) { nuevoToken = ''; }
+            if (nuevoToken) {
+                idToken = nuevoToken;
+                resData = await enviarPedidoAlServidor(idToken);
+                perfServerMs = Math.round(perfNow() - perfServerT0);
+            }
+            if ((!resData || !resData.ok) && esErrorSesion(resData?.error)) {
+                window.continuarCheckoutPostLogin = true;
+                const msgSesion = "Tu sesión de Google venció. Volvé a iniciar sesión para enviar tu pedido (no perdiste tu carrito ni tus datos).";
+                if (typeof window.solicitarLoginGoogle === 'function') {
+                    window.solicitarLoginGoogle(msgSesion);
+                } else {
+                    alert(msgSesion);
+                }
+                return;
+            }
+        }
 
         if (!resData || !resData.ok) {
             if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
                 const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
                 const msgFalt = `Nos quedamos sin stock suficiente para:\n${detalleFalt}`;
-                if (typeof mostrarAviso === 'function') mostrarAviso(msgFalt.replace(/\n/g, ' '));
-                alert(msgFalt);
+                if (typeof mostrarAviso === 'function') {
+                    mostrarAviso(msgFalt.replace(/\n/g, ' '));
+                } else {
+                    alert(msgFalt);
+                }
                 silenciarAvisoReconciliacion = true;
                 try { await cargarPrecios(true, true); } finally { silenciarAvisoReconciliacion = false; }
                 return;
             }
             const errTxt = String((resData && resData.error) || 'No se pudo registrar el pedido.');
+            let msgCliente = errTxt;
+            if (/fuera de zona|localidad|no entregamos/i.test(errTxt)) {
+                msgCliente = `${errTxt} Revisá tu localidad o escribinos por WhatsApp.`;
+            } else if (/m[ií]nimo/i.test(errTxt)) {
+                msgCliente = `${errTxt} El pedido mínimo es $${MIN_PURCHASE.toLocaleString('es-AR')}.`;
+            } else if (/precio/i.test(errTxt)) {
+                msgCliente = `Uno de los precios cambió. Actualizamos el catálogo para que revises tu pedido antes de confirmar.`;
+            } else if (/(nos quedamos sin|stock|sin stock|disponible)/i.test(errTxt)) {
+                msgCliente = errTxt;
+            }
             if (/(nos quedamos sin|precio|stock|sin stock|disponible|minimo|mínimo)/i.test(errTxt)) {
-                if (typeof mostrarAviso === 'function') mostrarAviso(errTxt);
                 silenciarAvisoReconciliacion = true;
                 try { await cargarPrecios(true, true); } finally { silenciarAvisoReconciliacion = false; }
             }
-            throw new Error(errTxt);
+            throw new Error(msgCliente);
         }
 
         // crearPedidoWeb ya devuelve resData.total con el envío incluido (no volver a sumarlo)
@@ -4213,17 +4264,7 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
     const productosTextoList = [];
 
     items.forEach(item => {
-        const unitLabel = item.unit || item.unidad || 'kg';
-        const displayQty = item.qty === 0.5 ? '1/2' : item.qty;
-        let itemText;
-        if (unitLabel.toLowerCase() === 'unidad' || unitLabel === '') {
-            itemText = `${displayQty} ${pluralizar(item.qty, item.name)}`;
-        } else if (unitLabel.toLowerCase().includes('kg') || unitLabel.toLowerCase().includes('kilo')) {
-            const uKilo = item.qty <= 1 ? 'kilo' : 'kilos';
-            itemText = `${displayQty} ${uKilo} ${item.name}`;
-        } else {
-            itemText = `${displayQty} ${pluralizar(item.qty, unitLabel)} ${item.name}`;
-        }
+        const itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
         let subtotal = (item.unit === 'g') ? (item.price / 1000) * item.qty : item.price * item.qty;
         const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
         const subtotalStr = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
