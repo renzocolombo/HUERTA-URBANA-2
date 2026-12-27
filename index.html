@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=2.0">
+    <link rel="stylesheet" href="style.min.css?v=3.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -211,6 +211,15 @@
                             </button>
                         </div>
                         <div id="banners-dots" class="market-banners-dots"></div>
+                    </section>
+
+                    <!-- Fila de Combos (oculta si no hay combos publicados; sin espacio vacío) -->
+                    <section id="home-combos-section" class="home-combos-section" style="display: none;" aria-label="Combos">
+                        <div class="section-title-row">
+                            <h2>🧺 Combos</h2>
+                            <button type="button" class="link-ver-todo" onclick="entrarSeccion('combos')">Ver todo →</button>
+                        </div>
+                        <div id="home-combos-grid" class="home-combos-grid"></div>
                     </section>
 
                     <!-- Categorías dinámicas como tarjetas con foto + ícono -->
@@ -1196,7 +1205,7 @@
         </div>
     </div>
 
-    <script src="script.min.js?v=2.0"></script>
+    <script src="script.min.js?v=3.0"></script>
     <script type="module" src="auth.js?v=58.0"></script>
 </body>
 

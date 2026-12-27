@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=174', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=175', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -377,56 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 const PRODUCTS = {
-    combos: [
-        {
-            id: 'c1', name: 'Combo básico', price: 35000,
-            desc: 'Mezcla esencial de frutas y verduras para arrancar la semana con energía y frescura.',
-            img: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=300',
-            items: ['2 kilos Papa blanca', '1 kilo Cebolla blanca', '1 kilo Tomate', '1/2 kilo Lechuga mantecosa', '1 kilo Manzana roja', '1 kilo Naranja']
-        },
-        {
-            id: 'c2', name: 'Combo familiar', price: 65000,
-            desc: 'Pensado para cubrir las necesidades de una familia, con frutas y verduras frescas para todos los días.',
-            img: 'https://images.unsplash.com/photo-1490818387583-1baba5e638af?auto=format&fit=crop&q=80&w=300',
-            items: ['4 kilos Papa blanca', '2 kilos Cebolla blanca', '2 kilos Tomate', '1 kilo Lechuga mantecosa', '1 kilo Zanahoria', '1 kilo Calabaza anco', '2 kilos Manzana roja', '2 kilos Naranja', '1 kilo Banana']
-        },
-        {
-            id: 'c3', name: 'Combo premium', price: 95000,
-            desc: 'Selección exclusiva de productos premium, con sabores y calidad superior para quienes buscan lo mejor.',
-            img: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=300',
-            items: ['Productos de Estación Premium', 'Variedad de Frutas Seleccionadas', 'Frutos Secos 250g', 'Miel Pura 1kg']
-        },
-        {
-            id: 'c4', name: 'Combo frutos secos', price: 42000,
-            desc: 'Mezcla de frutos secos y miel, ideal para un snack nutritivo y delicioso.',
-            img: 'https://images.unsplash.com/photo-1596591606975-97ee5cef3a1e?auto=format&fit=crop&q=80&w=300',
-            items: ['Frutos Secos Mix 500g', 'Miel Pura 1kg']
-        },
-        {
-            id: 'c5', name: 'Combo fit', price: 58000,
-            desc: 'Orientado a personas que hacen ejercicio, rico en proteínas y energía natural para rendir al máximo.',
-            img: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&q=80&w=300',
-            items: ['Banana (varios kg)', 'Frutos Secos', 'Miel Pura', 'Acelga']
-        },
-        {
-            id: 'c6', name: 'Combo semanal', price: 32000,
-            desc: 'Mezcla pensada para una familia durante toda la semana, con frutas y verduras frescas de lunes a domingo.',
-            img: 'https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&q=80&w=300',
-            items: ['2 kilos Papa blanca', '1 kilo Cebolla blanca', '1 kilo Tomate', '1 kilo Fruta Mezclada']
-        },
-        {
-            id: 'c7', name: 'Combo mensual', price: 120000,
-            desc: 'Variedad completa de frutas y verduras para cubrir todo un mes, fresco y equilibrado para tu familia.',
-            img: 'https://images.unsplash.com/photo-1574316071802-0d684efa7bf5?auto=format&fit=crop&q=80&w=300',
-            items: ['Canasta Mensual de Verduras', 'Canasta Mensual de Frutas', 'Miel Pura 2kg']
-        },
-        {
-            id: 'c8', name: 'Combo llena la heladera', price: 85000,
-            desc: 'Selección abundante de todas las frutas y verduras disponibles, para tener la heladera siempre lista y llena de frescura.',
-            img: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&q=80&w=300',
-            items: ['Mix Abundante de Verduras', 'Mix Abundante de Frutas']
-        }
-    ],
+    combos: [],
     individual: {
         'verduras': [],
         'frutas': [],
@@ -1038,6 +989,7 @@ function aplicarDatosCatalogo(data) {
   actualizarVisibilidadPagoOnline();
   renderBanners();
   renderCombos();
+  renderSidebarDynamic();
   preciosCargadosOk = true;
   ocultarAvisoErrorPrecios();
 }
@@ -1701,25 +1653,98 @@ function actualizarProductos(productosData) {
   renderCustomProducts();
 }
 
+function formatearProductosCombo(productos) {
+  if (!Array.isArray(productos) || productos.length === 0) return '';
+  return productos.map(pr => {
+    const qty = Number(pr?.cantidad) || 0;
+    const u = String(pr?.unidad || '').trim();
+    const nombre = String(pr?.nombre || '').trim();
+    if (!nombre) return '';
+    const qtyFmt = qty > 0 ? formatearCantidadConUnidad(qty, { unit: u, categoria: '' }) : '';
+    return qtyFmt ? `${qtyFmt} ${nombre}` : nombre;
+  }).filter(Boolean).join(' · ');
+}
+
+function reconciliarCombosEnCarrito() {
+  const keys = Object.keys(cart || {});
+  if (keys.length === 0) return;
+  const quitados = [];
+  const ajustados = [];
+  let huboCambios = false;
+
+  keys.forEach((id) => {
+    const item = cart[id];
+    if (!item || (item.type !== 'combo' && !item.es_combo)) return;
+    const comboActual = PRODUCTS.combos.find(c => c.id === id || (item.combo_id && c.combo_id === item.combo_id));
+    if (!comboActual || comboActual.disponible === false || !(comboActual.price > 0)) {
+      delete cart[id];
+      quitados.push(item.name || 'Combo');
+      huboCambios = true;
+    } else if (comboActual.price !== item.price) {
+      item.price = comboActual.price;
+      ajustados.push(`${item.name} ($${Math.floor(comboActual.price).toLocaleString('es-AR')})`);
+      huboCambios = true;
+    }
+  });
+
+  if (huboCambios) {
+    try { sessionStorage.setItem('huerta_cart', JSON.stringify(cart)); } catch (e) {}
+    if (!silenciarAvisoReconciliacion && typeof mostrarAviso === 'function') {
+      const partes = [];
+      if (quitados.length > 0) partes.push(`Combo sin stock (quitado del carrito): ${quitados.join(', ')}`);
+      if (ajustados.length > 0) partes.push(`Se actualizó el precio del combo: ${ajustados.join(', ')}`);
+      if (partes.length > 0) mostrarAviso(partes.join(' · '));
+    }
+    if (typeof updateSummary === 'function') updateSummary();
+  }
+}
+
 function actualizarCombos(combosData) {
-  // Guardar imágenes actuales para no perderlas si la API no las trae
-  const currentImages = {}
-  PRODUCTS.combos.forEach(c => { currentImages[c.name.toLowerCase()] = c.img })
+  if (!Array.isArray(combosData)) {
+    PRODUCTS.combos = [];
+    reconciliarCombosEnCarrito();
+    return;
+  }
 
   PRODUCTS.combos = combosData
-    .filter(c => c.activo !== false)
-    .map(c => {
-      const nombreCrudo = c.nombre.toLowerCase()
-      const nombreCapitalizado = nombreCrudo.charAt(0).toUpperCase() + nombreCrudo.slice(1)
+    .filter(c => c && c.activo !== false && c.disponible !== false && Number(c.precio) > 0)
+    .map((c, idx) => {
+      const rawId = (c.id !== undefined && c.id !== null && String(c.id).trim() !== '')
+        ? String(c.id).trim()
+        : normalizarIdProducto(c.nombre || `combo-${idx}`);
+      const nombre = String(c.nombre || 'Combo').trim();
+      const foto = optimizarUrlFoto(c.foto || c.foto_url || c.img || '', 400);
+      const productos = Array.isArray(c.productos) ? c.productos : [];
+      const itemsTexto = productos.length > 0
+        ? productos.map(pr => {
+            const qtyFmt = Number(pr?.cantidad) > 0 ? formatearCantidadConUnidad(Number(pr.cantidad), { unit: pr.unidad || '', categoria: '' }) : '';
+            return `${qtyFmt} ${pr?.nombre || ''}`.trim();
+          }).filter(Boolean)
+        : (Array.isArray(c.items) ? c.items : (c.items ? String(c.items).split(',').map(i => i.trim()).filter(Boolean) : []));
       return {
-        id: c.nombre.toLowerCase().replace(/ /g, '-'),
-        name: nombreCapitalizado,
-        price: c.precio,
-        desc: c.descripcion || '',
-        img: c.img || currentImages[c.nombre.toLowerCase()] || 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=300',
-        items: Array.isArray(c.items) ? c.items : (c.items ? c.items.split(',').map(i => i.trim()) : [])
-      }
+        id: `combo-${rawId}`,
+        combo_id: rawId,
+        es_combo: true,
+        type: 'combo',
+        name: nombre,
+        price: Number(c.precio) || 0,
+        desc: String(c.descripcion || '').trim(),
+        foto,
+        img: foto,
+        productos,
+        items: itemsTexto,
+        disponible: c.disponible !== false,
+        con_reemplazos: Boolean(c.con_reemplazos),
+        orden: (c.orden !== undefined && c.orden !== null && !isNaN(Number(c.orden))) ? Number(c.orden) : (idx + 1),
+        unit: 'combo',
+        step: 1,
+        min: 1,
+        categoria: 'combos'
+      };
     })
+    .sort((a, b) => a.orden - b.orden);
+
+  reconciliarCombosEnCarrito();
 }
 
 function sincronizarAlturaHeader() {
@@ -2348,19 +2373,24 @@ function updateCartModalContent() {
             const plusDisabledAttr = enTope ? 'disabled aria-disabled="true"' : '';
             const maxLabelHtml = enTope ? '<small class="stock-max-label">Máx. disponible</small>' : '';
 
+            const esComboModal = item.type === 'combo' || Boolean(item.es_combo);
+            const incluyeModal = esComboModal ? (formatearProductosCombo(item.productos) || (Array.isArray(item.items) ? item.items.join(' · ') : '')) : '';
+            const detailsModalHtml = (esComboModal && incluyeModal) ? `<details class="cart-combo-details"><summary>Ver qué incluye</summary><p>${incluyeModal}</p></details>` : '';
+
             html += `
                 <div class="cart-full-item-row">
                     <div class="cart-full-item-media">${mediaHtml}</div>
                     <div class="cart-full-item-main">
                         <div class="cart-full-item-info">
                             <strong class="cart-full-item-name">${item.name}</strong>
-                            <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${precioSuffix}</span>
+                            <span class="cart-full-item-unit">$${Math.floor(item.price).toLocaleString('es-AR')}${esComboModal ? ' c/u' : precioSuffix}</span>
+                            ${detailsModalHtml}
                         </div>
                         <div class="cart-full-item-actions">
                             <div class="cart-full-item-ctrl-wrap">
                                 <div class="market-qty-pill">
                                     <button type="button" class="market-qty-btn" onclick="${onMinus}" aria-label="${minusLabel}" title="${minusLabel}">−</button>
-                                    <span class="market-qty-val">${qtyDisp}</span>
+                                    <span class="market-qty-val">${esComboModal ? item.qty : qtyDisp}</span>
                                     <button type="button" class="market-qty-btn ${enTope ? 'is-disabled' : ''}" onclick="${onPlus}" ${plusDisabledAttr} aria-label="${plusLabel}" title="${plusLabel}">+</button>
                                 </div>
                                 ${maxLabelHtml}
@@ -2454,41 +2484,73 @@ function switchMarketSubcategory(subcat) {
     renderCustomProducts();
 }
 
-function renderCombos() {
-    const combosContainer = document.getElementById('combos-container');
-    combosContainer.innerHTML = PRODUCTS.combos.map(combo => {
-        // La descripción ya suele traer la lista de productos (según la foto)
-        // Vamos a usar esa descripción y agregarle el "expandir" si es muy larga.
-        let fullDesc = (combo.desc || '').replace(/\b0\.5\b/g, '1/2').replace(/\b1\/2\b/g, '1/2 kilo').replace(/\bunidad\b/gi, '').replace(/\s+/g, ' ').trim();
-        const maxLength = 80; // Un poco más de margen para la descripción
-        let descHtml = fullDesc;
-        let expandHtml = '';
+function renderCardCombo(combo) {
+    const qty = cart[combo.id]?.qty || 0;
+    const mediaHtml = combo.foto
+        ? `<img src="${combo.foto}" alt="${combo.name}" width="400" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="market-card-img combo-web-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+           <div class="market-card-placeholder market-card-placeholder--emoji" style="display:none; background:#eaf7ee;"><span class="product-emoji-fallback" role="img" aria-label="${combo.name}">🧺</span></div>`
+        : `<div class="market-card-placeholder market-card-placeholder--emoji" style="background:#eaf7ee;"><span class="product-emoji-fallback" role="img" aria-label="${combo.name}">🧺</span></div>`;
 
-        if (fullDesc.length > maxLength) {
-            descHtml = fullDesc.substring(0, maxLength) + '...';
-            expandHtml = '<span class="expand-text">EXPANDIR</span>';
-        }
+    const incluyeTxt = formatearProductosCombo(combo.productos) || (Array.isArray(combo.items) ? combo.items.join(' · ') : '');
+    const incluyeHtml = incluyeTxt
+        ? `<p class="combo-web-incluye"><strong>Incluye:</strong> ${incluyeTxt}</p>`
+        : (combo.desc ? `<p class="combo-web-incluye">${combo.desc}</p>` : '');
+    const reemplazosHtml = combo.con_reemplazos
+        ? `<p class="combo-web-reemplazos">Puede incluir reemplazos de igual o mayor valor</p>`
+        : '';
 
-        return `
-            <div class="combo-card" onclick="showComboDetails('${combo.id}')" style="cursor: pointer;">
-                <img src="${combo.img}" alt="${combo.name}" class="combo-img">
-                <div class="combo-info">
-                    <h3>${combo.name}</h3>
-                    <p class="combo-desc">
-                        ${descHtml} ${expandHtml}
-                    </p>
-                    <div class="combo-price-row">
-                        <span class="price">$${Math.floor(combo.price).toLocaleString('es-AR')}</span>
-                        <div class="qty-control" onclick="event.stopPropagation()">
-                            <button type="button" class="qty-btn" onclick="updateComboQty('${combo.id}', -1)"><ion-icon name="remove-circle-outline"></ion-icon></button>
-                            <span class="qty-val" id="qty-combo-${combo.id}">${cart[combo.id]?.qty || 0}</span>
-                            <button type="button" class="qty-btn" onclick="updateComboQty('${combo.id}', 1)"><ion-icon name="add-circle-outline"></ion-icon></button>
+    const controlHtml = qty > 0
+        ? `<div class="market-qty-pill">
+                <button type="button" class="market-qty-btn" onclick="updateComboQty('${combo.id}', -1)" aria-label="Quitar ${combo.name}">−</button>
+                <span class="market-qty-val">${qty}</span>
+                <button type="button" class="market-qty-btn" onclick="updateComboQty('${combo.id}', 1)" aria-label="Sumar ${combo.name}">+</button>
+           </div>`
+        : `<button type="button" class="market-add-btn" onclick="updateComboQty('${combo.id}', 1)" aria-label="Agregar ${combo.name}">+ Agregar</button>`;
+
+    return `
+        <article class="market-product-card combo-web-card" data-combo-id="${combo.combo_id}">
+            <div class="market-card-media combo-web-media">
+                ${mediaHtml}
+                <span class="combo-web-badge">🧺 Combo</span>
+            </div>
+            <div class="market-card-body">
+                <h4 class="market-card-title">${combo.name}</h4>
+                ${incluyeHtml}
+                ${reemplazosHtml}
+                <div class="market-card-footer">
+                    <div class="market-card-price">
+                        <div class="market-card-price-main">
+                            <strong class="market-card-price-new">$${Math.floor(combo.price).toLocaleString('es-AR')}</strong>
                         </div>
+                    </div>
+                    <div class="market-card-action">
+                        ${controlHtml}
                     </div>
                 </div>
             </div>
-        `;
-    }).join('');
+        </article>
+    `;
+}
+
+function renderCombos() {
+    const homeSec = document.getElementById('home-combos-section');
+    const homeGrid = document.getElementById('home-combos-grid');
+    const combosDisponibles = (PRODUCTS.combos || []).filter(c => c && c.disponible !== false && c.price > 0);
+
+    if (homeSec && homeGrid) {
+        if (combosDisponibles.length === 0) {
+            homeSec.style.display = 'none';
+            homeGrid.innerHTML = '';
+        } else {
+            homeSec.style.display = 'block';
+            homeGrid.innerHTML = combosDisponibles.map(renderCardCombo).join('');
+        }
+    }
+
+    const combosContainer = document.getElementById('combos-container');
+    if (combosContainer) {
+        combosContainer.innerHTML = combosDisponibles.map(renderCardCombo).join('');
+    }
 }
 
 const SECCIONES_PRINCIPALES = [
@@ -2571,6 +2633,7 @@ function volverAInicio() {
     setCheckoutOpen(false);
     closeSidebarMobile();
     renderSidebarDynamic();
+    renderCombos();
     renderCategoryCards();
     renderOffersRow();
     updateSummary();
@@ -2585,7 +2648,10 @@ function mostrarVistaCategoria(fam, limpiarBusqueda = true, sec = null) {
         activeSection = 'Todas';
     } else {
         const norm = normalizarTextoCatalogo(fam);
-        if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+        if (norm === 'combos') {
+            activeSection = 'combos';
+            fam = 'Todas';
+        } else if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
             activeSection = norm;
             fam = 'Todas';
         } else {
@@ -2624,7 +2690,7 @@ function entrarSeccion(secId) {
 
 function entrarCategoria(fam) {
     const norm = normalizarTextoCatalogo(fam);
-    if (norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
+    if (norm === 'combos' || norm === 'frutas' || norm === 'verduras' || norm === 'huevos' || norm === 'market') {
         entrarSeccion(norm);
         return;
     }
@@ -2719,6 +2785,14 @@ function renderSidebarDynamic() {
     `;
 
     html += `<div class="sidebar-group-title">Categorías</div>`;
+    if (Array.isArray(PRODUCTS.combos) && PRODUCTS.combos.length > 0) {
+        html += `
+        <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === 'combos' ? 'active' : ''}" onclick="entrarSeccion('combos')">
+            <ion-icon name="bag-handle-outline"></ion-icon>
+            <span>Combos</span>
+            <small class="sidebar-count">${PRODUCTS.combos.length}</small>
+        </button>`;
+    }
     html += secPrincipales.map(s => `
         <button type="button" class="sidebar-link ${activeView === 'category' && activeSection === s.id ? 'active' : ''}" onclick="entrarSeccion('${s.id}')">
             <ion-icon name="${s.icon}"></ion-icon>
@@ -3107,6 +3181,18 @@ function renderCustomProducts() {
     const container = document.getElementById('custom-products-container');
     if (!container) return;
 
+    if (activeSection === 'combos' && !normalizarTextoCatalogo(catalogSearchTerm)) {
+        const titleEl = document.getElementById('active-category-title');
+        const countEl = document.getElementById('active-category-count');
+        const combosDisp = (PRODUCTS.combos || []).filter(c => c && c.disponible !== false && c.price > 0);
+        if (titleEl) titleEl.textContent = 'Combos';
+        if (countEl) countEl.textContent = `${combosDisp.length} ${combosDisp.length === 1 ? 'combo' : 'combos'}`;
+        container.innerHTML = combosDisp.length > 0
+            ? `<div class="market-products-grid">${combosDisp.map(renderCardCombo).join('')}</div>`
+            : '<p class="empty-msg" style="padding:36px 20px;text-align:center;">No hay combos disponibles en este momento.</p>';
+        return;
+    }
+
     const all = obtenerTodosLosProductos();
     if (all.length === 0) {
         container.innerHTML = '<p class="empty-msg" style="padding:30px 20px;text-align:center;">Cargando productos...</p>';
@@ -3200,19 +3286,31 @@ function renderCustomProducts() {
 
 function updateComboQty(id, delta) {
     if (estaTiendaBloqueada()) return;
-    const combo = PRODUCTS.combos.find(c => c.id === id);
+    const combo = (PRODUCTS.combos || []).find(c => c.id === id || c.combo_id === id);
     if (!combo) return;
-    if (!cart[id]) {
-        cart[id] = { ...combo, qty: 0, type: 'combo' };
+    if (delta > 0 && (combo.disponible === false || !(combo.price > 0))) {
+        mostrarAviso('Este combo no está disponible');
+        return;
+    }
+    const key = combo.id;
+    if (!cart[key]) {
+        cart[key] = {
+            ...combo,
+            combo_id: combo.combo_id || combo.id,
+            es_combo: true,
+            type: 'combo',
+            unit: 'combo',
+            step: 1,
+            min: 1,
+            qty: 0
+        };
     }
 
-    cart[id].qty += delta;
-    if (cart[id].qty < 0) cart[id].qty = 0;
+    cart[key].qty = Math.max(0, Math.round((cart[key].qty || 0) + (delta > 0 ? 1 : -1)));
+    if (cart[key].qty === 0) delete cart[key];
 
-    const elCombo = document.getElementById(`qty-combo-${id}`);
-    if (elCombo) elCombo.innerText = cart[id].qty;
-    if (cart[id].qty === 0) delete cart[id];
-
+    renderCombos();
+    if (activeSection === 'combos') renderCustomProducts();
     updateSummary();
 }
 
@@ -3293,20 +3391,34 @@ function updateSummary() {
 
             total += subtotal;
             const unitLabel = item.unit || item.unidad || 'kg';
-            const itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+            const esComboItem = item.type === 'combo' || Boolean(item.es_combo);
+            const itemText = esComboItem
+                ? `${item.qty} ${item.name}`
+                : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+            const comboIncluyeTxt = esComboItem
+                ? (formatearProductosCombo(item.productos) || (Array.isArray(item.items) ? item.items.join(' · ') : ''))
+                : '';
+            const comboDetailsHtml = (esComboItem && comboIncluyeTxt)
+                ? `<details class="cart-combo-details"><summary>Ver qué incluye</summary><p>${comboIncluyeTxt}</p></details>`
+                : '';
             const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
             const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
             const { emoji, bg } = emojiYColorProducto(item);
             const mediaHtml = item.foto
                 ? `<img src="${item.foto}" alt="${item.name}" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="summary-item-v2-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span class="summary-item-v2-emoji" style="display:none; background:${bg};">${emoji}</span>`
-                : `<span class="summary-item-v2-emoji" style="background:${bg};">${emoji}</span>`;
-            const unitPriceText = `$${Math.floor(itemPrice).toLocaleString('es-AR')}${sufijoPrecioUnidad(unitLabel)}`;
+                : `<span class="summary-item-v2-emoji" style="background:${bg};">${esComboItem ? '🧺' : emoji}</span>`;
+            const unitPriceText = esComboItem
+                ? `$${Math.floor(itemPrice).toLocaleString('es-AR')} c/u`
+                : `$${Math.floor(itemPrice).toLocaleString('es-AR')}${sufijoPrecioUnidad(unitLabel)}`;
             itemsHtml += `
                 <div class="summary-item summary-item--v2">
                     <div class="summary-item-v2-left">
                         ${mediaHtml}
-                        <span class="summary-item-v2-name">${itemText} <small class="summary-item-v2-unit">(${unitPriceText})</small></span>
+                        <div class="summary-item-v2-copy">
+                            <span class="summary-item-v2-name">${itemText} <small class="summary-item-v2-unit">(${unitPriceText})</small></span>
+                            ${comboDetailsHtml}
+                        </div>
                     </div>
                     <strong class="summary-item-v2-sub">${subtotalText}</strong>
                 </div>
@@ -3501,20 +3613,26 @@ function updateSummary() {
                 const sub = Math.floor(item.price * item.qty);
                 const subPrefix = esKgFloat ? '≈ ' : '';
                 const unitPriceFloat = `$${Math.floor(item.price).toLocaleString('es-AR')}${sufijoPrecioUnidad(item.unit || item.unidad || 'kg')}`;
-                const prodRefFloat = buscarProductoCatalogo(item.id, 'custom') || item;
-                const enTopeFloat = llegoAlTopeStock(prodRefFloat, item.qty);
+                const esComboFloat = item.type === 'combo' || Boolean(item.es_combo);
+                const prodRefFloat = esComboFloat ? item : (buscarProductoCatalogo(item.id, 'custom') || item);
+                const enTopeFloat = !esComboFloat && llegoAlTopeStock(prodRefFloat, item.qty);
                 const maxFloatHtml = enTopeFloat ? '<small class="stock-max-label">Máx. disponible</small>' : '';
+                const incluyeFloat = esComboFloat ? (formatearProductosCombo(item.productos) || (Array.isArray(item.items) ? item.items.join(' · ') : '')) : '';
+                const detailsFloat = (esComboFloat && incluyeFloat) ? `<details class="cart-combo-details"><summary>Ver qué incluye</summary><p>${incluyeFloat}</p></details>` : '';
+                const onMinusFloat = esComboFloat ? `updateComboQty('${item.id}', -1)` : `updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')`;
+                const onPlusFloat = esComboFloat ? `updateComboQty('${item.id}', 1)` : `updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')`;
                 return `
                     <div class="floating-cart-item">
                         <div class="floating-cart-item-info">
                             <strong>${item.name}</strong>
                             <span>${subPrefix}$${sub.toLocaleString('es-AR')} <small class="floating-cart-unit-price">· ${unitPriceFloat}</small></span>
+                            ${detailsFloat}
                             ${maxFloatHtml}
                         </div>
                         <div class="floating-cart-item-ctrl">
-                            <button type="button" onclick="updateCustomQty('${item.id}', -1, '${item.categoria || 'verduras'}')" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
-                            <span>${qtyDisp}</span>
-                            <button type="button" class="${enTopeFloat ? 'is-disabled' : ''}" onclick="updateCustomQty('${item.id}', 1, '${item.categoria || 'verduras'}')" ${enTopeFloat ? 'disabled aria-disabled="true"' : ''} aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
+                            <button type="button" onclick="${onMinusFloat}" aria-label="${minusFloatLabel}" title="${minusFloatLabel}">−</button>
+                            <span>${esComboFloat ? item.qty : qtyDisp}</span>
+                            <button type="button" class="${enTopeFloat ? 'is-disabled' : ''}" onclick="${onPlusFloat}" ${enTopeFloat ? 'disabled aria-disabled="true"' : ''} aria-label="${plusFloatLabel}" title="${plusFloatLabel}">+</button>
                         </div>
                     </div>
                 `;
@@ -3954,8 +4072,20 @@ async function processOrder(form) {
     const baseTotal = Object.values(cart).reduce((acc, item) => acc + (item.price * item.qty), 0);
     const { descuentoCupon, costoEnvio, totalFinal } = calcularTotalesCarrito(baseTotal);
 
-    // Armar detalle_json: Market incluye EAN + nombre completo + cantidad + precio; Huerta igual que hoy
+    // Armar detalle_json: combos envían combo_id + es_combo; Market incluye EAN; Huerta igual que hoy
     const detalleJson = Object.values(cart).map(item => {
+        if (item.type === 'combo' || item.es_combo) {
+            return {
+                id: item.combo_id || item.id,
+                combo_id: item.combo_id || item.id,
+                es_combo: true,
+                producto: item.name,
+                nombre: item.name,
+                cantidad: item.qty,
+                precio: item.price,
+                unidad: 'combo'
+            };
+        }
         const esMarket = item.categoria === 'market' || item.seccion === 'market' || !!item.codigo_ean;
         const nombreCompleto = item.rawName || item.name;
         const out = {
@@ -4264,7 +4394,10 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
     const productosTextoList = [];
 
     items.forEach(item => {
-        const itemText = `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+        const esComboConf = item.type === 'combo' || Boolean(item.es_combo);
+        const itemText = esComboConf
+            ? `${item.qty} ${item.name}`
+            : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
         let subtotal = (item.unit === 'g') ? (item.price / 1000) * item.qty : item.price * item.qty;
         const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
         const subtotalStr = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
