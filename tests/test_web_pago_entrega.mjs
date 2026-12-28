@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v177 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v177"), "sw.js debe tener cache v177");
-  assert(swCode.includes("style.min.css?v=4.0"), "sw.js debe cachear style.min.css?v=4.0");
-  assert(swCode.includes("script.min.js?v=5.0"), "sw.js debe cachear script.min.js?v=5.0");
+test("sw.js tiene versión huerta-urbana-static-v178 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v178"), "sw.js debe tener cache v178");
+  assert(swCode.includes("style.min.css?v=5.0"), "sw.js debe cachear style.min.css?v=5.0");
+  assert(swCode.includes("script.min.js?v=6.0"), "sw.js debe cachear script.min.js?v=6.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=4.0"), "index.html debe usar style.min.css?v=4.0");
-  assert(htmlCode.includes("script.min.js?v=5.0"), "index.html debe usar script.min.js?v=5.0");
+  assert(htmlCode.includes("style.min.css?v=5.0"), "index.html debe usar style.min.css?v=5.0");
+  assert(htmlCode.includes("script.min.js?v=6.0"), "index.html debe usar script.min.js?v=6.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.min.css?v=4.0"), "terminos.html debe usar style.min.css?v=4.0");
-  assert(privacidadCode.includes("style.min.css?v=4.0"), "privacidad.html debe usar style.min.css?v=4.0");
+  assert(terminosCode.includes("style.min.css?v=5.0"), "terminos.html debe usar style.min.css?v=5.0");
+  assert(privacidadCode.includes("style.min.css?v=5.0"), "privacidad.html debe usar style.min.css?v=5.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=177', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=178', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -694,6 +694,20 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(htmlCode.includes('id="floating-cart-shipping-val"') && htmlCode.includes('id="mobile-bubble-shipping"') && htmlCode.includes('id="checkout-v2-shipping-val"') && styleCode.includes(".shipping-free-green"), "Todos los textos de envío deben cambiar a Envío GRATIS en verde al llegar al umbral");
   assert(scriptCode.includes("Sin stock") && scriptCode.includes("Máx. disponible") && scriptCode.includes("calcularMaximoDisponible") && scriptCode.includes("reconciliarCarritoConStock"), "Debe limitar + al disponible, mostrar 'Máx. disponible' y 'Sin stock', y reconciliar carrito");
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
+});
+
+test("Actualización automática v178: catálogo 2 min, version.json sin caché, banner, 6h y guard checkout", () => {
+  const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
+  assert.strictEqual(vJson.version, "v178", "version.json debe coincidir con APP_VERSION");
+  assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
+  assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
+  const vj = fs.readFileSync("vercel.json", "utf8");
+  assert(vj.includes('"/version.json"') && vj.includes("no-store"), "vercel.json debe servir /version.json sin caché");
+  assert(scriptCode.includes("CATALOGO_REFRESH_MS = 2 * 60 * 1000"), "Refresco de catálogo cada 2 min");
+  assert(scriptCode.includes("MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000"), "Recarga forzada segura a las 6 h");
+  assert(scriptCode.includes("function enFlujoPagoOCheckout()"), "Debe proteger checkout/pago/login");
+  assert(scriptCode.includes("cambió de $") && scriptCode.includes("ya no tiene stock, lo sacamos del carrito"), "Debe mostrar avisos claros de precio/stock");
+  assert(htmlCode.includes('id="update-version-banner"'), "index.html debe tener el banner de versión nueva");
 });
 
 test("unidad_al_peso v177: formateo, tarjeta, total estimado y payload con precio_kg/peso_aprox_kg", () => {
