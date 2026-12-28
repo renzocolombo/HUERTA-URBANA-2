@@ -1,7 +1,91 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=177', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=178', { scope: '/' });
+}
+
+const APP_VERSION = 'v178';
+const APP_LOAD_TS = Date.now();
+const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
+const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
+const VERSION_CHECK_MS = 5 * 60 * 1000;
+const CART_LOCAL_KEY = 'huerta_cart_persist';
+let hayVersionNueva = false;
+let ultimoCheckVersionTs = 0;
+
+function enFlujoPagoOCheckout() {
+  try {
+    if (typeof orderSubmitting !== 'undefined' && orderSubmitting) return true;
+    if (typeof document === 'undefined') return false;
+    if (document.body && document.body.classList.contains('is-checkout-open')) return true;
+    const ids = ['payment-choice-modal', 'login-bottom-sheet', 'mp-return-modal'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (el.classList && el.classList.contains('hidden')) continue;
+      const disp = (typeof getComputedStyle === 'function') ? getComputedStyle(el).display : el.style.display;
+      if (disp && disp !== 'none') return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function guardarCarritoPersistente() {
+  try {
+    const raw = JSON.stringify(cart);
+    sessionStorage.setItem('huerta_cart', raw);
+    localStorage.setItem(CART_LOCAL_KEY, raw);
+  } catch (e) {}
+}
+
+function mostrarBannerVersionNueva() {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('update-version-banner');
+  if (el) el.style.display = 'flex';
+}
+
+window.aplicarActualizacionWeb = async function() {
+  guardarCarritoPersistente();
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        await reg.update().catch(() => {});
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+    }
+  } catch (e) {}
+  window.location.reload();
+};
+
+function intentarRecargaSegura() {
+  if (enFlujoPagoOCheckout()) return false;
+  const vencida6h = (Date.now() - APP_LOAD_TS) >= MAX_SESSION_AGE_MS;
+  if (!hayVersionNueva && !vencida6h) return false;
+  guardarCarritoPersistente();
+  window.location.reload();
+  return true;
+}
+
+async function verificarVersionWeb(force = false) {
+  if (typeof fetch !== 'function') return;
+  if (!force && (Date.now() - ultimoCheckVersionTs) < 60000) return;
+  ultimoCheckVersionTs = Date.now();
+  try {
+    const resp = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data && data.version && String(data.version).trim() !== APP_VERSION) {
+      hayVersionNueva = true;
+      mostrarBannerVersionNueva();
+      if (document.visibilityState === 'hidden') {
+        intentarRecargaSegura();
+      }
+    }
+  } catch (e) {}
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1530,6 +1614,8 @@ function reconciliarCarritoConStock(mostrarMensaje = true) {
 
   const quitados = [];
   const ajustados = [];
+  const preciosCambiados = [];
+  const enCheckout = enFlujoPagoOCheckout();
   let huboCambios = false;
 
   keys.forEach((id) => {
@@ -1538,13 +1624,32 @@ function reconciliarCarritoConStock(mostrarMensaje = true) {
     const prod = buscarProductoCatalogo(id, 'custom');
     if (!prod) return;
 
+    const precioAnterior = Number(item.price) || 0;
+    const precioNuevo = Number(prod.price) || 0;
+
+    if (enCheckout) {
+      // Nunca cambiar precios ni quitar ítems en medio del checkout/pago: solo avisar
+      if (productoSinStock(prod) || !(precioNuevo > 0)) {
+        quitados.push(item.name || prod.name);
+      } else if (precioAnterior > 0 && precioNuevo > 0 && precioNuevo !== precioAnterior) {
+        preciosCambiados.push(`El precio de ${item.name || prod.name} cambió de $${Math.floor(precioAnterior).toLocaleString('es-AR')} a $${Math.floor(precioNuevo).toLocaleString('es-AR')}`);
+      }
+      return;
+    }
+
     item.disponible = prod.disponible;
     item.sin_stock = prod.sin_stock;
     item.stock_minimo_web_kg = prod.stock_minimo_web_kg;
-    if (prod.price > 0) item.price = prod.price;
+    if (precioNuevo > 0 && precioNuevo !== precioAnterior) {
+      item.price = precioNuevo;
+      if (precioAnterior > 0) {
+        preciosCambiados.push(`El precio de ${item.name || prod.name} cambió de $${Math.floor(precioAnterior).toLocaleString('es-AR')} a $${Math.floor(precioNuevo).toLocaleString('es-AR')}`);
+      }
+      huboCambios = true;
+    }
 
     const minQty = prod.min || (esProductoPorKg(prod) ? 0.5 : 1);
-    if (productoSinStock(prod) || !(prod.price > 0)) {
+    if (productoSinStock(prod) || !(precioNuevo > 0)) {
       delete cart[id];
       quitados.push(item.name || prod.name);
       huboCambios = true;
@@ -1565,14 +1670,19 @@ function reconciliarCarritoConStock(mostrarMensaje = true) {
   });
 
   if (huboCambios) {
-    try { sessionStorage.setItem('huerta_cart', JSON.stringify(cart)); } catch (e) {}
-    if (mostrarMensaje && !silenciarAvisoReconciliacion && typeof mostrarAviso === 'function') {
-      const partes = [];
-      if (quitados.length > 0) partes.push(`Sin stock (se quitó del carrito): ${quitados.join(', ')}`);
-      if (ajustados.length > 0) partes.push(`Ajustamos al máximo disponible: ${ajustados.join(', ')}`);
-      if (partes.length > 0) mostrarAviso(partes.join(' · '));
-    }
+    guardarCarritoPersistente();
     if (typeof updateSummary === 'function') updateSummary();
+  }
+  if ((huboCambios || preciosCambiados.length > 0 || quitados.length > 0) && mostrarMensaje && !silenciarAvisoReconciliacion && typeof mostrarAviso === 'function') {
+    const partes = [];
+    preciosCambiados.forEach(m => partes.push(m));
+    if (quitados.length > 0) {
+      partes.push(enCheckout
+        ? `${quitados.join(', ')} ya no tiene stock (el servidor lo validará al confirmar)`
+        : `${quitados.join(', ')} ya no tiene stock, lo sacamos del carrito`);
+    }
+    if (ajustados.length > 0) partes.push(`Ajustamos al máximo disponible: ${ajustados.join(', ')}`);
+    if (partes.length > 0) mostrarAviso(partes.join(' · '));
   }
   return huboCambios;
 }
@@ -1838,18 +1948,35 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Actualización periódica cada 5 minutos con la página abierta
+    // Catálogo vivo: refrescar cada 2 minutos mientras la pestaña está visible
     setInterval(() => {
-        cargarPrecios();
-        actualizarSelectorEntregas();
-    }, 5 * 60 * 1000);
-
-    // Actualización cuando la pestaña vuelve a estar visible
-    document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
             cargarPrecios();
             actualizarSelectorEntregas();
         }
+        if ((Date.now() - APP_LOAD_TS) >= MAX_SESSION_AGE_MS && document.visibilityState === 'hidden') {
+            intentarRecargaSegura();
+        }
+    }, CATALOGO_REFRESH_MS);
+
+    // Chequeo de versión nueva (version.json) cada 5 minutos
+    setInterval(() => {
+        verificarVersionWeb();
+    }, VERSION_CHECK_MS);
+
+    // Actualización al volver a la pestaña (visibilitychange) y al enfocar (focus)
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            cargarPrecios();
+            actualizarSelectorEntregas();
+            verificarVersionWeb();
+        } else if (document.visibilityState === 'hidden') {
+            intentarRecargaSegura();
+        }
+    });
+    window.addEventListener('focus', () => {
+        cargarPrecios();
+        verificarVersionWeb();
     });
 
     // Buscador del catálogo en vivo
@@ -3412,6 +3539,7 @@ function updateSummary() {
     }
     try {
         sessionStorage.setItem('huerta_cart', JSON.stringify(cart));
+        localStorage.setItem(CART_LOCAL_KEY, JSON.stringify(cart));
     } catch (e) {}
     const summaryItems = document.getElementById('summary-items');
     const summaryTotal = document.getElementById('summary-total');
