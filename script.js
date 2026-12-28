@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=175', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=176', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1318,6 +1318,12 @@ const FOTOS_LOCALES_PRODUCTOS = {
   'espinaca': 'img/productos/espinaca.webp',
   'zapallito': 'img/productos/zapallito.webp',
   'zapallo anco': 'img/productos/zapallo-anco.webp',
+  'zapallo cabutia': 'img/productos/zapallo-cabutia.webp',
+  'zapallo cabutiá': 'img/productos/zapallo-cabutia.webp',
+  'zapallo kabutia': 'img/productos/zapallo-cabutia.webp',
+  'zapallo japones': 'img/productos/zapallo-cabutia.webp',
+  'zapallo japonés': 'img/productos/zapallo-cabutia.webp',
+  'berenjena': 'img/productos/berenjena.webp',
   'morron rojo': 'img/productos/morron-rojo.webp',
   'morron amarillo': 'img/productos/morron-amarillo.webp',
   'morrón amarillo': 'img/productos/morron-amarillo.webp',
