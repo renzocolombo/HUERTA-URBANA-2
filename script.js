@@ -1,7 +1,7 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=176', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=177', { scope: '/' });
 }
 
 // Bandera para ocultar/mostrar fácilmente los links e íconos de redes sociales
@@ -1435,7 +1435,7 @@ function unificarProductosDuplicados(productosData) {
       merged.sin_stock = false;
     }
     // Completar metadatos faltantes desde la otra fila
-    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'step', 'min', 'permite_decimales', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
+    for (const k of ['seccion', 'categoriaPrincipal', 'categoria', 'unidad', 'unit', 'step', 'min', 'permite_decimales', 'precio_kg', 'peso_aprox_kg', 'precio_estimado_unidad', 'stock_kg', 'familia', 'marca', 'variedad', 'contenido', 'foto', 'foto_url', 'imagen', 'img', 'foto_slug', 'fotoSlug', 'descripcion', 'emoji', 'color_fondo']) {
       if ((merged[k] === undefined || merged[k] === null || String(merged[k]).trim() === '') &&
           otro[k] !== undefined && otro[k] !== null && String(otro[k]).trim() !== '') {
         merged[k] = otro[k];
@@ -1620,6 +1620,13 @@ function actualizarProductos(productosData) {
     const fotoSlugVal = String(p.foto_slug || p.fotoSlug || '').trim();
     const fotoFinal = fotoUrlDashboard || fotoPorSlug(fotoSlugVal) || fotoLocalDeProducto(p.nombre) || '';
 
+    const precioKgRaw = Number(p.precio_kg);
+    const pesoAproxRaw = Number(p.peso_aprox_kg);
+    const precioEstURaw = Number(p.precio_estimado_unidad);
+    const stockKgRaw = Number(p.stock_kg);
+    const esUnidPeso = uLow === 'unidad_al_peso';
+    const precioFinal = (esUnidPeso && precioEstURaw > 0) ? precioEstURaw : (Number(p.precio) || 0);
+
     PRODUCTS.individual[categoria].push({
       id: normalizarIdProducto(p.nombre),
       rawId: (p.id !== undefined && p.id !== null) ? String(p.id).trim() : '',
@@ -1634,10 +1641,14 @@ function actualizarProductos(productosData) {
       foto: fotoFinal,
       disponible,
       stock_minimo_web_kg,
+      stock_kg: (!isNaN(stockKgRaw) && stockKgRaw >= 0) ? stockKgRaw : null,
       sin_stock: Boolean(p.sin_stock),
       name: titulo,
       subtituloTipo: subtitulo,
-      price: Number(p.precio) || 0,
+      price: precioFinal,
+      precio_kg: (!isNaN(precioKgRaw) && precioKgRaw > 0) ? precioKgRaw : null,
+      peso_aprox_kg: (!isNaN(pesoAproxRaw) && pesoAproxRaw > 0) ? pesoAproxRaw : null,
+      precio_estimado_unidad: (!isNaN(precioEstURaw) && precioEstURaw > 0) ? precioEstURaw : null,
       precio_anterior: Number(p.precio_anterior) || 0,
       rebaja: Boolean(p.rebaja),
       unit,
@@ -2274,7 +2285,7 @@ function quitarDelCarrito(id) {
 
 function sufijoPrecioUnidad(unit) {
     const u = String(unit || '').toLowerCase().trim();
-    if (!u || u === 'unidad' || u === 'un' || u === 'u') return ' c/u';
+    if (!u || u === 'unidad' || u === 'un' || u === 'u' || u === 'unidad_al_peso') return ' c/u';
     if (u === 'kg' || u === 'kilo' || u.includes('kg')) return ' / kg';
     if (u.includes('atado')) return ' / atado';
     if (u.includes('maple')) return ' / maple';
@@ -2283,9 +2294,15 @@ function sufijoPrecioUnidad(unit) {
     return ` / ${String(unit).trim()}`;
 }
 
+function esUnidadAlPeso(item) {
+    if (!item || item.type === 'combo') return false;
+    return String(item.unit || item.unidad || '').toLowerCase().trim() === 'unidad_al_peso';
+}
+
 function esProductoPorKg(item) {
     if (!item || item.type === 'combo') return false;
     const u = String(item.unit || item.unidad || 'kg').toLowerCase().trim();
+    if (u === 'unidad_al_peso') return false;
     return u.includes('kg') || u.includes('kilo');
 }
 
@@ -2293,7 +2310,8 @@ function formatearCantidadConUnidad(qty, item) {
     const n = Number(qty) || 0;
     const u = String(item?.unit || item?.unidad || 'kg').toLowerCase().trim();
     const cat = String(item?.categoria || item?.seccion || '').toLowerCase().trim();
-    const esKg = u.includes('kg') || u.includes('kilo');
+    const esUnidPeso = u === 'unidad_al_peso';
+    const esKg = !esUnidPeso && (u.includes('kg') || u.includes('kilo'));
     const esBandeja = u.includes('bandeja');
     const esCabeza = u.includes('cabeza');
     const esAtado = u.includes('atado');
@@ -2301,6 +2319,14 @@ function formatearCantidadConUnidad(qty, item) {
     const esMarket = cat === 'market';
     const qtyStr = String(n).replace('.', ',');
 
+    if (esUnidPeso) {
+        const pesoU = Number(item?.peso_aprox_kg) || 0;
+        if (pesoU > 0) {
+            const totalKg = Math.round(n * pesoU * 100) / 100;
+            return `${qtyStr} u. (aprox. ${String(totalKg).replace('.', ',')} kg)`;
+        }
+        return `${qtyStr} u.`;
+    }
     if (esKg) {
         return `${qtyStr} kg`;
     }
@@ -2323,7 +2349,7 @@ function formatearCantidadConUnidad(qty, item) {
 }
 
 function carritoTienePorKg(cartObj) {
-    return Object.values(cartObj || {}).some(esProductoPorKg);
+    return Object.values(cartObj || {}).some(i => esProductoPorKg(i) || esUnidadAlPeso(i));
 }
 
 function updateCartModalContent() {
@@ -2402,7 +2428,7 @@ function updateCartModalContent() {
                                 ${maxLabelHtml}
                             </div>
                             <div class="cart-full-item-right">
-                                <strong class="cart-full-item-sub">${esProductoPorKg(item) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
+                                <strong class="cart-full-item-sub">${(esProductoPorKg(item) || esUnidadAlPeso(item)) ? '≈ ' : ''}$${Math.floor(subtotal).toLocaleString('es-AR')}</strong>
                                 <button type="button" class="cart-full-remove-btn" onclick="quitarDelCarrito('${item.id}')" aria-label="Quitar ${item.name}" title="Quitar">
                                     <ion-icon name="trash-outline"></ion-icon>
                                 </button>
@@ -3123,15 +3149,19 @@ function renderCardProducto(prod) {
 
     const qtyDisplay = formatearCantidadConUnidad(qty, prod);
     const esKgCard = esProductoPorKg(prod);
+    const esUnidPesoCard = esUnidadAlPeso(prod);
     const minusCardLabel = esKgCard ? 'Quitar ½ kg' : 'Quitar uno';
     const plusCardLabel = esKgCard ? 'Sumar ½ kg' : 'Sumar uno';
     const estContent = sinStock
         ? `<span class="market-sin-stock-label">Sin stock</span>`
         : (enTope
             ? `<span class="stock-max-label">Máx. disponible</span>`
-            : (esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;'));
-    const estCardHtml = `<div class="market-card-est ${sinStock || enTope || (esKgCard && qty > 0) ? '' : 'is-empty'}">${estContent}</div>`;
+            : (esUnidPesoCard
+                ? `<span class="unidad-peso-note">Se cobra según el peso real</span>`
+                : (esKgCard && qty > 0 ? `≈ $${Math.floor(prod.price * qty).toLocaleString('es-AR')}` : '&nbsp;')));
+    const estCardHtml = `<div class="market-card-est ${sinStock || enTope || esUnidPesoCard || (esKgCard && qty > 0) ? '' : 'is-empty'}">${estContent}</div>`;
 
+    const qtyPillLabel = esUnidPesoCard ? `${qty} u.` : qtyDisplay;
     const controlHtml = sinPrecio
         ? `<span class="market-proximamente-pill" aria-label="Próximamente">Próximamente</span>`
         : (sinStock
@@ -3139,7 +3169,7 @@ function renderCardProducto(prod) {
             : (qty > 0
                 ? `<div class="market-qty-pill">
                         <button type="button" class="market-qty-btn" onclick="updateCustomQty('${prod.id}', -1, '${prod.categoria}')" aria-label="${minusCardLabel}" title="${minusCardLabel}">−</button>
-                        <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyDisplay}</span>
+                        <span class="market-qty-val" id="qty-prod-${prod.id}">${qtyPillLabel}</span>
                         <button type="button" class="market-qty-btn ${enTope ? 'is-disabled' : ''}" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" ${enTope ? 'disabled aria-disabled="true"' : ''} aria-label="${plusCardLabel}" title="${plusCardLabel}">+</button>
                    </div>`
                 : `<button type="button" class="market-add-btn" onclick="updateCustomQty('${prod.id}', 1, '${prod.categoria}')" aria-label="Agregar ${prod.name}">+ Agregar</button>`));
@@ -3155,8 +3185,14 @@ function renderCardProducto(prod) {
 
     const descText = String(prod.descripcion || '').trim();
     const catLabel = String(prod.subtituloTipo || prod.familia || '').trim();
-    const metaText = (descText && catLabel) ? `${descText} · ${catLabel}` : (descText || catLabel);
+    const pesoAproxCard = esUnidPesoCard && prod.peso_aprox_kg
+        ? `Unidad aprox. ${String(prod.peso_aprox_kg).replace('.', ',')} kg${prod.precio_kg ? ` · $${Math.floor(prod.precio_kg).toLocaleString('es-AR')}/kg` : ''}`
+        : '';
+    const metaText = pesoAproxCard || ((descText && catLabel) ? `${descText} · ${catLabel}` : (descText || catLabel));
     const metaEsc = metaText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const precioCardHtml = esUnidPesoCard
+        ? `${oldPriceHtml}<strong class="market-card-price-new">≈ $${Math.floor(prod.price).toLocaleString('es-AR')}</strong><span class="market-card-unit"> c/u</span>`
+        : `${oldPriceHtml}<strong class="market-card-price-new">$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span class="market-card-unit">${precioSuffix}</span>` : ''}`;
 
     return `
         <article class="market-product-card" data-product-id="${prod.id}">
@@ -3170,7 +3206,7 @@ function renderCardProducto(prod) {
                 <div class="market-card-footer">
                     <div class="market-card-price">
                         <div class="market-card-price-main">
-                            ${oldPriceHtml}<strong class="market-card-price-new">$${Math.floor(prod.price).toLocaleString('es-AR')}</strong>${precioSuffix ? `<span class="market-card-unit">${precioSuffix}</span>` : ''}
+                            ${precioCardHtml}
                         </div>
                         ${estCardHtml}
                     </div>
@@ -3398,16 +3434,19 @@ function updateSummary() {
             total += subtotal;
             const unitLabel = item.unit || item.unidad || 'kg';
             const esComboItem = item.type === 'combo' || Boolean(item.es_combo);
+            const esUnidPesoSum = esUnidadAlPeso(item);
             const itemText = esComboItem
                 ? `${item.qty} ${item.name}`
-                : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+                : (esUnidPesoSum && item.peso_aprox_kg
+                    ? `${item.qty} u. ${item.name} (aprox. ${String(Math.round(item.qty * Number(item.peso_aprox_kg) * 100) / 100).replace('.', ',')} kg)`
+                    : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`);
             const comboIncluyeTxt = esComboItem
                 ? (formatearProductosCombo(item.productos) || (Array.isArray(item.items) ? item.items.join(' · ') : ''))
                 : '';
             const comboDetailsHtml = (esComboItem && comboIncluyeTxt)
                 ? `<details class="cart-combo-details"><summary>Ver qué incluye</summary><p>${comboIncluyeTxt}</p></details>`
                 : '';
-            const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+            const subPrefix = (esProductoPorKg(item) || esUnidPesoSum) ? '≈ ' : '';
             const subtotalText = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
             const { emoji, bg } = emojiYColorProducto(item);
@@ -3614,10 +3653,11 @@ function updateSummary() {
             floatingItemsEl.innerHTML = cartEntries.map(item => {
                 const qtyDisp = formatearCantidadConUnidad(item.qty, item);
                 const esKgFloat = esProductoPorKg(item);
+                const esUnidPesoFloat = esUnidadAlPeso(item);
                 const minusFloatLabel = esKgFloat ? 'Quitar ½ kg' : 'Quitar';
                 const plusFloatLabel = esKgFloat ? 'Sumar ½ kg' : 'Sumar';
                 const sub = Math.floor(item.price * item.qty);
-                const subPrefix = esKgFloat ? '≈ ' : '';
+                const subPrefix = (esKgFloat || esUnidPesoFloat) ? '≈ ' : '';
                 const unitPriceFloat = `$${Math.floor(item.price).toLocaleString('es-AR')}${sufijoPrecioUnidad(item.unit || item.unidad || 'kg')}`;
                 const esComboFloat = item.type === 'combo' || Boolean(item.es_combo);
                 const prodRefFloat = esComboFloat ? item : (buscarProductoCatalogo(item.id, 'custom') || item);
@@ -4094,14 +4134,19 @@ async function processOrder(form) {
         }
         const esMarket = item.categoria === 'market' || item.seccion === 'market' || !!item.codigo_ean;
         const nombreCompleto = item.rawName || item.name;
+        const esUnidPesoDet = esUnidadAlPeso(item);
         const out = {
             id: esMarket ? (item.codigo_ean || item.rawId || item.id) : (item.rawId || item.id),
             producto: nombreCompleto,
             nombre: nombreCompleto,
             cantidad: item.qty,
-            precio: item.price,
+            precio: esUnidPesoDet ? (item.precio_estimado_unidad || item.price) : item.price,
             unidad: item.unit || 'kg'
         };
+        if (esUnidPesoDet) {
+            if (item.precio_kg !== null && item.precio_kg !== undefined) out.precio_kg = item.precio_kg;
+            if (item.peso_aprox_kg !== null && item.peso_aprox_kg !== undefined) out.peso_aprox_kg = item.peso_aprox_kg;
+        }
         if (esMarket && item.codigo_ean) {
             out.codigo_ean = item.codigo_ean;
         }
@@ -4401,11 +4446,14 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
 
     items.forEach(item => {
         const esComboConf = item.type === 'combo' || Boolean(item.es_combo);
+        const esUnidPesoConf = esUnidadAlPeso(item);
         const itemText = esComboConf
             ? `${item.qty} ${item.name}`
-            : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`;
+            : (esUnidPesoConf && item.peso_aprox_kg
+                ? `${item.qty} u. ${item.name} (aprox. ${String(Math.round(item.qty * Number(item.peso_aprox_kg) * 100) / 100).replace('.', ',')} kg)`
+                : `${formatearCantidadConUnidad(item.qty, item)} ${item.name}`);
         let subtotal = (item.unit === 'g') ? (item.price / 1000) * item.qty : item.price * item.qty;
-        const subPrefix = esProductoPorKg(item) ? '≈ ' : '';
+        const subPrefix = (esProductoPorKg(item) || esUnidPesoConf) ? '≈ ' : '';
         const subtotalStr = `${subPrefix}$${Math.floor(subtotal).toLocaleString('es-AR')}`;
 
         productsListHtml += `
