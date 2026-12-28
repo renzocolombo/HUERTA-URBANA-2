@@ -9358,3 +9358,30 @@ select {
         gap: 10px;
     }
 }
+
+/* Producto unidad_al_peso (v177) */
+.unidad-peso-note {
+    display: inline-block;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    color: #64748b;
+    font-weight: 500;
+}
+
+@media (max-width: 768px) {
+    .cart-full-item-actions {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    .cart-full-item-right {
+        margin-left: auto;
+    }
+
+    .market-card-sub {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.22;
+    }
+}
