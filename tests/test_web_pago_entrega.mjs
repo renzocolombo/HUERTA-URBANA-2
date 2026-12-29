@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v179 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v179"), "sw.js debe tener cache v179");
-  assert(swCode.includes("style.min.css?v=6.0"), "sw.js debe cachear style.min.css?v=6.0");
-  assert(swCode.includes("script.min.js?v=7.0"), "sw.js debe cachear script.min.js?v=7.0");
-  assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
+test("sw.js tiene versión huerta-urbana-static-v180 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v180"), "sw.js debe tener cache v180");
+  assert(swCode.includes("style.min.css?v=7.0"), "sw.js debe cachear style.min.css?v=7.0");
+  assert(swCode.includes("script.min.js?v=8.0"), "sw.js debe cachear script.min.js?v=8.0");
+  assert(swCode.includes("auth.js?v=59.0"), "sw.js debe cachear auth.js?v=59.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=6.0"), "index.html debe usar style.min.css?v=6.0");
-  assert(htmlCode.includes("script.min.js?v=7.0"), "index.html debe usar script.min.js?v=7.0");
-  assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.min.css?v=6.0"), "terminos.html debe usar style.min.css?v=6.0");
-  assert(privacidadCode.includes("style.min.css?v=6.0"), "privacidad.html debe usar style.min.css?v=6.0");
+  assert(htmlCode.includes("style.min.css?v=7.0"), "index.html debe usar style.min.css?v=7.0");
+  assert(htmlCode.includes("script.min.js?v=8.0"), "index.html debe usar script.min.js?v=8.0");
+  assert(htmlCode.includes("auth.js?v=59.0"), "index.html debe usar auth.js?v=59.0");
+  assert(terminosCode.includes("style.min.css?v=7.0"), "terminos.html debe usar style.min.css?v=7.0");
+  assert(privacidadCode.includes("style.min.css?v=7.0"), "privacidad.html debe usar style.min.css?v=7.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=179', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=180', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -696,6 +696,60 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
+test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
+  assert(htmlCode.includes('id="mis-pedidos-container"') && htmlCode.includes('id="repeat-order-modal"'), "index.html debe incluir mis-pedidos-container y repeat-order-modal");
+  assert(scriptCode.includes("accion: 'getMisPedidos'"), "Debe consultar getMisPedidos solo al abrir Mis pedidos");
+  assert(scriptCode.includes("Todavía no hiciste pedidos"), "Debe mostrar mensaje cuando no hay pedidos");
+  assert(scriptCode.includes("Tu sesión venció. Volvé a iniciar sesión para ver tus pedidos."), "Debe manejar sesión vencida");
+  assert(authCode.includes("window.cargarMisPedidosUI()"), "auth.js debe disparar cargarMisPedidosUI al abrir el panel");
+
+  // Extraer y probar procesarRepeticionPedido en VM
+  const cart = { banana: { id: 'banana', name: 'Banana', qty: 1, price: 3000, unit: 'kg' } };
+  const fns = [
+    scriptCode.match(/function normalizarTextoCatalogo\(txt\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function esUnidadAlPeso\(item\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function esProductoPorKg\(item\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function formatearCantidadConUnidad\(qty, item\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function calcularMaximoDisponible\(prod\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function productoSinStock\(prod\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function buscarProductoHoyParaRepetir\(it, catalogoHoy\)\s*\{[\s\S]*?\n\}/)[0],
+    scriptCode.match(/function procesarRepeticionPedido\(items, modo = 'sumar', catalogoOverride = null\)\s*\{[\s\S]*?\n\}/)[0],
+  ];
+  const ctx = vm.createContext({
+    cart, Number, String, Math, Object, Array,
+    guardarCarritoPersistente: () => {},
+    updateSummary: () => {},
+    obtenerTodosLosProductos: () => [],
+  });
+  vm.runInContext(fns.join('\n'), ctx);
+
+  const hoy = [
+    { id: 'banana', rawId: 'b1', codigo_ean: 'EAN-B', name: 'Banana', unit: 'kg', step: 0.5, min: 0.5, price: 3500, disponible: 10, sin_stock: false },
+    { id: 'kiwi', rawId: 'k1', codigo_ean: 'EAN-K', name: 'Kiwi', unit: 'kg', step: 0.5, min: 0.5, price: 6000, disponible: 1.7, sin_stock: false },
+    { id: 'cereza', rawId: 'c1', codigo_ean: 'EAN-C', name: 'Cereza', unit: 'bandeja', step: 1, min: 1, price: 3500, disponible: 0, sin_stock: true },
+  ];
+
+  // Modo reemplazar: Banana todo en stock (precio hoy 3500), Kiwi ajustado (1.5 de 3), Cereza sin stock, Combo omitido
+  const rRep = vm.runInContext(`procesarRepeticionPedido([
+    { codigo_ean: 'EAN-B', nombre: 'Banana', cantidad: 1, unidad: 'kg', precio: 2000 },
+    { codigo_ean: 'EAN-K', nombre: 'Kiwi', cantidad: 3, unidad: 'kg', precio: 5000 },
+    { codigo_ean: 'EAN-C', nombre: 'Cereza', cantidad: 1, unidad: 'bandeja', precio: 3000 },
+    { es_combo: true, combo_id: 'cb1', nombre: 'Bolsón Frutas', cantidad: 1, precio: 20000 }
+  ], 'reemplazar', ${JSON.stringify(hoy)})`, ctx);
+  assert.strictEqual(rRep.agregados, 2);
+  assert.strictEqual(cart.banana.price, 3500, "Debe usar precio de hoy");
+  assert.strictEqual(cart.kiwi.qty, 1.5, "Kiwi debe ajustarse a 1.5 kg");
+  assert.strictEqual(cart.cereza, undefined, "Cereza sin stock no se agrega");
+  assert(rRep.avisos.some(a => a.includes("Cereza: sin stock")));
+  assert(rRep.avisos.some(a => a.includes("Kiwi: se agregó 1,5 kg de 3")));
+  assert(rRep.avisos.some(a => a.includes("combo ya no disponible")));
+
+  // Modo sumar: suma 0.5 kg de Banana al 1 kg ya en carrito -> 1.5 kg
+  const rSum = vm.runInContext(`procesarRepeticionPedido([{ codigo_ean: 'EAN-B', nombre: 'Banana', cantidad: 0.5, unidad: 'kg' }], 'sumar', ${JSON.stringify(hoy)})`, ctx);
+  assert.strictEqual(rSum.agregados, 1);
+  assert.strictEqual(cart.banana.qty, 1.5, "Sumar debe acumular sobre la cantidad existente");
+});
+
 test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mínimo, popstate y reload", () => {
   assert(htmlCode.includes('id="stock-adjust-modal"') && htmlCode.includes("Continuar con el pedido") && htmlCode.includes("Volver a la tienda"), "index.html debe tener #stock-adjust-modal con ambos botones");
   assert(scriptCode.includes("localStorage.getItem(CART_LOCAL_KEY)"), "El carrito debe restaurarse desde localStorage si sessionStorage está vacío");
@@ -739,7 +793,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática v178: catálogo 2 min, version.json sin caché, banner, 6h y guard checkout", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v179", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v180", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");

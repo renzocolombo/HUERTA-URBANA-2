@@ -1,10 +1,10 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=179', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=180', { scope: '/' });
 }
 
-const APP_VERSION = 'v179';
+const APP_VERSION = 'v180';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -2983,6 +2983,263 @@ function mostrarModalAjusteStock(resultado) {
 window.cerrarModalAjusteStock = function() {
     const modal = document.getElementById('stock-adjust-modal');
     if (modal) modal.style.display = 'none';
+};
+
+// ==================== MIS PEDIDOS Y REPETIR PEDIDO (v180) ====================
+window.misPedidosCache = null;
+let pedidoPendienteRepetir = null;
+
+function normalizarEstadoPedidoCliente(estRaw) {
+    const s = normalizarTextoCatalogo(estRaw || '');
+    if (!s || s.includes('pendiente') || s.includes('nuevo') || s.includes('confirmado') || s.includes('prepar')) {
+        return { label: 'Pendiente', cls: 'pendiente' };
+    }
+    if (s.includes('camino') || s.includes('enviad') || s.includes('reparto')) {
+        return { label: 'En camino', cls: 'en-camino' };
+    }
+    if (s.includes('entregad') || s.includes('completad')) {
+        return { label: 'Entregado', cls: 'entregado' };
+    }
+    if (s.includes('cancel') || s.includes('rechaz')) {
+        return { label: 'Cancelado', cls: 'cancelado' };
+    }
+    const raw = String(estRaw || '').trim();
+    return { label: raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Pendiente', cls: 'pendiente' };
+}
+
+function formatearFechaPedido(isoStr) {
+    try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr || '').slice(0, 10);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+    } catch (e) {
+        return String(isoStr || '').slice(0, 10);
+    }
+}
+
+function renderizarMisPedidos(pedidos) {
+    const cont = document.getElementById('mis-pedidos-container');
+    if (!cont) return;
+
+    if (!Array.isArray(pedidos) || pedidos.length === 0) {
+        cont.innerHTML = '<p class="history-empty">Todavía no hiciste pedidos</p>';
+        return;
+    }
+
+    cont.innerHTML = pedidos.slice(0, 20).map((ped, idx) => {
+        const est = normalizarEstadoPedidoCliente(ped.estado);
+        const fechaTxt = formatearFechaPedido(ped.fecha);
+        const totalTxt = `$${Math.round(Number(ped.total) || 0).toLocaleString('es-AR')}`;
+        const items = Array.isArray(ped.items) ? ped.items : [];
+        const tieneItems = items.length > 0;
+        const resumenTxt = String(ped.resumen_texto || '').trim();
+
+        let detalleHtml = '';
+        if (tieneItems) {
+            const listaHtml = items.map(it => {
+                const isCombo = Boolean(it.es_combo || it.combo_id);
+                const cantTxt = isCombo ? `${it.cantidad || 1} ` : `${formatearCantidadConUnidad(it.cantidad || 1, { unit: it.unidad || 'unidad', categoria: '' })} `;
+                return `<li>${cantTxt}${String(it.nombre || 'Producto')}</li>`;
+            }).join('');
+            detalleHtml = `<details class="pedido-hist-details"><summary>Ver productos (${items.length})</summary><ul>${listaHtml}</ul></details>`;
+        } else if (resumenTxt) {
+            detalleHtml = `<details class="pedido-hist-details"><summary>Ver detalle</summary><p class="pedido-hist-resumen">${resumenTxt}</p></details>`;
+        }
+
+        const btnRepetir = tieneItems
+            ? `<button type="button" class="btn-repetir-pedido" onclick="window.repetirPedido(${idx})">Repetir pedido</button>`
+            : '';
+
+        return `
+            <article class="pedido-hist-card">
+                <div class="pedido-hist-top">
+                    <strong class="pedido-hist-num">#${String(ped.numero_pedido || '')}</strong>
+                    <span class="pedido-hist-estado pedido-hist-estado--${est.cls}">${est.label}</span>
+                </div>
+                <div class="pedido-hist-meta">
+                    <span>${fechaTxt}</span>
+                    <strong>${totalTxt}</strong>
+                </div>
+                ${detalleHtml}
+                ${btnRepetir}
+            </article>
+        `;
+    }).join('');
+}
+
+window.cargarMisPedidosUI = async function(force = false) {
+    const cont = document.getElementById('mis-pedidos-container');
+    if (!cont) return;
+    if (!force && Array.isArray(window.misPedidosCache)) {
+        renderizarMisPedidos(window.misPedidosCache);
+        return;
+    }
+    cont.innerHTML = '<p class="history-empty">Cargando tus pedidos…</p>';
+
+    const esErrSes = (t) => /(sesi[oó]n|token|autentic|expirad|inv[aá]lid)/i.test(String(t || ''));
+    const mostrarPedirLogin = () => {
+        cont.innerHTML = `
+            <div class="mis-pedidos-error">
+                <p>Tu sesión venció. Volvé a iniciar sesión para ver tus pedidos.</p>
+                <button type="button" class="btn-repetir-pedido" onclick="if(window.solicitarLoginGoogle) window.solicitarLoginGoogle('Ingresá con Google para ver tus pedidos');">Iniciar sesión</button>
+            </div>`;
+    };
+
+    try {
+        let token = (typeof window.obtenerIdTokenWeb === 'function') ? await window.obtenerIdTokenWeb(false) : '';
+        if (!token) {
+            mostrarPedirLogin();
+            return;
+        }
+        const pedir = async (tok) => {
+            const resp = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ accion: 'getMisPedidos', id_token: tok })
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return await resp.json();
+        };
+
+        let data = await pedir(token);
+        if ((!data || !data.ok) && esErrSes(data?.error) && typeof window.obtenerIdTokenWeb === 'function') {
+            const tok2 = await window.obtenerIdTokenWeb(true);
+            if (tok2) data = await pedir(tok2);
+        }
+        if (!data || !data.ok) {
+            if (esErrSes(data?.error)) {
+                mostrarPedirLogin();
+                return;
+            }
+            throw new Error((data && data.error) || 'No pudimos cargar tus pedidos');
+        }
+        window.misPedidosCache = Array.isArray(data.pedidos) ? data.pedidos : [];
+        renderizarMisPedidos(window.misPedidosCache);
+    } catch (e) {
+        cont.innerHTML = `
+            <div class="mis-pedidos-error">
+                <p>No pudimos cargar tus pedidos en este momento.</p>
+                <button type="button" class="btn-repetir-pedido" onclick="window.cargarMisPedidosUI(true)">Reintentar</button>
+            </div>`;
+    }
+};
+
+function buscarProductoHoyParaRepetir(it, catalogoHoy) {
+    const ean = String(it.codigo_ean || '').trim();
+    const idIt = String(it.id || '').trim();
+    const nomNorm = normalizarTextoCatalogo(it.nombre || '');
+    if (ean) {
+        const porEan = catalogoHoy.find(p => String(p.codigo_ean || '').trim() === ean);
+        if (porEan) return porEan;
+    }
+    if (idIt) {
+        const porId = catalogoHoy.find(p => String(p.rawId || '').trim() === idIt || p.id === idIt);
+        if (porId) return porId;
+    }
+    if (nomNorm) {
+        return catalogoHoy.find(p => normalizarTextoCatalogo(p.rawName || p.name || '') === nomNorm) || null;
+    }
+    return null;
+}
+
+function procesarRepeticionPedido(items, modo = 'sumar', catalogoOverride = null) {
+    const catalogoHoy = Array.isArray(catalogoOverride) ? catalogoOverride : obtenerTodosLosProductos();
+    if (modo === 'reemplazar') {
+        Object.keys(cart).forEach(k => delete cart[k]);
+    }
+    const avisos = [];
+    let agregados = 0;
+
+    (Array.isArray(items) ? items : []).forEach((it) => {
+        const nomLabel = String(it?.nombre || 'Producto').trim();
+        if (it?.es_combo || it?.combo_id) {
+            avisos.push(`${nomLabel}: combo ya no disponible`);
+            return;
+        }
+        const prod = buscarProductoHoyParaRepetir(it, catalogoHoy);
+        if (!prod || !(Number(prod.price) > 0)) {
+            avisos.push(`${nomLabel}: no disponible`);
+            return;
+        }
+        if (productoSinStock(prod)) {
+            avisos.push(`${prod.name || nomLabel}: sin stock`);
+            return;
+        }
+
+        const esKg = esProductoPorKg(prod);
+        const step = Number(prod.step) || (esKg ? 0.5 : 1);
+        const minQ = Number(prod.min) || (esKg ? 0.5 : 1);
+        const pedidaRaw = Math.max(minQ, Number(it.cantidad) || minQ);
+        const pedida = esKg ? Math.max(minQ, Math.floor((pedidaRaw + 1e-9) / step) * step) : Math.max(minQ, Math.round(pedidaRaw));
+        const actual = cart[prod.id]?.qty || 0;
+        let deseada = modo === 'sumar' ? Math.round((actual + pedida) * 100) / 100 : pedida;
+        const maxDisp = calcularMaximoDisponible(prod);
+        let finalQty = deseada;
+        if (maxDisp !== null && finalQty > maxDisp + 1e-9) {
+            finalQty = maxDisp;
+        }
+        if (finalQty < minQ - 1e-9) {
+            avisos.push(`${prod.name || nomLabel}: sin stock`);
+            return;
+        }
+        const cantAgregada = modo === 'sumar' ? Math.round((finalQty - actual) * 100) / 100 : finalQty;
+        if (cantAgregada <= 0) {
+            avisos.push(`${prod.name || nomLabel}: ya tenés el máximo disponible`);
+            return;
+        }
+        if (cantAgregada + 1e-9 < pedida) {
+            avisos.push(`${prod.name || nomLabel}: se agregó ${formatearCantidadConUnidad(cantAgregada, prod)} de ${String(pedidaRaw).replace('.', ',')}`);
+        }
+        cart[prod.id] = { ...prod, qty: finalQty, type: 'custom' };
+        agregados++;
+    });
+
+    guardarCarritoPersistente();
+    if (typeof updateSummary === 'function') updateSummary();
+    return { agregados, avisos };
+}
+
+function ejecutarRepeticionConfirmada(items, modo) {
+    const res = procesarRepeticionPedido(items, modo);
+    const userPanel = document.getElementById('user-panel');
+    if (userPanel) userPanel.style.display = 'none';
+    if (res.agregados > 0 && typeof showCartModal === 'function') {
+        showCartModal();
+    }
+    if (typeof mostrarAviso === 'function') {
+        if (res.avisos.length > 0) {
+            mostrarAviso(res.avisos.join(' · '));
+        } else if (res.agregados > 0) {
+            mostrarAviso('Productos agregados al carrito con precios y stock de hoy');
+        }
+    }
+}
+
+window.repetirPedido = function(idx) {
+    const ped = Array.isArray(window.misPedidosCache) ? window.misPedidosCache[idx] : null;
+    if (!ped || !Array.isArray(ped.items) || ped.items.length === 0) return;
+
+    if (Object.keys(cart).length > 0) {
+        pedidoPendienteRepetir = ped.items;
+        const modal = document.getElementById('repeat-order-modal');
+        if (modal) {
+            modal.style.display = 'flex';
+            return;
+        }
+    }
+    ejecutarRepeticionConfirmada(ped.items, 'reemplazar');
+};
+
+window.resolverRepetirPedido = function(modo) {
+    const modal = document.getElementById('repeat-order-modal');
+    if (modal) modal.style.display = 'none';
+    const items = pedidoPendienteRepetir;
+    pedidoPendienteRepetir = null;
+    if (!items || modo === 'cancelar') return;
+    ejecutarRepeticionConfirmada(items, modo === 'reemplazar' ? 'reemplazar' : 'sumar');
 };
 
 window.volverATiendaDesdeAjusteStock = function() {

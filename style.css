@@ -9492,3 +9492,102 @@ select {
     justify-content: flex-end;
     flex-wrap: wrap;
 }
+
+/* Mis pedidos (v180) */
+.mis-pedidos-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 46vh;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.pedido-hist-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pedido-hist-top,
+.pedido-hist-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pedido-hist-num {
+    font-size: 0.88rem;
+    color: #0f172a;
+}
+
+.pedido-hist-meta {
+    font-size: 0.8rem;
+    color: #475569;
+}
+
+.pedido-hist-meta strong {
+    color: #14532d;
+    font-size: 0.88rem;
+}
+
+.pedido-hist-estado {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 99px;
+}
+
+.pedido-hist-estado--pendiente { background: #fef3c7; color: #92400e; }
+.pedido-hist-estado--en-camino { background: #dbeafe; color: #1e40af; }
+.pedido-hist-estado--entregado { background: #dcfce7; color: #166534; }
+.pedido-hist-estado--cancelado { background: #fee2e2; color: #991b1b; }
+
+.pedido-hist-details summary {
+    cursor: pointer;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #1b8a3e;
+}
+
+.pedido-hist-details ul {
+    margin: 5px 0 0;
+    padding-left: 16px;
+    font-size: 0.76rem;
+    color: #334155;
+    line-height: 1.35;
+}
+
+.pedido-hist-resumen {
+    margin: 4px 0 0;
+    font-size: 0.75rem;
+    color: #475569;
+}
+
+.btn-repetir-pedido {
+    margin-top: 2px;
+    width: 100%;
+    height: 36px;
+    border: none;
+    border-radius: 9px;
+    background: #1b8a3e;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-repetir-pedido:hover {
+    background: #146c30;
+}
+
+.mis-pedidos-error p {
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    color: #64748b;
+}
