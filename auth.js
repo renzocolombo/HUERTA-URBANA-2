@@ -267,6 +267,9 @@ onAuthStateChanged(auth, async (user) => {
                 window.userReferralCode = '';
                 window.userTopeCreditoPct = 70;
                 window.userMiCuenta = null;
+        window.misPedidosCache = null;
+        const misPedidosEl = document.getElementById('mis-pedidos-container');
+        if (misPedidosEl) misPedidosEl.innerHTML = '<p class="history-empty">Iniciá sesión para ver tus pedidos.</p>';
             }
 
             // Pre-cargar nombre y email en el formulario
@@ -389,6 +392,9 @@ onAuthStateChanged(auth, async (user) => {
         window.userReferralCode = '';
         window.userTopeCreditoPct = 70;
         window.userMiCuenta = null;
+        window.misPedidosCache = null;
+        const misPedidosEl = document.getElementById('mis-pedidos-container');
+        if (misPedidosEl) misPedidosEl.innerHTML = '<p class="history-empty">Iniciá sesión para ver tus pedidos.</p>';
         const panelRefCode = document.getElementById('panel-referral-code');
         if (panelRefCode) panelRefCode.innerText = '-';
         const creditBtn = document.getElementById('btn-aplicar-credito');
@@ -444,6 +450,9 @@ loginBottomSheet.addEventListener('click', (e) => {
 // Panel Behavior
 userProfile.addEventListener('click', () => {
     userPanel.style.display = 'flex';
+    if (auth.currentUser && typeof window.cargarMisPedidosUI === 'function') {
+        window.cargarMisPedidosUI();
+    }
 });
 
 closePanelBtn.addEventListener('click', closeUserPanel);

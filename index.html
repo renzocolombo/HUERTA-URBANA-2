@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=6.0">
+    <link rel="stylesheet" href="style.min.css?v=7.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -1085,9 +1085,11 @@
                     <h5><ion-icon name="gift-outline"></ion-icon> Tu código de referido</h5>
                     <p id="panel-referral-code" style="font-weight:700;letter-spacing:1px;">-</p>
                 </div>
-                <div class="panel-section">
-                    <h5><ion-icon name="receipt-outline"></ion-icon> Historial de pedidos</h5>
-                    <p class="history-empty">Aún no registrás pedidos en la App.</p>
+                <div class="panel-section panel-section--pedidos">
+                    <h5><ion-icon name="receipt-outline"></ion-icon> Mis pedidos</h5>
+                    <div id="mis-pedidos-container" class="mis-pedidos-container">
+                        <p class="history-empty">Iniciá sesión para ver tus pedidos.</p>
+                    </div>
                 </div>
             </div>
             <div class="user-panel-footer">
@@ -1226,8 +1228,21 @@
         </div>
     </div>
 
-    <script src="script.min.js?v=7.0"></script>
-    <script type="module" src="auth.js?v=58.0"></script>
+    <!-- Modal Confirmación Repetir Pedido (v180) -->
+    <div id="repeat-order-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="repeat-order-title">
+        <div class="stock-adjust-card">
+            <h3 id="repeat-order-title">Ya tenés productos en tu carrito</h3>
+            <p class="stock-adjust-sub">¿Querés sumar los productos de este pedido a tu carrito actual o reemplazarlo?</p>
+            <div class="stock-adjust-actions">
+                <button type="button" class="btn-modal-cancel" onclick="window.resolverRepetirPedido('cancelar')">Cancelar</button>
+                <button type="button" class="btn-modal-cancel" onclick="window.resolverRepetirPedido('reemplazar')">Reemplazar carrito</button>
+                <button type="button" class="btn-modal-confirm" onclick="window.resolverRepetirPedido('sumar')">Sumar al actual</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.min.js?v=8.0"></script>
+    <script type="module" src="auth.js?v=59.0"></script>
 </body>
 
 </html>
