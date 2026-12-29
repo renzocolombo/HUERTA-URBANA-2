@@ -1,10 +1,10 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=178', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=179', { scope: '/' });
 }
 
-const APP_VERSION = 'v178';
+const APP_VERSION = 'v179';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -526,9 +526,13 @@ let floatingCartMinimized = false;
 let catalogSearchTerm = '';
 let cart = {};
 try {
-    const savedCart = sessionStorage.getItem('huerta_cart');
+    const savedCart = sessionStorage.getItem('huerta_cart') || localStorage.getItem(CART_LOCAL_KEY);
     if (savedCart) {
-        cart = JSON.parse(savedCart);
+        const parsed = JSON.parse(savedCart);
+        if (parsed && typeof parsed === 'object') {
+            cart = parsed;
+            sessionStorage.setItem('huerta_cart', savedCart);
+        }
     }
 } catch (e) {
     cart = {};
@@ -2877,8 +2881,124 @@ function setCheckoutOpen(activar) {
     }
 }
 
-function mostrarPantallaCheckout() {
+function aplicarFaltantesEnCarrito(faltantes) {
+    const lista = Array.isArray(faltantes) ? faltantes : [];
+    const lineas = [];
+    const quitados = [];
+    const ajustados = [];
+
+    lista.forEach((f) => {
+        if (!f) return;
+        const nomNorm = normalizarTextoCatalogo(f.producto || f.nombre || '');
+        const eanF = String(f.codigo_ean || f.ean || '').trim();
+        const idF = String(f.id || '').trim();
+
+        const key = Object.keys(cart).find((k) => {
+            const it = cart[k];
+            if (!it) return false;
+            if (idF && (k === idF || String(it.rawId || '') === idF || String(it.combo_id || '') === idF)) return true;
+            if (eanF && String(it.codigo_ean || '') === eanF) return true;
+            const n1 = normalizarTextoCatalogo(it.name || '');
+            const n2 = normalizarTextoCatalogo(it.rawName || '');
+            return nomNorm && (n1 === nomNorm || n2 === nomNorm);
+        });
+        if (!key || !cart[key]) return;
+
+        const item = cart[key];
+        const dispRaw = (f.disponible !== undefined && f.disponible !== null && !isNaN(Number(f.disponible)))
+            ? Math.max(0, Number(f.disponible))
+            : 0;
+        const esKg = esProductoPorKg(item);
+        const maxAdj = esKg ? (Math.floor((dispRaw + 1e-9) * 2) / 2) : Math.floor(dispRaw + 1e-9);
+        const minQty = item.min || (esKg ? 0.5 : 1);
+
+        if (maxAdj <= 0 || maxAdj < minQty - 1e-9) {
+            lineas.push({ tipo: 'quitado', texto: `Sin stock: ${item.name} (se quitó)` });
+            quitados.push(item.name);
+            delete cart[key];
+        } else {
+            item.qty = maxAdj;
+            item.disponible = dispRaw;
+            const cantTxt = esUnidadAlPeso(item)
+                ? `${maxAdj} u.`
+                : formatearCantidadConUnidad(maxAdj, item);
+            lineas.push({ tipo: 'ajustado', texto: `${item.name}: quedan ${cantTxt} (se ajustó)` });
+            ajustados.push(item.name);
+        }
+    });
+
+    guardarCarritoPersistente();
+    if (typeof updateSummary === 'function') updateSummary();
+
+    const subtotalNuevo = Object.values(cart).reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.qty) || 0)), 0);
+    const { totalFinal } = calcularTotalesCarrito(subtotalNuevo);
+    const carritoVacio = Object.keys(cart).length === 0;
+    const bajoMinimo = !carritoVacio && subtotalNuevo < MIN_PURCHASE;
+    const faltaMinimo = bajoMinimo ? Math.ceil(MIN_PURCHASE - subtotalNuevo) : 0;
+
+    return { lineas, quitados, ajustados, subtotalNuevo, totalNuevo: totalFinal, bajoMinimo, faltaMinimo, carritoVacio };
+}
+
+function mostrarModalAjusteStock(resultado) {
+    const modal = document.getElementById('stock-adjust-modal');
+    if (!modal) {
+        const msgFallback = (resultado?.lineas || []).map(l => l.texto).join('\n') || 'Algunos productos cambiaron su disponibilidad.';
+        alert(msgFallback);
+        return;
+    }
+    const listEl = document.getElementById('stock-adjust-list');
+    const summaryEl = document.getElementById('stock-adjust-summary');
+    const minWarnEl = document.getElementById('stock-adjust-min-warning');
+    const btnContinuar = document.getElementById('stock-adjust-continue-btn');
+
+    if (listEl) {
+        listEl.innerHTML = (resultado.lineas || []).map(l =>
+            `<li class="stock-adjust-item stock-adjust-item--${l.tipo}">${l.texto}</li>`
+        ).join('');
+    }
+    if (summaryEl) {
+        if (resultado.carritoVacio) {
+            summaryEl.textContent = 'Tu carrito quedó vacío.';
+        } else {
+            const lbl = carritoTienePorKg(cart) ? 'Nuevo total estimado' : 'Nuevo total';
+            summaryEl.textContent = `${lbl}: $${Math.round(resultado.totalNuevo).toLocaleString('es-AR')}`;
+        }
+    }
+    if (minWarnEl) {
+        if (resultado.bajoMinimo) {
+            minWarnEl.textContent = `Con el ajuste tu pedido quedó por debajo del mínimo ($${MIN_PURCHASE.toLocaleString('es-AR')}). Te faltan $${resultado.faltaMinimo.toLocaleString('es-AR')}. Volvé a la tienda para sumar algo más.`;
+            minWarnEl.style.display = 'block';
+        } else {
+            minWarnEl.style.display = 'none';
+        }
+    }
+    if (btnContinuar) {
+        const bloquear = resultado.carritoVacio || resultado.bajoMinimo;
+        btnContinuar.disabled = bloquear;
+        btnContinuar.style.display = bloquear ? 'none' : 'inline-flex';
+    }
+    modal.style.display = 'flex';
+}
+
+window.cerrarModalAjusteStock = function() {
+    const modal = document.getElementById('stock-adjust-modal');
+    if (modal) modal.style.display = 'none';
+};
+
+window.volverATiendaDesdeAjusteStock = function() {
+    window.cerrarModalAjusteStock();
+    volverAlCatalogo();
+};
+
+function mostrarPantallaCheckout(skipPush = false) {
     activeView = 'checkout';
+    if (!skipPush && typeof history !== 'undefined' && typeof history.pushState === 'function') {
+        try {
+            if (!history.state || history.state.huertaView !== 'checkout') {
+                history.pushState({ huertaView: 'checkout' }, '');
+            }
+        } catch (eHist) {}
+    }
     if (typeof window !== 'undefined' && typeof window.obtenerIdTokenWeb === 'function' && window.userUID) {
         try { window.obtenerIdTokenWeb(false).catch(() => {}); } catch (eWarm) {}
     }
@@ -2892,6 +3012,19 @@ function mostrarPantallaCheckout() {
         checkoutView.style.display = 'block';
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('popstate', () => {
+        if (document.body && document.body.classList && document.body.classList.contains('is-checkout-open')) {
+            // Volver al catálogo conservando el carrito y los datos del formulario
+            if (activeFamily && activeFamily !== 'Todas') {
+                mostrarVistaCategoria(activeFamily, false);
+            } else {
+                volverAInicio();
+            }
+        }
+    });
 }
 
 function volverAlCatalogo() {
@@ -4405,13 +4538,8 @@ async function processOrder(form) {
 
         if (!resData || !resData.ok) {
             if (Array.isArray(resData?.faltantes) && resData.faltantes.length > 0) {
-                const detalleFalt = resData.faltantes.map(f => `- ${f.producto}: pediste ${f.pedido}, disponible ${f.disponible}`).join('\n');
-                const msgFalt = `Nos quedamos sin stock suficiente para:\n${detalleFalt}`;
-                if (typeof mostrarAviso === 'function') {
-                    mostrarAviso(msgFalt.replace(/\n/g, ' '));
-                } else {
-                    alert(msgFalt);
-                }
+                const resAdj = aplicarFaltantesEnCarrito(resData.faltantes);
+                mostrarModalAjusteStock(resAdj);
                 silenciarAvisoReconciliacion = true;
                 try { await cargarPrecios(true, true); } finally { silenciarAvisoReconciliacion = false; }
                 return;
