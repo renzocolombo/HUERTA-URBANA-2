@@ -386,20 +386,20 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v178 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v178"), "sw.js debe tener cache v178");
-  assert(swCode.includes("style.min.css?v=5.0"), "sw.js debe cachear style.min.css?v=5.0");
-  assert(swCode.includes("script.min.js?v=6.0"), "sw.js debe cachear script.min.js?v=6.0");
+test("sw.js tiene versión huerta-urbana-static-v179 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v179"), "sw.js debe tener cache v179");
+  assert(swCode.includes("style.min.css?v=6.0"), "sw.js debe cachear style.min.css?v=6.0");
+  assert(swCode.includes("script.min.js?v=7.0"), "sw.js debe cachear script.min.js?v=7.0");
   assert(swCode.includes("auth.js?v=58.0"), "sw.js debe cachear auth.js?v=58.0");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=5.0"), "index.html debe usar style.min.css?v=5.0");
-  assert(htmlCode.includes("script.min.js?v=6.0"), "index.html debe usar script.min.js?v=6.0");
+  assert(htmlCode.includes("style.min.css?v=6.0"), "index.html debe usar style.min.css?v=6.0");
+  assert(htmlCode.includes("script.min.js?v=7.0"), "index.html debe usar script.min.js?v=7.0");
   assert(htmlCode.includes("auth.js?v=58.0"), "index.html debe usar auth.js?v=58.0");
-  assert(terminosCode.includes("style.min.css?v=5.0"), "terminos.html debe usar style.min.css?v=5.0");
-  assert(privacidadCode.includes("style.min.css?v=5.0"), "privacidad.html debe usar style.min.css?v=5.0");
+  assert(terminosCode.includes("style.min.css?v=6.0"), "terminos.html debe usar style.min.css?v=6.0");
+  assert(privacidadCode.includes("style.min.css?v=6.0"), "privacidad.html debe usar style.min.css?v=6.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +450,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=178', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=179', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -696,9 +696,50 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
+test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mínimo, popstate y reload", () => {
+  assert(htmlCode.includes('id="stock-adjust-modal"') && htmlCode.includes("Continuar con el pedido") && htmlCode.includes("Volver a la tienda"), "index.html debe tener #stock-adjust-modal con ambos botones");
+  assert(scriptCode.includes("localStorage.getItem(CART_LOCAL_KEY)"), "El carrito debe restaurarse desde localStorage si sessionStorage está vacío");
+  assert(scriptCode.includes("history.pushState({ huertaView: 'checkout' }") && scriptCode.includes("addEventListener('popstate'"), "Botón atrás debe volver al catálogo sin vaciar carrito");
+
+  // Simular aplicarFaltantesEnCarrito en VM
+  const fnMatch = scriptCode.match(/function aplicarFaltantesEnCarrito\(faltantes\)\s*\{[\s\S]*?\n\}/);
+  const normMatch = scriptCode.match(/function normalizarTextoCatalogo\(txt\)\s*\{[\s\S]*?\n\}/);
+  const esUnidMatch = scriptCode.match(/function esUnidadAlPeso\(item\)\s*\{[\s\S]*?\n\}/);
+  const esKgMatch = scriptCode.match(/function esProductoPorKg\(item\)\s*\{[\s\S]*?\n\}/);
+  const fmtMatch = scriptCode.match(/function formatearCantidadConUnidad\(qty, item\)\s*\{[\s\S]*?\n\}/);
+  assert(fnMatch, "Debe existir aplicarFaltantesEnCarrito");
+
+  const cart = {
+    cereza: { id: 'cereza', name: 'Cereza', unit: 'bandeja', min: 1, price: 3500, qty: 1 },
+    kiwi: { id: 'kiwi', name: 'Kiwi', unit: 'kg', min: 0.5, price: 6000, qty: 3 },
+    aceite: { id: 'aceite', name: 'Aceite', unit: 'unidad', min: 1, price: 20000, qty: 1 },
+  };
+  const ctx = vm.createContext({
+    cart, MIN_PURCHASE: 30000, Number, String, Math, Object, Array,
+    guardarCarritoPersistente: () => {},
+    updateSummary: () => {},
+    calcularTotalesCarrito: (base) => ({ totalFinal: base }),
+  });
+  vm.runInContext([normMatch[0], esUnidMatch[0], esKgMatch[0], fmtMatch[0], fnMatch[0]].join('\n'), ctx);
+
+  // Caso 1: quitar 1 (Cereza) + ajustar 1 (Kiwi 3 -> 1.5 kg) -> queda bajo mínimo ($29.000 < $30.000)
+  const r = vm.runInContext(`aplicarFaltantesEnCarrito([
+    { producto: 'Cereza', pedido: 1, disponible: 0 },
+    { producto: 'Kiwi', pedido: 3, disponible: 1.7 }
+  ])`, ctx);
+  assert.strictEqual(cart.cereza, undefined, "Cereza debe quitarse");
+  assert.strictEqual(cart.kiwi.qty, 1.5, "Kiwi debe ajustarse a 1.5 kg");
+  assert.strictEqual(cart.aceite.qty, 1, "Aceite no afectado debe conservarse");
+  assert.strictEqual(r.lineas[0].texto, "Sin stock: Cereza (se quitó)");
+  assert.strictEqual(r.lineas[1].texto, "Kiwi: quedan 1,5 kg (se ajustó)");
+  assert.strictEqual(r.subtotalNuevo, 29000);
+  assert.strictEqual(r.bajoMinimo, true, "Debe detectar que quedó por debajo del mínimo");
+  assert.strictEqual(r.faltaMinimo, 1000);
+});
+
 test("Actualización automática v178: catálogo 2 min, version.json sin caché, banner, 6h y guard checkout", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v178", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v179", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");

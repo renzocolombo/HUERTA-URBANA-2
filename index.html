@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=5.0">
+    <link rel="stylesheet" href="style.min.css?v=6.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -1211,7 +1211,22 @@
         </div>
     </div>
 
-    <script src="script.min.js?v=6.0"></script>
+    <!-- Modal Ajuste de Stock en Checkout (v179) -->
+    <div id="stock-adjust-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="stock-adjust-title">
+        <div class="stock-adjust-card">
+            <h3 id="stock-adjust-title">Actualizamos tu pedido por stock</h3>
+            <p class="stock-adjust-sub">Tu carrito y tus datos de entrega siguen guardados:</p>
+            <ul id="stock-adjust-list" class="stock-adjust-list"></ul>
+            <p id="stock-adjust-summary" class="stock-adjust-summary"></p>
+            <p id="stock-adjust-min-warning" class="stock-adjust-min-warning" style="display: none;"></p>
+            <div class="stock-adjust-actions">
+                <button type="button" id="stock-adjust-back-btn" class="btn-modal-cancel" onclick="volverATiendaDesdeAjusteStock()">Volver a la tienda</button>
+                <button type="button" id="stock-adjust-continue-btn" class="btn-modal-confirm" onclick="cerrarModalAjusteStock()">Continuar con el pedido</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.min.js?v=7.0"></script>
     <script type="module" src="auth.js?v=58.0"></script>
 </body>
 
