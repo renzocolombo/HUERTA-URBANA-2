@@ -386,20 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v181 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v181"), "sw.js debe tener cache v181");
-  assert(swCode.includes("style.min.css?v=8.0"), "sw.js debe cachear style.min.css?v=8.0");
-  assert(swCode.includes("script.min.js?v=9.0"), "sw.js debe cachear script.min.js?v=9.0");
-  assert(swCode.includes("auth.js?v=59.0"), "sw.js debe cachear auth.js?v=59.0");
+test("sw.js tiene versión huerta-urbana-static-v182 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v182"), "sw.js debe tener cache v182");
+  assert(swCode.includes("style.min.css?v=9.0"), "sw.js debe cachear style.min.css?v=9.0");
+  assert(swCode.includes("script.min.js?v=10.0"), "sw.js debe cachear script.min.js?v=10.0");
+  assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
+  assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=8.0"), "index.html debe usar style.min.css?v=8.0");
-  assert(htmlCode.includes("script.min.js?v=9.0"), "index.html debe usar script.min.js?v=9.0");
-  assert(htmlCode.includes("auth.js?v=59.0"), "index.html debe usar auth.js?v=59.0");
-  assert(terminosCode.includes("style.min.css?v=8.0"), "terminos.html debe usar style.min.css?v=8.0");
-  assert(privacidadCode.includes("style.min.css?v=8.0"), "privacidad.html debe usar style.min.css?v=8.0");
+  assert(htmlCode.includes("style.min.css?v=9.0"), "index.html debe usar style.min.css?v=9.0");
+  assert(htmlCode.includes("script.min.js?v=10.0"), "index.html debe usar script.min.js?v=10.0");
+  assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
+  assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
+  assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
+  assert(terminosCode.includes("style.min.css?v=9.0"), "terminos.html debe usar style.min.css?v=9.0");
+  assert(privacidadCode.includes("style.min.css?v=9.0"), "privacidad.html debe usar style.min.css?v=9.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -450,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=181', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=182', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -559,11 +562,11 @@ test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
   assert(Array.isArray(vercelJson.headers) && vercelJson.headers.length >= 2, "vercel.json debe configurar headers de caché");
 });
 
-test("Nueva piel Market: caché localStorage, esqueletos, fotos =w400/=w1200, columnas y breakpoint 1280px", () => {
+test("Nueva piel Market: caché localStorage, esqueletos, fotos =w300/=w1200, columnas y breakpoint 1280px", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(scriptCode.includes("p.foto || p.foto_url"), "Debe leer tanto foto como foto_url");
   assert(scriptCode.includes('referrerpolicy="no-referrer"'), "Las imágenes deben usar referrerpolicy=no-referrer");
-  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w400/=w1200");
+  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w300/=w1200");
   assert(scriptCode.includes('loading="lazy"') && scriptCode.includes('decoding="async"'), "Imágenes deben usar lazy y async");
   assert(scriptCode.includes("precargarPrimerasFotos"), "Debe precargar las primeras 6 fotos");
   assert(scriptCode.includes("huerta_catalogo_cache_v1"), "Debe usar caché en localStorage");
@@ -696,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v181 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v182 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=9.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=10.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -801,7 +804,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática v178: catálogo 2 min, version.json sin caché, banner, 6h y guard checkout", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v181", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v182", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
@@ -1332,7 +1335,7 @@ test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/
   assert(ecCard.includes('market-card-sub') && ecCard.includes('Dulce y cremosa') && ecCard.includes(' · '), "Debe mostrar descripción corta junto a la categoría en una línea");
 
   const dash = vm.runInContext('buscarProductoCatalogo("banana-dashboard")', ctx);
-  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w400', "URL de dashboard debe tener prioridad sobre foto_slug");
+  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w300', "URL de dashboard debe tener prioridad sobre foto_slug");
 
   const peraCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("pera-williams"))', ctx);
   assert(!peraCard.includes('· Frutas') && peraCard.includes('market-card-sub'), "Si no hay descripción, solo muestra la categoría sin separador");

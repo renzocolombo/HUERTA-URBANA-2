@@ -9216,11 +9216,11 @@ select {
 
 @media (max-width: 768px) {
     .market-banners-section {
-        min-height: 194px;
+        min-height: 217px;
     }
 
     .market-banners-carousel {
-        min-height: 170px;
+        min-height: 193px;
     }
 
     .home-categories-section {
@@ -9232,7 +9232,11 @@ select {
     }
 
     #home-offers-section {
-        min-height: 310px;
+        min-height: 354px;
+    }
+
+    #home-offers-grid {
+        min-height: 315px;
     }
 }
 

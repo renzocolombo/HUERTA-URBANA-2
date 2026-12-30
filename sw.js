@@ -1,20 +1,12 @@
-const CACHE_NAME = 'huerta-urbana-static-v181';
+const CACHE_NAME = 'huerta-urbana-static-v182';
 const ASSETS = [
   './',
-  './style.min.css?v=8.0',
+  './style.min.css?v=9.0',
   './entregaCalendario.js?v=1.0',
-  './script.min.js?v=9.0',
-  './auth.js?v=59.0',
+  './script.min.js?v=10.0',
   './img/favicon.png',
-  './img/banners/banner-1-600.webp',
-  './img/banners/banner-1-1200.webp',
-  './img/categorias/frutas.webp',
-  './img/categorias/verduras.webp',
-  './img/categorias/huevos.webp',
-  './img/categorias/market.webp',
   './manifest.json',
-  './img/icon-maskable-192.png',
-  './img/icon-maskable-512.png'
+  './img/icon-maskable-192.png'
 ];
 
 self.addEventListener('install', (e) => {
