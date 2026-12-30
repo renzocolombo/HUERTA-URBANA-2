@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=10.0">
+    <link rel="stylesheet" href="style.min.css?v=11.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -378,8 +378,8 @@
                     </div>
 
                     <div class="floating-cart-footer">
-                        <div class="floating-cart-shipping-row">
-                            <span>Envío</span>
+                        <div class="floating-cart-shipping-row" id="floating-cart-shipping-row">
+                            <span id="floating-cart-shipping-label">Envío a domicilio</span>
                             <span id="floating-cart-shipping-val">$3.500</span>
                         </div>
                         <div class="floating-cart-total-row">
@@ -449,8 +449,8 @@
                                     <span>Subtotal</span>
                                     <span id="checkout-v2-subtotal-val">$0</span>
                                 </div>
-                                <div class="checkout-v2-breakdown-row">
-                                    <span>Envío</span>
+                                <div class="checkout-v2-breakdown-row" id="checkout-v2-shipping-row">
+                                    <span id="checkout-v2-shipping-label">Envío a domicilio</span>
                                     <span id="checkout-v2-shipping-val">$3.500</span>
                                 </div>
                             </div>
@@ -772,7 +772,7 @@
             <div class="success-details-card">
                 <div class="success-detail-row">
                     <span class="success-detail-label">Resumen:</span>
-                    <span class="success-detail-val"><span id="success-order-qty">0 productos</span> · <strong class="success-total-val" id="success-order-total">$0</strong></span>
+                    <span class="success-detail-val"><span id="success-order-qty">0 productos</span> · <strong class="success-total-val" id="success-order-total">$0</strong><span id="success-order-shipping-badge" class="shipping-free-green" style="display: none; margin-left: 6px; font-weight: 700;">· Envío bonificado</span></span>
                 </div>
                 <div class="success-detail-row">
                     <span class="success-detail-label">Forma de pago:</span>
@@ -858,8 +858,8 @@
                         <span>Subtotal</span>
                         <strong id="cart-modal-subtotal-val">$0</strong>
                     </div>
-                    <div class="cart-full-row">
-                        <span>Envío</span>
+                    <div class="cart-full-row" id="cart-modal-shipping-row">
+                        <span id="cart-modal-shipping-label">Envío a domicilio</span>
                         <strong id="cart-modal-shipping-val">$3.500</strong>
                     </div>
                     <div class="cart-full-row cart-full-row--total">
@@ -1235,7 +1235,7 @@
         </div>
     </div>
 
-    <script defer src="script.min.js?v=11.0"></script>
+    <script defer src="script.min.js?v=12.0"></script>
 </body>
 
 </html>
