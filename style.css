@@ -9771,3 +9771,130 @@ select {
         display: none !important;
     }
 }
+
+/* v187: Rediseño del cuerpo de la home SOLO EN CELULAR (<= 768 px) */
+.mobile-only-home-section {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .home-how-section,
+    #home-delivery-strip,
+    .home-custom-order-section {
+        display: none !important;
+    }
+
+    .mobile-only-home-section {
+        display: block;
+        border-radius: 16px;
+        padding: 16px 12px;
+        margin: 14px 0 0;
+    }
+
+    .mobile-only-home-section.is-empty {
+        display: none !important;
+    }
+
+    .mobile-home-sec--white {
+        background: #ffffff;
+    }
+
+    .mobile-home-sec--green {
+        background: #eef7ec;
+        border: 1px solid #d5e8d1;
+    }
+
+    .mobile-home-sec--coral {
+        background: #fff1eb;
+        border: 1px solid #fed7c3;
+    }
+
+    .how-mobile-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+        margin-top: 8px;
+    }
+
+    .how-mobile-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+    }
+
+    .how-mobile-item strong {
+        font-size: 0.8rem;
+        line-height: 1.25;
+        color: #14532d;
+        font-weight: 700;
+    }
+
+    .how-mobile-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        font-size: 1.45rem;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .how-mobile-icon--green { background: #2d5a27; }
+    .how-mobile-icon--amber { background: #d97706; }
+    .how-mobile-icon--coral { background: #ea580c; }
+    .how-mobile-icon--lime  { background: #16a34a; }
+
+    .how-mobile-minima {
+        margin: 12px 0 0;
+        text-align: center;
+        font-size: 0.75rem;
+        color: #3f6212;
+        font-weight: 600;
+    }
+
+    .otra-marca-banner-inner {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .otra-marca-icon-circle {
+        width: 46px;
+        height: 46px;
+        border-radius: 999px;
+        background: #ea580c;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+
+    .otra-marca-banner-body h3 {
+        margin: 0 0 4px;
+        font-size: 1rem;
+        font-weight: 800;
+        color: #7c2d12;
+    }
+
+    .otra-marca-banner-body p {
+        margin: 0 0 10px;
+        font-size: 0.8rem;
+        line-height: 1.35;
+        color: #9a3412;
+    }
+
+    .otra-marca-wa-btn {
+        background: #16a34a !important;
+        color: #ffffff !important;
+        border-color: #16a34a !important;
+        min-height: 42px;
+        padding: 8px 16px;
+        font-size: 0.84rem;
+    }
+}

@@ -386,23 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v186 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v186"), "sw.js debe tener cache v186");
-  assert(swCode.includes("style.min.css?v=13.0"), "sw.js debe cachear style.min.css?v=13.0");
-  assert(swCode.includes("script.min.js?v=14.0"), "sw.js debe cachear script.min.js?v=14.0");
+test("sw.js tiene versión huerta-urbana-static-v187 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v187"), "sw.js debe tener cache v187");
+  assert(swCode.includes("style.min.css?v=14.0"), "sw.js debe cachear style.min.css?v=14.0");
+  assert(swCode.includes("script.min.js?v=15.0"), "sw.js debe cachear script.min.js?v=15.0");
   assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
   assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=13.0"), "index.html debe usar style.min.css?v=13.0");
-  assert(htmlCode.includes("script.min.js?v=14.0"), "index.html debe usar script.min.js?v=14.0");
+  assert(htmlCode.includes("style.min.css?v=14.0"), "index.html debe usar style.min.css?v=14.0");
+  assert(htmlCode.includes("script.min.js?v=15.0"), "index.html debe usar script.min.js?v=15.0");
   assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
   assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
   assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
-  assert(terminosCode.includes("style.min.css?v=13.0"), "terminos.html debe usar style.min.css?v=13.0");
-  assert(privacidadCode.includes("style.min.css?v=13.0"), "privacidad.html debe usar style.min.css?v=13.0");
+  assert(terminosCode.includes("style.min.css?v=14.0"), "terminos.html debe usar style.min.css?v=14.0");
+  assert(privacidadCode.includes("style.min.css?v=14.0"), "privacidad.html debe usar style.min.css?v=14.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -453,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=186', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=187', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -699,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v186 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v187 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=14.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=15.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -804,7 +804,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática silenciosa v183: sin cartel, recarga segura, guarda estado y anti-bucle", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v186", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v187", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
@@ -1599,6 +1599,48 @@ test("v185: chip neutro/verde, franja de envío, sin texto rojo en header, grill
     vm.runInContext("optimizarUrlFoto('https://lh3.googleusercontent.com/d/abc123=w250', 300)", ctx),
     "https://lh3.googleusercontent.com/d/abc123=w250-rw"
   );
+});
+
+test("v187: cuerpo home solo celular (Frutas de estación, Lo más vendido, Cómo funciona 2x2, Otra marca coral) sin romper escritorio", () => {
+  const styleCode = fs.readFileSync("style.css", "utf8");
+  assert(htmlCode.includes('id="home-frutas-estacion-section"') && htmlCode.includes("🍑 Frutas de estación"), "Debe existir fila Frutas de estación");
+  assert(htmlCode.includes('id="home-mas-vendidos-section"') && htmlCode.includes("🔥 Lo más vendido"), "Debe existir fila Lo más vendido");
+  assert(htmlCode.includes('id="home-how-mobile-section"') && htmlCode.includes('id="how-mobile-envio-gratis-label"') && htmlCode.includes('id="how-mobile-minima-label"'), "Debe existir Cómo funciona compacto 2x2 con montos dinámicos");
+  assert(htmlCode.includes('id="home-otra-marca-banner"') && htmlCode.includes("Recomendar producto") && htmlCode.includes("https://wa.me/5491178865740?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan%3A%20..."), "Debe existir banner Otra marca con link de WhatsApp");
+  assert(styleCode.includes(".mobile-only-home-section") && styleCode.includes("display: none;"), "Secciones móviles deben estar ocultas en escritorio");
+  assert(styleCode.includes(".home-custom-order-section") && styleCode.includes("display: none !important;"), "En celular se ocultan Próximamente y Armá tu lista");
+
+  // Desktop original intacto
+  assert(htmlCode.includes('class="home-how-section"') && htmlCode.includes('id="home-delivery-strip"') && htmlCode.includes('class="home-custom-order-section"'), "En escritorio la estructura original permanece intacta");
+
+  // Probar ordenamiento de Frutas de estación y Lo más vendido (con y sin vendidos_30d)
+  const blockMatch = scriptCode.match(/const MAS_VENDIDOS_FALLBACK_EANS =[\s\S]*?function renderHomeMobileSections\(/);
+  assert(blockMatch, "Deben existir helpers v187");
+  const ctx = vm.createContext({
+    Number, String, Array,
+    productoSinStock: (p) => Boolean(p.sin_stock),
+    obtenerTodosLosProductos: () => []
+  });
+  vm.runInContext(blockMatch[0].replace(/function renderHomeMobileSections\($/, ''), ctx);
+  const sample = [
+    { id: 'banana', categoria: 'frutas', codigo_ean: '2900000000018', price: 2000, disponible: 5, vendidos_30d: 0 },
+    { id: 'frutilla', categoria: 'frutas', codigo_ean: '111', price: 3000, disponible: 20, vendidos_30d: 0 },
+    { id: 'papa', categoria: 'verduras', codigo_ean: '2900000000643', price: 1500, disponible: 15, vendidos_30d: 0 },
+    { id: 'naranja-no', categoria: 'frutas', codigo_ean: '2900000000698', price: 1800, disponible: 0, sin_stock: true, vendidos_30d: 0 }
+  ];
+  const frutas = vm.runInContext(`obtenerFrutasDeEstacion(${JSON.stringify(sample)}, 10)`, ctx);
+  assert.strictEqual(frutas.length, 2);
+  assert.strictEqual(frutas[0].id, 'frutilla', "Frutas de estación ordena por disponible desc y excluye sin stock");
+
+  const masFallback = vm.runInContext(`obtenerLoMasVendido(${JSON.stringify(sample)}, 10)`, ctx);
+  assert.strictEqual(masFallback.map(x => x.id).join(','), 'banana,papa', "Sin vendidos_30d usa fallback fijo por EAN solo con stock");
+
+  const sampleVentas = [
+    { id: 'banana', categoria: 'frutas', codigo_ean: '2900000000018', price: 2000, disponible: 5, vendidos_30d: 12 },
+    { id: 'papa', categoria: 'verduras', codigo_ean: '2900000000643', price: 1500, disponible: 15, vendidos_30d: 40 }
+  ];
+  const masVentas = vm.runInContext(`obtenerLoMasVendido(${JSON.stringify(sampleVentas)}, 10)`, ctx);
+  assert.strictEqual(masVentas.map(x => x.id).join(','), 'papa,banana', "Con vendidos_30d ordena de mayor a menor");
 });
 
 console.log("\n==================================================================");
