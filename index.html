@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=13.0">
+    <link rel="stylesheet" href="style.min.css?v=14.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -240,6 +240,61 @@
                             <h2 id="home-offers-title"><ion-icon name="pricetag-outline"></ion-icon> Ofertas</h2>
                         </div>
                         <div id="home-offers-grid" class="home-offers-grid"></div>
+                    </section>
+
+                    <!-- Secciones exclusivas de celular (<= 768 px) v187 -->
+                    <section id="home-frutas-estacion-section" class="mobile-only-home-section mobile-home-sec--white" aria-label="Frutas de estación">
+                        <div class="section-title-row">
+                            <h2>🍑 Frutas de estación</h2>
+                            <button type="button" class="link-ver-todo" onclick="entrarSeccion('frutas')">Ver todo →</button>
+                        </div>
+                        <div id="home-frutas-estacion-grid" class="home-offers-grid"></div>
+                    </section>
+
+                    <section id="home-how-mobile-section" class="mobile-only-home-section mobile-home-sec--green" aria-label="Cómo funciona">
+                        <div class="section-title-row">
+                            <h2>Cómo funciona</h2>
+                        </div>
+                        <div class="how-mobile-grid">
+                            <div class="how-mobile-item">
+                                <span class="how-mobile-icon how-mobile-icon--green"><ion-icon name="basket-outline"></ion-icon></span>
+                                <strong>Elegís tus productos</strong>
+                            </div>
+                            <div class="how-mobile-item">
+                                <span class="how-mobile-icon how-mobile-icon--amber"><ion-icon name="calendar-outline"></ion-icon></span>
+                                <strong>Te lo llevamos el día y horario que elegís</strong>
+                            </div>
+                            <div class="how-mobile-item">
+                                <span class="how-mobile-icon how-mobile-icon--coral"><ion-icon name="wallet-outline"></ion-icon></span>
+                                <strong id="how-mobile-step-3-label">Pagás al recibir u online</strong>
+                            </div>
+                            <div class="how-mobile-item">
+                                <span class="how-mobile-icon how-mobile-icon--lime"><ion-icon name="bicycle-outline"></ion-icon></span>
+                                <strong id="how-mobile-envio-gratis-label">Envío gratis desde $80.000</strong>
+                            </div>
+                        </div>
+                        <p id="how-mobile-minima-label" class="how-mobile-minima">Compra mínima $30.000</p>
+                    </section>
+
+                    <section id="home-mas-vendidos-section" class="mobile-only-home-section mobile-home-sec--white" aria-label="Lo más vendido">
+                        <div class="section-title-row">
+                            <h2>🔥 Lo más vendido</h2>
+                        </div>
+                        <div id="home-mas-vendidos-grid" class="home-offers-grid"></div>
+                    </section>
+
+                    <section id="home-otra-marca-banner" class="mobile-only-home-section mobile-home-sec--coral" aria-label="¿Querés otra marca?">
+                        <div class="otra-marca-banner-inner">
+                            <span class="otra-marca-icon-circle"><ion-icon name="sparkles-outline"></ion-icon></span>
+                            <div class="otra-marca-banner-body">
+                                <h3>¿Querés otra marca?</h3>
+                                <p>¿Preferís otra marca o un producto que no tenemos? Recomendanos y lo sumamos.</p>
+                                <a href="https://wa.me/5491178865740?text=Hola!%20Me%20gustar%C3%ADa%20que%20tengan%3A%20..." target="_blank" rel="noopener noreferrer" class="custom-order-wa-btn otra-marca-wa-btn">
+                                    <ion-icon name="logo-whatsapp"></ion-icon>
+                                    <span>Recomendar producto</span>
+                                </a>
+                            </div>
+                        </div>
                     </section>
 
                     <!-- a) CÓMO FUNCIONA (3 pasos) -->
@@ -1238,7 +1293,7 @@
         </div>
     </div>
 
-    <script defer src="script.min.js?v=14.0"></script>
+    <script defer src="script.min.js?v=15.0"></script>
 </body>
 
 </html>

@@ -3,7 +3,7 @@
 if ('serviceWorker' in navigator) {
   const registrarSW = () => {
     try {
-      navigator.serviceWorker.register('/sw.js?v=186', { scope: '/' });
+      navigator.serviceWorker.register('/sw.js?v=187', { scope: '/' });
     } catch (eSw) {}
   };
   const programarSW = () => {
@@ -62,7 +62,7 @@ function tieneSesionFirebaseGuardada() {
   return false;
 }
 
-const APP_VERSION = 'v186';
+const APP_VERSION = 'v187';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -1305,6 +1305,11 @@ function aplicarDatosCatalogo(data) {
   renderSidebarDynamic();
   renderCategoryCards();
   renderOffersRow();
+  if (typeof renderHomeMobileSections === 'function') {
+    const progMob = () => renderHomeMobileSections();
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(progMob, { timeout: 1200 });
+    else setTimeout(progMob, 80);
+  }
   if (activeView !== 'home') {
     renderFamilyChips();
     renderCustomProducts();
@@ -1433,6 +1438,10 @@ function actualizarTextos() {
   if (elEnvioGratis) elEnvioGratis.textContent = montoEnvioGratis
   const elEnvioGratisStrip = document.getElementById('strip-envio-gratis-monto')
   if (elEnvioGratisStrip) elEnvioGratisStrip.textContent = montoEnvioGratis
+  const elEnvioGratisMob = document.getElementById('how-mobile-envio-gratis-label')
+  if (elEnvioGratisMob) elEnvioGratisMob.textContent = `Envío gratis desde ${montoEnvioGratis}`
+  const elMinimaMob = document.getElementById('how-mobile-minima-label')
+  if (elMinimaMob) elMinimaMob.textContent = `Compra mínima ${monto}`
   if (Object.keys(cart || {}).length === 0) {
     const elFreeCart = document.getElementById('progress-free-text')
     if (elFreeCart) elFreeCart.textContent = `Envío gratis desde ${montoEnvioGratis}`
@@ -1442,6 +1451,10 @@ function actualizarTextos() {
   const step3Title = document.getElementById('how-step-3-title')
   if (step3Title) {
     step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir'
+  }
+  const step3MobTop = document.getElementById('how-mobile-step-3-label')
+  if (step3MobTop) {
+    step3MobTop.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir'
   }
 }
 
@@ -1996,6 +2009,7 @@ function actualizarProductos(productosData) {
       precio_estimado_unidad: (!isNaN(precioEstURaw) && precioEstURaw > 0) ? precioEstURaw : null,
       precio_anterior: Number(p.precio_anterior) || 0,
       rebaja: Boolean(p.rebaja),
+      vendidos_30d: Number(p.vendidos_30d) || 0,
       unit,
       step,
       min,
@@ -3931,6 +3945,69 @@ function renderOffersRow() {
     }
 }
 
+const MAS_VENDIDOS_FALLBACK_EANS = [
+    '2900000000018', // banana
+    '2900000000643', // papa
+    '2900000000728', // cebolla
+    '2900000000735', // tomate perita
+    '2900000000636', // huevos colorados
+    '2900000000698'  // naranja
+];
+
+function obtenerFrutasDeEstacion(lista, max = 10) {
+    const arr = Array.isArray(lista) ? lista : obtenerTodosLosProductos();
+    return arr
+        .filter(p => String(p.categoria || '').toLowerCase() === 'frutas' && !productoSinStock(p) && p.price > 0)
+        .sort((a, b) => (Number(b.disponible) || 0) - (Number(a.disponible) || 0))
+        .slice(0, max);
+}
+
+function obtenerLoMasVendido(lista, max = 10) {
+    const arr = Array.isArray(lista) ? lista : obtenerTodosLosProductos();
+    const conStock = arr.filter(p => !productoSinStock(p) && p.price > 0);
+    const conVentas = conStock.filter(p => Number(p.vendidos_30d) > 0);
+    if (conVentas.length > 0) {
+        return conVentas
+            .sort((a, b) => (Number(b.vendidos_30d) || 0) - (Number(a.vendidos_30d) || 0))
+            .slice(0, max);
+    }
+    const porEan = [];
+    for (const ean of MAS_VENDIDOS_FALLBACK_EANS) {
+        const hit = conStock.find(p => String(p.codigo_ean || '').trim() === ean);
+        if (hit) porEan.push(hit);
+    }
+    return porEan.slice(0, max);
+}
+
+function renderHomeMobileSections() {
+    if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth > 768) return;
+    const all = obtenerTodosLosProductos();
+    const frutasSec = document.getElementById('home-frutas-estacion-section');
+    const frutasGrid = document.getElementById('home-frutas-estacion-grid');
+    if (frutasSec && frutasGrid) {
+        const frutas = obtenerFrutasDeEstacion(all, 10);
+        if (frutas.length > 0) {
+            frutasSec.classList.remove('is-empty');
+            frutasGrid.innerHTML = frutas.map(renderCardProducto).join('');
+        } else {
+            frutasSec.classList.add('is-empty');
+            frutasGrid.innerHTML = '';
+        }
+    }
+    const masSec = document.getElementById('home-mas-vendidos-section');
+    const masGrid = document.getElementById('home-mas-vendidos-grid');
+    if (masSec && masGrid) {
+        const mas = obtenerLoMasVendido(all, 10);
+        if (mas.length > 0) {
+            masSec.classList.remove('is-empty');
+            masGrid.innerHTML = mas.map(renderCardProducto).join('');
+        } else {
+            masSec.classList.add('is-empty');
+            masGrid.innerHTML = '';
+        }
+    }
+}
+
 function renderFamilyChips() {
     const container = document.getElementById('family-chips-container');
     if (!container) return;
@@ -5690,6 +5767,10 @@ function actualizarVisibilidadPagoOnline() {
     const step3Title = document.getElementById('how-step-3-title');
     if (step3Title) {
         step3Title.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir';
+    }
+    const step3Mob = document.getElementById('how-mobile-step-3-label');
+    if (step3Mob) {
+        step3Mob.textContent = pagoOnlineHabilitadoServidor ? 'Pagás al recibir u online' : 'Pagás al recibir';
     }
     actualizarBannerPagoElegido();
 }
