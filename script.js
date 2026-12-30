@@ -3,7 +3,7 @@
 if ('serviceWorker' in navigator) {
   const registrarSW = () => {
     try {
-      navigator.serviceWorker.register('/sw.js?v=182', { scope: '/' });
+      navigator.serviceWorker.register('/sw.js?v=183', { scope: '/' });
     } catch (eSw) {}
   };
   const programarSW = () => {
@@ -62,14 +62,18 @@ function tieneSesionFirebaseGuardada() {
   return false;
 }
 
-const APP_VERSION = 'v182';
+const APP_VERSION = 'v183';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
 const VERSION_CHECK_MS = 5 * 60 * 1000;
+const AUTO_RELOAD_COOLDOWN_MS = 10 * 60 * 1000;
+const AUTO_RELOAD_TS_KEY = 'huerta_last_auto_reload_ts';
+const AUTO_RELOAD_STATE_KEY = 'huerta_auto_reload_state';
 const CART_LOCAL_KEY = 'huerta_cart_persist';
 let hayVersionNueva = false;
 let ultimoCheckVersionTs = 0;
+let _pendienteRecargaTimer = null;
 
 function enFlujoPagoOCheckout() {
   try {
@@ -90,6 +94,40 @@ function enFlujoPagoOCheckout() {
   }
 }
 
+function hayActividadQueBloqueaRecarga() {
+  if (enFlujoPagoOCheckout()) return true;
+  try {
+    if (typeof document === 'undefined') return false;
+    const modalesIds = [
+      'cart-modal',
+      'user-panel',
+      'stock-adjust-modal',
+      'repeat-order-modal',
+      'upsell-modal',
+      'product-detail-modal',
+      'success-modal',
+      'credit-confirm-modal'
+    ];
+    for (const id of modalesIds) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (el.classList && el.classList.contains('hidden')) continue;
+      const disp = (typeof getComputedStyle === 'function') ? getComputedStyle(el).display : el.style.display;
+      if (disp && disp !== 'none') return true;
+    }
+    const active = document.activeElement;
+    if (active) {
+      const tag = String(active.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) {
+        return true;
+      }
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
 function guardarCarritoPersistente() {
   try {
     const raw = JSON.stringify(cart);
@@ -98,16 +136,67 @@ function guardarCarritoPersistente() {
   } catch (e) {}
 }
 
-function mostrarBannerVersionNueva() {
-  if (typeof document === 'undefined') return;
-  const el = document.getElementById('update-version-banner');
-  if (el) el.style.display = 'flex';
+function guardarEstadoAntesDeRecargar() {
+  guardarCarritoPersistente();
+  try {
+    const estado = {
+      view: (typeof activeView !== 'undefined') ? activeView : 'home',
+      section: (typeof activeSection !== 'undefined') ? activeSection : 'Todas',
+      family: (typeof activeFamily !== 'undefined') ? activeFamily : 'Todas',
+      scrollY: (typeof window !== 'undefined' && typeof window.scrollY === 'number') ? Math.round(window.scrollY) : 0
+    };
+    sessionStorage.setItem(AUTO_RELOAD_STATE_KEY, JSON.stringify(estado));
+  } catch (e) {}
+}
+
+function restaurarEstadoPostRecarga() {
+  try {
+    const raw = sessionStorage.getItem(AUTO_RELOAD_STATE_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(AUTO_RELOAD_STATE_KEY);
+    const estado = JSON.parse(raw);
+    if (!estado || typeof estado !== 'object') return;
+    if (estado.view === 'category' && estado.section && typeof mostrarVistaCategoria === 'function') {
+      mostrarVistaCategoria(estado.section, false);
+      if (estado.family && estado.family !== 'Todas' && typeof switchFamily === 'function') {
+        switchFamily(estado.family);
+      }
+    }
+    if (typeof estado.scrollY === 'number' && estado.scrollY > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      setTimeout(() => window.scrollTo(0, estado.scrollY), 120);
+    }
+  } catch (e) {}
+}
+
+function puedeRecargarPorCooldown() {
+  try {
+    const lastTs = Number(sessionStorage.getItem(AUTO_RELOAD_TS_KEY) || 0);
+    if (lastTs > 0 && (Date.now() - lastTs) < AUTO_RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function programarReintentoRecargaSegura() {
+  if (_pendienteRecargaTimer || typeof setTimeout !== 'function') return;
+  _pendienteRecargaTimer = setTimeout(() => {
+    _pendienteRecargaTimer = null;
+    if (hayVersionNueva) {
+      intentarRecargaSegura();
+    }
+  }, 5000);
 }
 
 window.aplicarActualizacionWeb = async function() {
-  guardarCarritoPersistente();
+  guardarEstadoAntesDeRecargar();
   try {
-    if ('serviceWorker' in navigator) {
+    sessionStorage.setItem(AUTO_RELOAD_TS_KEY, String(Date.now()));
+  } catch (e) {}
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -120,10 +209,26 @@ window.aplicarActualizacionWeb = async function() {
 };
 
 function intentarRecargaSegura() {
-  if (enFlujoPagoOCheckout()) return false;
+  if (hayActividadQueBloqueaRecarga()) {
+    if (hayVersionNueva) programarReintentoRecargaSegura();
+    return false;
+  }
   const vencida6h = (Date.now() - APP_LOAD_TS) >= MAX_SESSION_AGE_MS;
   if (!hayVersionNueva && !vencida6h) return false;
-  guardarCarritoPersistente();
+  if (!puedeRecargarPorCooldown()) return false;
+  guardarEstadoAntesDeRecargar();
+  try {
+    sessionStorage.setItem(AUTO_RELOAD_TS_KEY, String(Date.now()));
+  } catch (e) {}
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (reg && reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      }).catch(() => {});
+    }
+  } catch (e) {}
   window.location.reload();
   return true;
 }
@@ -138,10 +243,7 @@ async function verificarVersionWeb(force = false) {
     const data = await resp.json();
     if (data && data.version && String(data.version).trim() !== APP_VERSION) {
       hayVersionNueva = true;
-      mostrarBannerVersionNueva();
-      if (document.visibilityState === 'hidden') {
-        intentarRecargaSegura();
-      }
+      intentarRecargaSegura();
     }
   } catch (e) {}
 }
@@ -2011,6 +2113,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderBanners();
         renderSidebarDynamic();
     }
+    restaurarEstadoPostRecarga();
     const userProfileBtn = document.getElementById('user-profile');
     if (userProfileBtn) {
         userProfileBtn.addEventListener('click', () => {
