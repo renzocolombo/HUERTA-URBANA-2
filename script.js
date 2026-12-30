@@ -1,10 +1,10 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=180', { scope: '/' });
+  navigator.serviceWorker.register('/sw.js?v=181', { scope: '/' });
 }
 
-const APP_VERSION = 'v180';
+const APP_VERSION = 'v181';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -1937,11 +1937,19 @@ document.addEventListener('DOMContentLoaded', () => {
     actualizarTextos();
     updateSummary();
 
-    // Actualizar catálogo y reloj/feriados en segundo plano sin bloquear el primer render
+    // Actualizar catálogo en segundo plano sin bloquear el primer render
     cargarPrecios(true).catch(() => {});
-    sincronizarFeriadosYReloj().then(() => {
-        actualizarSelectorEntregas();
-    }).catch(() => {});
+    // Diferir feriados/reloj para no competir con la carga inicial del catálogo en 4G
+    const deferFeriados = () => {
+        sincronizarFeriadosYReloj().then(() => {
+            actualizarSelectorEntregas();
+        }).catch(() => {});
+    };
+    if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(deferFeriados, { timeout: 4000 });
+    } else {
+        setTimeout(deferFeriados, 3500);
+    }
 
     const deliveryDaySelect = document.getElementById('delivery-day');
     if (deliveryDaySelect) {
@@ -3483,7 +3491,7 @@ function renderBanners() {
         if (b.imagen) {
             const imgUrl = optimizarUrlFoto(b.imagen, 1200);
             const srcsetAttr = b.imagenMobile
-                ? `srcset="${b.imagenMobile} 600w, ${imgUrl} 1200w" sizes="(max-width: 768px) 100vw, 1200px"`
+                ? `srcset="${b.imagenMobile} 600w, ${imgUrl} 1200w" sizes="(max-width: 768px) 300px, 1200px"`
                 : '';
             const tituloBanner = b.titulo || 'Te devolvemos tu tiempo';
             const subBanner = b.subtitulo || 'Frutas, verduras y almacén elegidos para vos.';
