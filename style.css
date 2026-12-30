@@ -9641,36 +9641,50 @@ select {
     header#header.app-topbar .header-container {
         gap: 6px;
         padding: 0 10px !important;
+        align-items: center;
     }
 
     header#header.app-topbar .header-left {
-        flex: 1 1 0;
+        flex: 1 1 auto;
         min-width: 0;
-        overflow: hidden;
+        overflow: visible;
     }
 
     header#header.app-topbar .logo {
         max-width: 100%;
         min-width: 0;
-        overflow: hidden;
+        overflow: visible;
+        gap: 6px;
+    }
+
+    header#header.app-topbar .logo-icon {
+        font-size: 1.55rem;
+        flex-shrink: 0;
     }
 
     header#header.app-topbar .logo-text-wrapper {
         min-width: 0;
-        overflow: hidden;
+        overflow: visible;
     }
 
     header#header.app-topbar .logo-main-text {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 0.88rem;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+
+    header#header.app-topbar .logo-market-tag {
+        display: inline;
+        font-size: 0.56rem;
+        letter-spacing: 0.6px;
     }
 
     header#header.app-topbar .logo-subtitle {
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow: visible;
+        text-overflow: clip;
         white-space: nowrap;
-        font-size: 0.68rem;
+        font-size: 0.72rem;
     }
 
     header#header.app-topbar .shipping-promo-strip {
@@ -9686,51 +9700,74 @@ select {
         max-width: none;
     }
 
+    header#header.app-topbar .header-status-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 3px;
+    }
+
     header#header.app-topbar .total-avatar-wrapper {
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         justify-content: flex-end;
         align-items: center;
-        gap: 3px 6px;
+        gap: 6px;
     }
 
     header#header.app-topbar .header-shipping-chip {
-        order: 3;
         font-size: 0.58rem;
         padding: 1px 6px;
+        line-height: 1.25;
     }
 
     header#header.app-topbar .grid-item-total {
-        order: 1;
-    }
-
-    header#header.app-topbar .grid-item-avatar {
-        order: 2;
+        font-size: 0.9rem;
     }
 }
 
 @media (max-width: 400px) {
+    header#header.app-topbar .logo-icon {
+        font-size: 1.4rem;
+    }
+
     header#header.app-topbar .logo-main-text {
-        font-size: 0.8rem;
+        font-size: 0.82rem;
     }
 
     header#header.app-topbar .logo-market-tag {
-        display: none;
+        display: inline;
+        font-size: 0.5rem;
+        letter-spacing: 0.4px;
     }
 
     header#header.app-topbar .logo-subtitle {
-        font-size: 0.64rem;
+        font-size: 0.66rem;
     }
 
     header#header.app-topbar .grid-item-total {
-        font-size: 0.84rem;
+        font-size: 0.85rem;
     }
 
     header#header.app-topbar .header-shipping-chip {
-        font-size: 0.56rem;
+        font-size: 0.55rem;
         padding: 1px 5px;
     }
 
     header#header.app-topbar .shipping-promo-strip {
         font-size: 0.64rem;
+    }
+}
+
+@media (max-width: 360px) {
+    header#header.app-topbar .logo-main-text {
+        font-size: 0.78rem;
+    }
+
+    header#header.app-topbar .logo-market-tag {
+        font-size: 0.48rem;
+    }
+
+    header#header.app-topbar .header-shipping-chip {
+        display: none !important;
     }
 }

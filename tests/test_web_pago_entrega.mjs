@@ -386,23 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v185 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v185"), "sw.js debe tener cache v185");
-  assert(swCode.includes("style.min.css?v=12.0"), "sw.js debe cachear style.min.css?v=12.0");
-  assert(swCode.includes("script.min.js?v=13.0"), "sw.js debe cachear script.min.js?v=13.0");
+test("sw.js tiene versión huerta-urbana-static-v186 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v186"), "sw.js debe tener cache v186");
+  assert(swCode.includes("style.min.css?v=13.0"), "sw.js debe cachear style.min.css?v=13.0");
+  assert(swCode.includes("script.min.js?v=14.0"), "sw.js debe cachear script.min.js?v=14.0");
   assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
   assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=12.0"), "index.html debe usar style.min.css?v=12.0");
-  assert(htmlCode.includes("script.min.js?v=13.0"), "index.html debe usar script.min.js?v=13.0");
+  assert(htmlCode.includes("style.min.css?v=13.0"), "index.html debe usar style.min.css?v=13.0");
+  assert(htmlCode.includes("script.min.js?v=14.0"), "index.html debe usar script.min.js?v=14.0");
   assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
   assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
   assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
-  assert(terminosCode.includes("style.min.css?v=12.0"), "terminos.html debe usar style.min.css?v=12.0");
-  assert(privacidadCode.includes("style.min.css?v=12.0"), "privacidad.html debe usar style.min.css?v=12.0");
+  assert(terminosCode.includes("style.min.css?v=13.0"), "terminos.html debe usar style.min.css?v=13.0");
+  assert(privacidadCode.includes("style.min.css?v=13.0"), "privacidad.html debe usar style.min.css?v=13.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -453,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=185', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=186', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -699,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v185 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v186 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=13.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=14.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -804,7 +804,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática silenciosa v183: sin cartel, recarga segura, guarda estado y anti-bucle", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v185", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v186", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
@@ -1574,6 +1574,9 @@ test("v185: chip neutro/verde, franja de envío, sin texto rojo en header, grill
   assert(!htmlCode.includes('id="shipping-header-msg"'), "index.html no debe incluir el texto rojo largo #shipping-header-msg");
   assert(htmlCode.includes('id="header-shipping-chip"'), "index.html debe incluir el chip #header-shipping-chip");
   assert(htmlCode.includes('id="shipping-promo-strip"'), "index.html debe incluir la franja #shipping-promo-strip");
+  const totalWrapMatch = htmlCode.match(/<div class="total-avatar-wrapper">([\s\S]*?)<\/div>\s*<span id="header-shipping-chip"/);
+  assert(totalWrapMatch && !totalWrapMatch[1].includes('header-shipping-chip'), "v186: #header-shipping-chip debe ir debajo de .total-avatar-wrapper (2do piso), no al lado de Google");
+  assert(styleCode.includes("text-overflow: clip;"), "v186: el logo no debe truncarse con ellipsis en móvil");
   assert(scriptCode.includes("🚚 Envío gratis ✓") && scriptCode.includes("🚚 Envío ${montoEnvioStr}"), "Chip debe alternar entre gris <80k y verde >=80k");
   assert(scriptCode.includes("🎉 ¡Tenés envío gratis!") && scriptCode.includes("🚚 Envío a domicilio ${montoEnvioStr} · GRATIS desde ${montoEnvioGratisStr}"), "Franja debe mostrar textos exactos");
   assert(styleCode.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "Market debe usar grilla de 3 columnas en celular");
