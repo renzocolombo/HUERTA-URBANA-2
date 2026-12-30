@@ -9645,32 +9645,53 @@ select {
         font-size: 0.7rem;
     }
 
+    header#header.app-topbar .header-right-panel {
+        flex-shrink: 0;
+        max-width: 145px;
+    }
+
     header#header.app-topbar .total-avatar-wrapper {
-        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 4px 6px;
     }
 
     header#header.app-topbar .header-shipping-chip {
-        font-size: 0.62rem;
-        padding: 2px 6px;
+        order: 3;
+        font-size: 0.6rem;
+        padding: 1px 6px;
+    }
+
+    header#header.app-topbar .grid-item-total {
+        order: 1;
+    }
+
+    header#header.app-topbar .grid-item-avatar {
+        order: 2;
     }
 }
 
 @media (max-width: 400px) {
     header#header.app-topbar .logo-main-text {
-        font-size: 0.92rem;
+        font-size: 0.88rem;
     }
 
     header#header.app-topbar .logo-subtitle {
-        font-size: 0.7rem;
+        font-size: 0.68rem;
+    }
+
+    header#header.app-topbar .header-right-panel {
+        max-width: 120px;
     }
 
     header#header.app-topbar .grid-item-total {
-        font-size: 0.88rem;
+        font-size: 0.86rem;
     }
 
     header#header.app-topbar .header-shipping-chip {
         font-size: 0.58rem;
-        padding: 2px 5px;
+        padding: 1px 5px;
     }
 
     header#header.app-topbar .shipping-promo-strip {
