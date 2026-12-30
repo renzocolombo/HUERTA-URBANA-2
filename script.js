@@ -3,7 +3,7 @@
 if ('serviceWorker' in navigator) {
   const registrarSW = () => {
     try {
-      navigator.serviceWorker.register('/sw.js?v=183', { scope: '/' });
+      navigator.serviceWorker.register('/sw.js?v=184', { scope: '/' });
     } catch (eSw) {}
   };
   const programarSW = () => {
@@ -62,7 +62,7 @@ function tieneSesionFirebaseGuardada() {
   return false;
 }
 
-const APP_VERSION = 'v183';
+const APP_VERSION = 'v184';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -713,7 +713,46 @@ try {
     }
 } catch (e) {}
 
-function calcularTotalesCarrito(baseTotal) {
+function obtenerTipoEntregaActual() {
+    try {
+        if (typeof document === 'undefined' || !document.querySelector) return 'domicilio';
+        const radio = document.querySelector('input[name="tipo_entrega"]:checked, input[name="modo_entrega"]:checked');
+        if (radio && String(radio.value || '').toLowerCase().includes('retiro')) return 'retiro';
+        const sel = document.querySelector('select[name="tipo_entrega"], select[name="modo_entrega"]');
+        if (sel && String(sel.value || '').toLowerCase().includes('retiro')) return 'retiro';
+    } catch (e) {}
+    return 'domicilio';
+}
+
+function evaluarAvisoEnvioBonificado(subtotalNeto, esRetiro = false) {
+    if (esRetiro || !(envioGratisDesdeConfig > 0) || subtotalNeto <= 0) {
+        return { visible: false, bonificado: false, falta: 0, pct: 0, texto: '' };
+    }
+    const pct = Math.min(100, Math.round((subtotalNeto / envioGratisDesdeConfig) * 100));
+    if (subtotalNeto >= envioGratisDesdeConfig) {
+        return {
+            visible: true,
+            bonificado: true,
+            falta: 0,
+            pct: 100,
+            texto: '🎉 ¡Tenés envío bonificado!'
+        };
+    }
+    const falta = Math.ceil(envioGratisDesdeConfig - subtotalNeto);
+    const umbralMostrar = envioGratisDesdeConfig * 0.6; // falta menos del 40%
+    if (subtotalNeto >= umbralMostrar) {
+        return {
+            visible: true,
+            bonificado: false,
+            falta,
+            pct,
+            texto: `Te faltan $${falta.toLocaleString('es-AR')} para el envío bonificado`
+        };
+    }
+    return { visible: false, bonificado: false, falta, pct, texto: '' };
+}
+
+function calcularTotalesCarrito(baseTotal, opciones = null) {
     let descuentoCupon = 0;
     if (cuponAplicado) {
         if (cuponAplicado.tipo === 'monto') {
@@ -727,9 +766,13 @@ function calcularTotalesCarrito(baseTotal) {
     if (creditoAplicado > 0) {
         actualDescuentoCredito = Math.floor(Math.min(subtotalPostCupon, creditoAplicado));
     }
-    const costoEnvio = (baseTotal > 0 && baseTotal < envioGratisDesdeConfig) ? costoEnvioConfig : 0;
-    const totalFinal = Math.max(0, Math.round(subtotalPostCupon - actualDescuentoCredito + costoEnvio));
-    return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, costoEnvio, totalFinal };
+    const subtotalNeto = Math.max(0, subtotalPostCupon - actualDescuentoCredito);
+    const tipoEntrega = (opciones && opciones.tipoEntrega) ? String(opciones.tipoEntrega).toLowerCase() : obtenerTipoEntregaActual();
+    const esRetiro = Boolean((opciones && opciones.esRetiro === true) || tipoEntrega.includes('retiro'));
+    const envioBonificado = !esRetiro && baseTotal > 0 && subtotalNeto >= envioGratisDesdeConfig;
+    const costoEnvio = (!esRetiro && baseTotal > 0 && subtotalNeto < envioGratisDesdeConfig) ? costoEnvioConfig : 0;
+    const totalFinal = Math.max(0, Math.round(subtotalNeto + costoEnvio));
+    return { baseTotal, descuentoCupon, subtotalPostCupon, actualDescuentoCredito, subtotalNeto, esRetiro, envioBonificado, costoEnvio, totalFinal };
 }
 
 // ==================== CALENDARIO Y ENTREGAS (v2) ====================
@@ -2788,18 +2831,20 @@ function updateCartModalContent() {
         });
     }
 
-    const { costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+    const { subtotalNeto, esRetiro, envioBonificado, costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+    const modalShippingRow = document.getElementById('cart-modal-shipping-row');
+    const modalShippingLabel = document.getElementById('cart-modal-shipping-label');
     if (modalItems) modalItems.innerHTML = html;
     if (modalSubtotal) modalSubtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
-    if (modalShipping) {
-        if (total === 0) {
-            modalShipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
-            modalShipping.classList.remove('shipping-free-green');
-        } else if (costoEnvio === 0) {
-            modalShipping.textContent = 'Envío GRATIS';
+    if (modalShippingRow) modalShippingRow.style.display = esRetiro ? 'none' : '';
+    if (modalShipping && !esRetiro) {
+        if (envioBonificado) {
+            if (modalShippingLabel) modalShippingLabel.textContent = 'Envío a domicilio — Bonificado';
+            modalShipping.innerHTML = `<del class="shipping-old-price">$${costoEnvioConfig.toLocaleString('es-AR')}</del> <strong class="shipping-free-green">$0</strong>`;
             modalShipping.classList.add('shipping-free-green');
         } else {
-            modalShipping.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            if (modalShippingLabel) modalShippingLabel.textContent = 'Envío a domicilio';
+            modalShipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
             modalShipping.classList.remove('shipping-free-green');
         }
     }
@@ -2815,13 +2860,15 @@ function updateCartModalContent() {
             : `Te faltan $${Math.ceil(MIN_PURCHASE - total).toLocaleString('es-AR')} para el mínimo`;
     }
 
-    const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
-    if (freeFill) freeFill.style.width = `${pctFree}%`;
+    const avisoEnvioModal = evaluarAvisoEnvioBonificado(subtotalNeto, esRetiro);
+    const freeWrap = (freeText && typeof freeText.closest === 'function') ? freeText.closest('.progress-line') : null;
+    if (freeWrap) freeWrap.style.display = avisoEnvioModal.visible ? '' : 'none';
+    if (freeFill) freeFill.style.width = `${avisoEnvioModal.pct}%`;
     if (freeText) {
-        if (total >= envioGratisDesdeConfig) {
-            freeText.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        if (avisoEnvioModal.bonificado) {
+            freeText.innerHTML = `<strong class="shipping-free-green">${avisoEnvioModal.texto}</strong>`;
         } else {
-            freeText.textContent = `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+            freeText.textContent = avisoEnvioModal.texto;
         }
     }
 
@@ -3197,9 +3244,48 @@ function mostrarModalAjusteStock(resultado) {
     modal.style.display = 'flex';
 }
 
+let _accionContinuarAjusteModal = null;
+
+function mostrarConfirmacionTotalServidor(totalMostrado, totalServidor, onConfirm) {
+    const modal = document.getElementById('stock-adjust-modal');
+    if (!modal) {
+        const msg = `El total confirmado por el servidor es $${Math.round(totalServidor).toLocaleString('es-AR')} (antes $${Math.round(totalMostrado).toLocaleString('es-AR')}). ¿Querés continuar con el pago?`;
+        if (typeof confirm === 'function' ? confirm(msg) : true) {
+            if (typeof onConfirm === 'function') onConfirm();
+        }
+        return;
+    }
+    const titleEl = document.getElementById('stock-adjust-title');
+    const listEl = document.getElementById('stock-adjust-list');
+    const summaryEl = document.getElementById('stock-adjust-summary');
+    const minWarnEl = document.getElementById('stock-adjust-min-warning');
+    const btnContinuar = document.getElementById('stock-adjust-continue-btn');
+
+    if (titleEl) titleEl.textContent = 'Confirmá el total antes de pagar';
+    if (listEl) {
+        listEl.innerHTML = `<li class="stock-adjust-item stock-adjust-item--ajustado">El total calculado por el servidor es <strong>$${Math.round(totalServidor).toLocaleString('es-AR')}</strong> (antes $${Math.round(totalMostrado).toLocaleString('es-AR')}).</li>`;
+    }
+    if (summaryEl) summaryEl.textContent = `Total final a pagar: $${Math.round(totalServidor).toLocaleString('es-AR')}`;
+    if (minWarnEl) minWarnEl.style.display = 'none';
+    if (btnContinuar) {
+        btnContinuar.disabled = false;
+        btnContinuar.style.display = 'inline-flex';
+        btnContinuar.textContent = `Confirmar y pagar $${Math.round(totalServidor).toLocaleString('es-AR')}`;
+    }
+    _accionContinuarAjusteModal = typeof onConfirm === 'function' ? onConfirm : null;
+    modal.style.display = 'flex';
+}
+
 window.cerrarModalAjusteStock = function() {
     const modal = document.getElementById('stock-adjust-modal');
     if (modal) modal.style.display = 'none';
+    const cb = _accionContinuarAjusteModal;
+    _accionContinuarAjusteModal = null;
+    const titleEl = document.getElementById('stock-adjust-title');
+    const btnContinuar = document.getElementById('stock-adjust-continue-btn');
+    if (titleEl) titleEl.textContent = 'Actualizamos tu pedido por stock';
+    if (btnContinuar) btnContinuar.textContent = 'Continuar con el pedido';
+    if (typeof cb === 'function') cb();
 };
 
 // ==================== MIS PEDIDOS Y REPETIR PEDIDO (v180) ====================
@@ -3250,6 +3336,9 @@ function renderizarMisPedidos(pedidos) {
         const est = normalizarEstadoPedidoCliente(ped.estado);
         const fechaTxt = formatearFechaPedido(ped.fecha);
         const totalTxt = `$${Math.round(Number(ped.total) || 0).toLocaleString('es-AR')}`;
+        const esRetiroPed = String(ped.modo_entrega || ped.tipo_entrega || '').toLowerCase().includes('retiro');
+        const envioBonifPed = !esRetiroPed && (ped.envio_bonificado === true || (ped.costo_envio !== undefined && ped.costo_envio !== null && Number(ped.costo_envio) === 0));
+        const envioBadgeHtml = envioBonifPed ? '<span class="shipping-free-green" style="font-size:0.75rem;font-weight:700;">Envío bonificado</span>' : '';
         const items = Array.isArray(ped.items) ? ped.items : [];
         const tieneItems = items.length > 0;
         const resumenTxt = String(ped.resumen_texto || '').trim();
@@ -3280,6 +3369,7 @@ function renderizarMisPedidos(pedidos) {
                     <span>${fechaTxt}</span>
                     <strong>${totalTxt}</strong>
                 </div>
+                ${envioBadgeHtml}
                 ${detalleHtml}
                 ${btnRepetir}
             </article>
@@ -4221,7 +4311,7 @@ function updateSummary() {
         });
     }
 
-    const { descuentoCupon, actualDescuentoCredito, costoEnvio, totalFinal } = calcularTotalesCarrito(total);
+    const { descuentoCupon, actualDescuentoCredito, subtotalNeto, esRetiro, envioBonificado, costoEnvio, totalFinal } = calcularTotalesCarrito(total);
 
     if (descuentoCupon > 0 && cuponAplicado) {
         itemsHtml += `
@@ -4241,11 +4331,14 @@ function updateSummary() {
         `;
     }
 
-    if (total > 0) {
+    if (total > 0 && !esRetiro) {
+        const envioResumenHtml = envioBonificado
+            ? `<del class="shipping-old-price">$${costoEnvioConfig.toLocaleString('es-AR')}</del> <strong class="shipping-free-green">$0</strong>`
+            : `$${costoEnvio.toLocaleString('es-AR')}`;
         itemsHtml += `
             <div class="summary-item">
-                <span>Envío</span>
-                <span>${costoEnvio === 0 ? '<strong class="shipping-free-green">$0 · Envío GRATIS</strong>' : '$' + costoEnvio.toLocaleString('es-AR')}</span>
+                <span>${envioBonificado ? 'Envío a domicilio — Bonificado' : 'Envío a domicilio'}</span>
+                <span>${envioResumenHtml}</span>
             </div>
         `;
     }
@@ -4262,16 +4355,18 @@ function updateSummary() {
 
     const v2Subtotal = document.getElementById('checkout-v2-subtotal-val');
     if (v2Subtotal) v2Subtotal.textContent = `$${Math.floor(total).toLocaleString('es-AR')}`;
+    const v2ShippingRow = document.getElementById('checkout-v2-shipping-row');
+    const v2ShippingLabel = document.getElementById('checkout-v2-shipping-label');
     const v2Shipping = document.getElementById('checkout-v2-shipping-val');
-    if (v2Shipping) {
-        if (total === 0) {
-            v2Shipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
-            if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
-        } else if (costoEnvio === 0) {
-            v2Shipping.textContent = 'Envío GRATIS';
+    if (v2ShippingRow) v2ShippingRow.style.display = esRetiro ? 'none' : '';
+    if (v2Shipping && !esRetiro) {
+        if (envioBonificado) {
+            if (v2ShippingLabel) v2ShippingLabel.textContent = 'Envío a domicilio — Bonificado';
+            v2Shipping.innerHTML = `<del class="shipping-old-price">$${costoEnvioConfig.toLocaleString('es-AR')}</del> <strong class="shipping-free-green">$0</strong>`;
             if (v2Shipping.classList) v2Shipping.classList.add('shipping-free-green');
         } else {
-            v2Shipping.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            if (v2ShippingLabel) v2ShippingLabel.textContent = 'Envío a domicilio';
+            v2Shipping.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
             if (v2Shipping.classList) v2Shipping.classList.remove('shipping-free-green');
         }
     }
@@ -4337,24 +4432,35 @@ function updateSummary() {
     const montoStr = `$${MIN_PURCHASE.toLocaleString('es-AR')}`;
     const montoEnvioGratisStr = `$${envioGratisDesdeConfig.toLocaleString('es-AR')}`;
 
-    if (total >= envioGratisDesdeConfig) {
+    if (envioBonificado) {
         if (headerMsg) {
-            headerMsg.textContent = 'Envío GRATIS';
+            headerMsg.textContent = 'Envío bonificado';
             headerMsg.className = 'shipping-header-msg status-green shipping-free-green';
+        }
+    } else if (esRetiro) {
+        if (headerMsg) {
+            headerMsg.textContent = 'Retiro sin cargo';
+            headerMsg.className = 'shipping-header-msg status-green';
         }
     } else {
         if (headerMsg) {
-            headerMsg.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde ${montoEnvioGratisStr})`;
+            headerMsg.textContent = `Envío a domicilio $${costoEnvioConfig.toLocaleString('es-AR')} (bonificado desde ${montoEnvioGratisStr})`;
             headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
         }
     }
 
     const summaryShippingInfo = document.getElementById('summary-shipping-info');
     if (summaryShippingInfo) {
-        if (total >= envioGratisDesdeConfig) {
-            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> <strong class="shipping-free-green">Envío GRATIS</strong>`;
+        if (esRetiro) {
+            summaryShippingInfo.innerHTML = '';
+            summaryShippingInfo.style.display = 'none';
         } else {
-            summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> Envío $${costoEnvioConfig.toLocaleString('es-AR')} (gratis desde <span id="envio-gratis-monto">${montoEnvioGratisStr}</span>)`;
+            summaryShippingInfo.style.display = '';
+            if (envioBonificado) {
+                summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> <strong class="shipping-free-green">Envío a domicilio — Bonificado</strong>`;
+            } else {
+                summaryShippingInfo.innerHTML = `<ion-icon name="bicycle-outline"></ion-icon> Envío a domicilio $${costoEnvioConfig.toLocaleString('es-AR')} (bonificado desde <span id="envio-gratis-monto">${montoEnvioGratisStr}</span>)`;
+            }
         }
     }
 
@@ -4382,16 +4488,18 @@ function updateSummary() {
     const floatingTotalLabel = document.getElementById('floating-cart-total-label');
     if (floatingTotalLabel) floatingTotalLabel.textContent = tieneKg ? 'Total estimado' : 'Total';
     if (floatingTotalEl) floatingTotalEl.textContent = `$${totalFinal.toLocaleString('es-AR')}`;
+    const floatingShippingRow = document.getElementById('floating-cart-shipping-row');
+    const floatingShippingLabel = document.getElementById('floating-cart-shipping-label');
     const floatingShippingEl = document.getElementById('floating-cart-shipping-val');
-    if (floatingShippingEl) {
-        if (total === 0) {
-            floatingShippingEl.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
-            floatingShippingEl.classList.remove('shipping-free-green');
-        } else if (costoEnvio === 0) {
-            floatingShippingEl.textContent = 'Envío GRATIS';
+    if (floatingShippingRow) floatingShippingRow.style.display = esRetiro ? 'none' : '';
+    if (floatingShippingEl && !esRetiro) {
+        if (envioBonificado) {
+            if (floatingShippingLabel) floatingShippingLabel.textContent = 'Envío a domicilio — Bonificado';
+            floatingShippingEl.innerHTML = `<del class="shipping-old-price">$${costoEnvioConfig.toLocaleString('es-AR')}</del> <strong class="shipping-free-green">$0</strong>`;
             floatingShippingEl.classList.add('shipping-free-green');
         } else {
-            floatingShippingEl.textContent = `$${costoEnvio.toLocaleString('es-AR')}`;
+            if (floatingShippingLabel) floatingShippingLabel.textContent = 'Envío a domicilio';
+            floatingShippingEl.textContent = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
             floatingShippingEl.classList.remove('shipping-free-green');
         }
     }
@@ -4454,13 +4562,15 @@ function updateSummary() {
             : `Te faltan $${Math.ceil(MIN_PURCHASE - total).toLocaleString('es-AR')} para el mínimo`;
     }
 
-    const pctFree = Math.min(100, Math.round((total / envioGratisDesdeConfig) * 100));
-    if (progressFreeFill) progressFreeFill.style.width = `${pctFree}%`;
+    const avisoEnvioFloat = evaluarAvisoEnvioBonificado(subtotalNeto, esRetiro);
+    const progressFreeWrap = (progressFreeText && typeof progressFreeText.closest === 'function') ? progressFreeText.closest('.progress-line') : null;
+    if (progressFreeWrap) progressFreeWrap.style.display = avisoEnvioFloat.visible ? '' : 'none';
+    if (progressFreeFill) progressFreeFill.style.width = `${avisoEnvioFloat.pct}%`;
     if (progressFreeText) {
-        if (total >= envioGratisDesdeConfig) {
-            progressFreeText.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        if (avisoEnvioFloat.bonificado) {
+            progressFreeText.innerHTML = `<strong class="shipping-free-green">${avisoEnvioFloat.texto}</strong>`;
         } else {
-            progressFreeText.textContent = `Te faltan $${Math.ceil(envioGratisDesdeConfig - total).toLocaleString('es-AR')} para envío gratis`;
+            progressFreeText.textContent = avisoEnvioFloat.texto;
         }
     }
 
@@ -4493,13 +4603,13 @@ function updateSummary() {
                 }
             }
             if (mobileBubbleShipping) {
-                if (total === 0) {
+                if (total === 0 || esRetiro) {
                     mobileBubbleShipping.style.display = 'none';
                     mobileBubbleShipping.textContent = '';
                     mobileBubbleShipping.classList.remove('is-free');
-                } else if (total >= envioGratisDesdeConfig) {
+                } else if (envioBonificado) {
                     mobileBubbleShipping.style.display = 'inline-flex';
-                    mobileBubbleShipping.textContent = 'Envío GRATIS';
+                    mobileBubbleShipping.textContent = 'Envío bonificado';
                     mobileBubbleShipping.classList.add('is-free');
                 } else {
                     mobileBubbleShipping.style.display = 'inline-flex';
@@ -5101,6 +5211,15 @@ async function processOrder(form) {
                     createdAt: Date.now()
                 }));
             } catch (e) {}
+
+            // Si el servidor devolvió un total distinto al mostrado, pedir confirmación antes de redirigir a MP
+            if (Math.abs(totalConfirmado - totalFinal) > 1) {
+                mostrarConfirmacionTotalServidor(totalFinal, totalConfirmado, () => {
+                    window.location.assign(mpUrl);
+                });
+                return;
+            }
+
             const perfRedirectMs = Math.round(perfNow() - perfRedirectT0);
             console.debug('[CHECKOUT PERF]', {
                 metodo: metodoPago,
@@ -5169,6 +5288,11 @@ function mostrarConfirmacionAlRecibir(arg1, arg2, arg3, arg4) {
     if (orderNumEl) orderNumEl.textContent = numeroPedido || 'HU-000000';
     const totalFormateado = `$${Math.round(totalNum || 0).toLocaleString('es-AR')}`;
     if (orderTotalEl) orderTotalEl.textContent = totalFormateado;
+    const successShipBadge = document.getElementById('success-order-shipping-badge');
+    if (successShipBadge) {
+        const esBonifConf = Boolean(datos.envioBonificado || (!datos.esRetiro && calcularTotalesCarrito(Object.values(cartSnapshot || cart).reduce((a, i) => a + (i.price * i.qty), 0)).envioBonificado));
+        successShipBadge.style.display = esBonifConf ? 'inline' : 'none';
+    }
 
     const entregaFormateada = formatearEntregaParaResumen(diaSeleccionado, horarioSeleccionado);
     if (orderDeliveryEl) orderDeliveryEl.textContent = entregaFormateada;
@@ -5345,16 +5469,16 @@ function actualizarResumenUpsell() {
 
     if (subtotalEl) subtotalEl.textContent = `$${Math.floor(baseTotal).toLocaleString('es-AR')}`;
 
-    const envioGratisDesde = typeof envioGratisDesdeConfig === 'number' ? envioGratisDesdeConfig : ENVIO_GRATIS_DESDE;
-    const pct = Math.min(100, Math.round((baseTotal / Math.max(1, envioGratisDesde)) * 100));
-    if (barEl) barEl.style.width = `${pct}%`;
-
+    const subtotalNetoUpsell = calcularTotalesCarrito(baseTotal).subtotalNeto;
+    const avisoUpsell = evaluarAvisoEnvioBonificado(subtotalNetoUpsell, false);
+    if (barEl) barEl.style.width = `${avisoUpsell.pct}%`;
     if (msgEl) {
-        if (baseTotal >= envioGratisDesde) {
-            msgEl.innerHTML = '<strong class="shipping-free-green">Envío GRATIS</strong>';
+        if (avisoUpsell.bonificado) {
+            msgEl.innerHTML = `<strong class="shipping-free-green">${avisoUpsell.texto}</strong>`;
+        } else if (avisoUpsell.visible) {
+            msgEl.textContent = `Envío a domicilio $${costoEnvioConfig.toLocaleString('es-AR')} · ${avisoUpsell.texto}`;
         } else {
-            const falta = Math.ceil(envioGratisDesde - baseTotal);
-            msgEl.textContent = `Envío $${costoEnvioConfig.toLocaleString('es-AR')} · Te faltan $${falta.toLocaleString('es-AR')} para envío gratis`;
+            msgEl.textContent = `Envío a domicilio $${costoEnvioConfig.toLocaleString('es-AR')}`;
         }
     }
 }

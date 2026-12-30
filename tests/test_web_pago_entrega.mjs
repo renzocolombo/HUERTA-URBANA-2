@@ -386,23 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v183 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v183"), "sw.js debe tener cache v183");
-  assert(swCode.includes("style.min.css?v=10.0"), "sw.js debe cachear style.min.css?v=10.0");
-  assert(swCode.includes("script.min.js?v=11.0"), "sw.js debe cachear script.min.js?v=11.0");
+test("sw.js tiene versión huerta-urbana-static-v184 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v184"), "sw.js debe tener cache v184");
+  assert(swCode.includes("style.min.css?v=11.0"), "sw.js debe cachear style.min.css?v=11.0");
+  assert(swCode.includes("script.min.js?v=12.0"), "sw.js debe cachear script.min.js?v=12.0");
   assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
   assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=10.0"), "index.html debe usar style.min.css?v=10.0");
-  assert(htmlCode.includes("script.min.js?v=11.0"), "index.html debe usar script.min.js?v=11.0");
+  assert(htmlCode.includes("style.min.css?v=11.0"), "index.html debe usar style.min.css?v=11.0");
+  assert(htmlCode.includes("script.min.js?v=12.0"), "index.html debe usar script.min.js?v=12.0");
   assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
   assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
   assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
-  assert(terminosCode.includes("style.min.css?v=10.0"), "terminos.html debe usar style.min.css?v=10.0");
-  assert(privacidadCode.includes("style.min.css?v=10.0"), "privacidad.html debe usar style.min.css?v=10.0");
+  assert(terminosCode.includes("style.min.css?v=11.0"), "terminos.html debe usar style.min.css?v=11.0");
+  assert(privacidadCode.includes("style.min.css?v=11.0"), "privacidad.html debe usar style.min.css?v=11.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -453,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=183', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=184', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -699,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v183 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v184 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=11.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=12.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -804,7 +804,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática silenciosa v183: sin cartel, recarga segura, guarda estado y anti-bucle", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v183", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v184", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
@@ -1283,6 +1283,7 @@ test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con enví
 
   const els = {
     'checkout-v2-subtotal-val': makeEl('checkout-v2-subtotal-val'),
+    'checkout-v2-shipping-label': makeEl('checkout-v2-shipping-label'),
     'checkout-v2-shipping-val': makeEl('checkout-v2-shipping-val'),
     'checkout-v2-mobile-total': makeEl('checkout-v2-mobile-total'),
     'progress-free-text': makeEl('progress-free-text'),
@@ -1332,7 +1333,8 @@ test("Checkout definitivo: siempre activo sin ?checkout=v2, sin flag y con enví
   assert(els['progress-free-text'].textContent.includes('$29.000'), "Debe mostrar que faltan $29.000 para $80.000");
 
   vm.runInContext(`updateCustomQty('aceite-premium', 1, 'market');`, ctx);
-  assert.strictEqual(els['checkout-v2-shipping-val'].textContent, 'Envío GRATIS', "Desde $80.000 debe mostrar Envío GRATIS");
+  assert(els['checkout-v2-shipping-val'].innerHTML.includes('<del class="shipping-old-price">$3.500</del>') && els['checkout-v2-shipping-val'].innerHTML.includes('$0'), "Desde $80.000 debe tachar $3.500 y mostrar $0");
+  assert.strictEqual(els['checkout-v2-shipping-label'].textContent, 'Envío a domicilio — Bonificado', "Desde $80.000 debe decir Envío a domicilio — Bonificado");
   assert.strictEqual(els['checkout-v2-mobile-total'].textContent, '$101.000', "Desde $80.000 no suma envío");
 
   vm.runInContext('volverAInicio();', ctx);
@@ -1497,6 +1499,74 @@ test("Cantidad clara con unidad: ½ kg, 1 kg, 1½ kg, 1 atado, 1 u y Market sin 
   assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'frutas' })", ctx), '1 u');
   assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(2, { unit: 'unidad', categoria: 'frutas' })", ctx), '2 u');
   assert.strictEqual(vm.runInContext("formatearCantidadConUnidad(1, { unit: 'unidad', categoria: 'market' })", ctx), '1');
+});
+
+test("Envío v184: <80k cobra, >=80k bonificado, descuento/crédito baja de 80k, retiro sin envío, aviso <40% y confirmación total servidor", () => {
+  assert(scriptCode.includes("Envío a domicilio — Bonificado"), "Debe mostrar Envío a domicilio — Bonificado");
+  assert(scriptCode.includes("Te faltan $${falta.toLocaleString('es-AR')} para el envío bonificado"), "Debe mostrar aviso de faltante");
+  assert(scriptCode.includes("🎉 ¡Tenés envío bonificado!"), "Debe celebrar envío bonificado");
+  assert(scriptCode.includes("mostrarConfirmacionTotalServidor"), "Debe pedir confirmación si el total del servidor difiere antes de MP");
+  assert(scriptCode.includes("Envío bonificado"), "Mis pedidos y confirmación deben mostrar Envío bonificado");
+
+  const fnBlock = scriptCode.match(/function obtenerTipoEntregaActual\(\)[\s\S]*?function calcularTotalesCarrito\([\s\S]*?\n\}/);
+  assert(fnBlock, "Debe encontrarse calcularTotalesCarrito");
+  const ctx = vm.createContext({
+    Number, String, Math, Object, Array, Boolean,
+    document: undefined,
+    costoEnvioConfig: 3500,
+    envioGratisDesdeConfig: 80000,
+    cuponAplicado: null,
+    creditoAplicado: 0
+  });
+  vm.runInContext(fnBlock[0], ctx);
+
+  // 1) < 80.000 cobra envío
+  const r1 = vm.runInContext("calcularTotalesCarrito(50000)", ctx);
+  assert.strictEqual(r1.costoEnvio, 3500);
+  assert.strictEqual(r1.envioBonificado, false);
+  assert.strictEqual(r1.totalFinal, 53500);
+
+  // 2) >= 80.000 bonificado
+  const r2 = vm.runInContext("calcularTotalesCarrito(80000)", ctx);
+  assert.strictEqual(r2.costoEnvio, 0);
+  assert.strictEqual(r2.envioBonificado, true);
+  assert.strictEqual(r2.totalFinal, 80000);
+
+  // 3) Descuento/cupón baja subtotal por debajo de 80.000 → vuelve a cobrarse
+  vm.runInContext("cuponAplicado = { tipo: 'monto', valor: 10000 }; creditoAplicado = 0;", ctx);
+  const r3 = vm.runInContext("calcularTotalesCarrito(85000)", ctx);
+  assert.strictEqual(r3.subtotalNeto, 75000);
+  assert.strictEqual(r3.envioBonificado, false);
+  assert.strictEqual(r3.costoEnvio, 3500);
+  assert.strictEqual(r3.totalFinal, 78500);
+
+  // 4) Crédito baja subtotal por debajo de 80.000 → vuelve a cobrarse
+  vm.runInContext("cuponAplicado = null; creditoAplicado = 5000;", ctx);
+  const r4 = vm.runInContext("calcularTotalesCarrito(82000)", ctx);
+  assert.strictEqual(r4.subtotalNeto, 77000);
+  assert.strictEqual(r4.costoEnvio, 3500);
+  assert.strictEqual(r4.totalFinal, 80500);
+
+  // 5) Retiro sin envío
+  vm.runInContext("cuponAplicado = null; creditoAplicado = 0;", ctx);
+  const r5 = vm.runInContext("calcularTotalesCarrito(30000, { esRetiro: true })", ctx);
+  assert.strictEqual(r5.esRetiro, true);
+  assert.strictEqual(r5.costoEnvio, 0);
+  assert.strictEqual(r5.totalFinal, 30000);
+
+  // 6) Aviso "Te faltan" solo cuando falta menos del 40% (>= 48.000 para 80.000)
+  const aOculto = vm.runInContext("evaluarAvisoEnvioBonificado(40000, false)", ctx);
+  assert.strictEqual(aOculto.visible, false);
+  const aVisible = vm.runInContext("evaluarAvisoEnvioBonificado(60000, false)", ctx);
+  assert.strictEqual(aVisible.visible, true);
+  assert.strictEqual(aVisible.bonificado, false);
+  assert(aVisible.texto.includes("Te faltan $20.000 para el envío bonificado"));
+  const aBonif = vm.runInContext("evaluarAvisoEnvioBonificado(80000, false)", ctx);
+  assert.strictEqual(aBonif.visible, true);
+  assert.strictEqual(aBonif.bonificado, true);
+  assert.strictEqual(aBonif.texto, "🎉 ¡Tenés envío bonificado!");
+  const aRetiro = vm.runInContext("evaluarAvisoEnvioBonificado(80000, true)", ctx);
+  assert.strictEqual(aRetiro.visible, false);
 });
 
 console.log("\n==================================================================");

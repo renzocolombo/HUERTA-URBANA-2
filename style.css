@@ -9563,3 +9563,10 @@ select {
     font-size: 0.8rem;
     color: #64748b;
 }
+
+.shipping-old-price {
+    color: #64748b;
+    font-weight: 500;
+    margin-right: 4px;
+    font-size: 0.85em;
+}
