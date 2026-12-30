@@ -5540,41 +5540,44 @@ header#header.app-topbar .grid-item-shipping {
 }
 
 .family-chips-scroll {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 10px;
     overflow-x: visible;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
     .family-chips-scroll {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
-
-    .family-chips-scroll::-webkit-scrollbar {
-        display: none;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        overflow-x: visible;
     }
 }
 
 .family-chip {
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-    padding: 7px 14px;
-    border-radius: var(--hu-radius-pill);
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    min-height: 60px;
+    padding: 9px 6px;
+    border-radius: 12px;
     border: 1px solid var(--hu-border);
     background: var(--hu-surface);
     color: var(--hu-text);
     font-family: var(--hu-font-heading);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
     cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .family-chip ion-icon {
+    font-size: 1.2rem;
     color: var(--hu-primary);
 }
 
@@ -6301,7 +6304,7 @@ header#header.app-topbar .grid-item-shipping {
     }
 
     .topbar-search-wrap {
-        order: 3;
+        order: 4;
         flex: 1 0 100%;
         max-width: 100%;
     }
@@ -9569,4 +9572,108 @@ select {
     font-weight: 500;
     margin-right: 4px;
     font-size: 0.85em;
+}
+
+/* v185: Chip neutro de envío en header y franja finita entre header y buscador */
+.header-shipping-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.header-shipping-chip.is-free {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #86efac;
+}
+
+.shipping-promo-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    height: 26px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #f3f7f2;
+    border: 1px solid #dce6d9;
+    color: #1f2937;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shipping-promo-strip.is-free {
+    background: #ecfdf5;
+    border-color: #86efac;
+    color: #166534;
+    font-weight: 700;
+}
+
+@media (min-width: 769px) {
+    header#header.app-topbar .header-container {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    header#header.app-topbar .shipping-promo-strip {
+        order: 4;
+        flex: 1 0 100%;
+        border-radius: 8px;
+        min-height: 26px;
+    }
+}
+
+@media (max-width: 768px) {
+    header#header.app-topbar .shipping-promo-strip {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+        font-size: 0.7rem;
+    }
+
+    header#header.app-topbar .total-avatar-wrapper {
+        gap: 6px;
+    }
+
+    header#header.app-topbar .header-shipping-chip {
+        font-size: 0.62rem;
+        padding: 2px 6px;
+    }
+}
+
+@media (max-width: 400px) {
+    header#header.app-topbar .logo-main-text {
+        font-size: 0.92rem;
+    }
+
+    header#header.app-topbar .logo-subtitle {
+        font-size: 0.7rem;
+    }
+
+    header#header.app-topbar .grid-item-total {
+        font-size: 0.88rem;
+    }
+
+    header#header.app-topbar .header-shipping-chip {
+        font-size: 0.58rem;
+        padding: 2px 5px;
+    }
+
+    header#header.app-topbar .shipping-promo-strip {
+        font-size: 0.66rem;
+    }
 }

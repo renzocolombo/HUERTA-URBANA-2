@@ -386,23 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v184 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v184"), "sw.js debe tener cache v184");
-  assert(swCode.includes("style.min.css?v=11.0"), "sw.js debe cachear style.min.css?v=11.0");
-  assert(swCode.includes("script.min.js?v=12.0"), "sw.js debe cachear script.min.js?v=12.0");
+test("sw.js tiene versión huerta-urbana-static-v185 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v185"), "sw.js debe tener cache v185");
+  assert(swCode.includes("style.min.css?v=12.0"), "sw.js debe cachear style.min.css?v=12.0");
+  assert(swCode.includes("script.min.js?v=13.0"), "sw.js debe cachear script.min.js?v=13.0");
   assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
   assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=11.0"), "index.html debe usar style.min.css?v=11.0");
-  assert(htmlCode.includes("script.min.js?v=12.0"), "index.html debe usar script.min.js?v=12.0");
+  assert(htmlCode.includes("style.min.css?v=12.0"), "index.html debe usar style.min.css?v=12.0");
+  assert(htmlCode.includes("script.min.js?v=13.0"), "index.html debe usar script.min.js?v=13.0");
   assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
   assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
   assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
-  assert(terminosCode.includes("style.min.css?v=11.0"), "terminos.html debe usar style.min.css?v=11.0");
-  assert(privacidadCode.includes("style.min.css?v=11.0"), "privacidad.html debe usar style.min.css?v=11.0");
+  assert(terminosCode.includes("style.min.css?v=12.0"), "terminos.html debe usar style.min.css?v=12.0");
+  assert(privacidadCode.includes("style.min.css?v=12.0"), "privacidad.html debe usar style.min.css?v=12.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -453,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=184', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=185', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -562,11 +562,11 @@ test("Vercel API /api/catalogo, vercel.json y fallback a Apps Script", () => {
   assert(Array.isArray(vercelJson.headers) && vercelJson.headers.length >= 2, "vercel.json debe configurar headers de caché");
 });
 
-test("Nueva piel Market: caché localStorage, esqueletos, fotos =w300/=w1200, columnas y breakpoint 1280px", () => {
+test("Nueva piel Market: caché localStorage, esqueletos, fotos =w300-rw/=w1200, columnas y breakpoint 1280px", () => {
   const styleCode = fs.readFileSync('style.css', 'utf8');
   assert(scriptCode.includes("p.foto || p.foto_url"), "Debe leer tanto foto como foto_url");
   assert(scriptCode.includes('referrerpolicy="no-referrer"'), "Las imágenes deben usar referrerpolicy=no-referrer");
-  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w300/=w1200");
+  assert(scriptCode.includes("optimizarUrlFoto") && scriptCode.includes("=w${ancho}"), "Debe achicar URLs lh3 con =w300-rw/=w1200");
   assert(scriptCode.includes('loading="lazy"') && scriptCode.includes('decoding="async"'), "Imágenes deben usar lazy y async");
   assert(scriptCode.includes("precargarPrimerasFotos"), "Debe precargar las primeras 6 fotos");
   assert(scriptCode.includes("huerta_catalogo_cache_v1"), "Debe usar caché en localStorage");
@@ -699,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v184 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v185 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=12.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=13.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -804,7 +804,7 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
 
 test("Actualización automática silenciosa v183: sin cartel, recarga segura, guarda estado y anti-bucle", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v184", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v185", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
@@ -1415,7 +1415,7 @@ test("Prioridad de foto (URL > foto_slug > nombre > emoji) y descripción corta/
   assert(ecCard.includes('market-card-sub') && ecCard.includes('Dulce y cremosa') && ecCard.includes(' · '), "Debe mostrar descripción corta junto a la categoría en una línea");
 
   const dash = vm.runInContext('buscarProductoCatalogo("banana-dashboard")', ctx);
-  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w300', "URL de dashboard debe tener prioridad sobre foto_slug");
+  assert.strictEqual(dash.foto, 'https://lh3.googleusercontent.com/d/abc123=w300-rw', "URL de dashboard debe tener prioridad sobre foto_slug");
 
   const peraCard = vm.runInContext('renderCardProducto(buscarProductoCatalogo("pera-williams"))', ctx);
   assert(!peraCard.includes('· Frutas') && peraCard.includes('market-card-sub'), "Si no hay descripción, solo muestra la categoría sin separador");
@@ -1567,6 +1567,35 @@ test("Envío v184: <80k cobra, >=80k bonificado, descuento/crédito baja de 80k,
   assert.strictEqual(aBonif.texto, "🎉 ¡Tenés envío bonificado!");
   const aRetiro = vm.runInContext("evaluarAvisoEnvioBonificado(80000, true)", ctx);
   assert.strictEqual(aRetiro.visible, false);
+});
+
+test("v185: chip neutro/verde, franja de envío, sin texto rojo en header, grilla Market 3 cols y lh3 -rw", () => {
+  const styleCode = fs.readFileSync("style.css", "utf8");
+  assert(!htmlCode.includes('id="shipping-header-msg"'), "index.html no debe incluir el texto rojo largo #shipping-header-msg");
+  assert(htmlCode.includes('id="header-shipping-chip"'), "index.html debe incluir el chip #header-shipping-chip");
+  assert(htmlCode.includes('id="shipping-promo-strip"'), "index.html debe incluir la franja #shipping-promo-strip");
+  assert(scriptCode.includes("🚚 Envío gratis ✓") && scriptCode.includes("🚚 Envío ${montoEnvioStr}"), "Chip debe alternar entre gris <80k y verde >=80k");
+  assert(scriptCode.includes("🎉 ¡Tenés envío gratis!") && scriptCode.includes("🚚 Envío a domicilio ${montoEnvioStr} · GRATIS desde ${montoEnvioGratisStr}"), "Franja debe mostrar textos exactos");
+  assert(styleCode.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "Market debe usar grilla de 3 columnas en celular");
+  assert(styleCode.includes("overflow-x: visible"), "Market no debe ser carrusel horizontal");
+  assert(scriptCode.includes("!productoSinStock(p) && p.price > 0"), "Subcategorías sin stock deben ocultarse");
+
+  const optFn = scriptCode.match(/function optimizarUrlFoto\([\s\S]*?\n\}/);
+  assert(optFn, "Debe existir optimizarUrlFoto");
+  const ctx = vm.createContext({ String, Number });
+  vm.runInContext(optFn[0], ctx);
+  assert.strictEqual(
+    vm.runInContext("optimizarUrlFoto('https://lh3.googleusercontent.com/d/abc123', 300)", ctx),
+    "https://lh3.googleusercontent.com/d/abc123=w300-rw"
+  );
+  assert.strictEqual(
+    vm.runInContext("optimizarUrlFoto('https://lh3.googleusercontent.com/d/abc123=w800', 300)", ctx),
+    "https://lh3.googleusercontent.com/d/abc123=w300-rw"
+  );
+  assert.strictEqual(
+    vm.runInContext("optimizarUrlFoto('https://lh3.googleusercontent.com/d/abc123=w250', 300)", ctx),
+    "https://lh3.googleusercontent.com/d/abc123=w250-rw"
+  );
 });
 
 console.log("\n==================================================================");

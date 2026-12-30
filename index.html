@@ -74,7 +74,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=11.0">
+    <link rel="stylesheet" href="style.min.css?v=12.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -130,6 +130,9 @@
                 </a>
             </div>
 
+            <!-- Franja finita de envío entre header y buscador -->
+            <div id="shipping-promo-strip" class="shipping-promo-strip" role="status">🚚 Envío a domicilio $3.500 · GRATIS desde $80.000</div>
+
             <!-- Centro: Buscador -->
             <div class="topbar-search-wrap" role="search">
                 <input
@@ -152,6 +155,7 @@
             <div class="header-right-panel" id="open-cart">
                 <div class="header-status-stack">
                     <div class="total-avatar-wrapper">
+                        <span id="header-shipping-chip" class="header-shipping-chip">🚚 Envío $3.500</span>
                         <span id="cart-total-header" class="grid-item-total">$0</span>
 
                         <div id="user-profile" class="user-profile grid-item-avatar auth-placeholder" title="Mi cuenta">
@@ -175,8 +179,6 @@
                             <span id="header-cart-badge" class="header-cart-badge" style="display: none;">0</span>
                         </span>
                     </button>
-
-                    <span id="shipping-header-msg" class="shipping-header-msg grid-item-shipping"><span id="header-minima-label"></span><span id="header-minima-monto">Actualizando...</span></span>
                 </div>
             </div>
         </div>
@@ -1235,7 +1237,7 @@
         </div>
     </div>
 
-    <script defer src="script.min.js?v=12.0"></script>
+    <script defer src="script.min.js?v=13.0"></script>
 </body>
 
 </html>

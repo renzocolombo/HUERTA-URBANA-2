@@ -3,7 +3,7 @@
 if ('serviceWorker' in navigator) {
   const registrarSW = () => {
     try {
-      navigator.serviceWorker.register('/sw.js?v=184', { scope: '/' });
+      navigator.serviceWorker.register('/sw.js?v=185', { scope: '/' });
     } catch (eSw) {}
   };
   const programarSW = () => {
@@ -62,7 +62,7 @@ function tieneSesionFirebaseGuardada() {
   return false;
 }
 
-const APP_VERSION = 'v184';
+const APP_VERSION = 'v185';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -1176,16 +1176,14 @@ function optimizarUrlFoto(url, ancho = 300) {
   if (!u) return '';
   if (u.includes('lh3.googleusercontent.com')) {
     const base = u.split('?')[0];
-    const matchSize = base.match(/=([ws])(\d+)$/i);
+    const matchSize = base.match(/=([ws])(\d+)(-rw)?$/i);
     if (matchSize) {
       const current = Number(matchSize[2]) || 0;
-      if (current > ancho) {
-        return base.replace(/=([ws])\d+$/i, `=w${ancho}`);
-      }
-      return u;
+      const targetSize = current > ancho ? ancho : current;
+      return base.replace(/=([ws])\d+(-rw)?$/i, `=w${targetSize}-rw`);
     }
     if (base.includes('/d/')) {
-      return `${u}=w${ancho}`;
+      return `${base}=w${ancho}-rw`;
     }
   }
   return u;
@@ -3027,7 +3025,7 @@ function obtenerFamiliasDinamicas() {
         if (!entry.foto && p.foto) entry.foto = p.foto;
     });
 
-    return Array.from(mapa.values()).filter(f => f.items.length > 0);
+    return Array.from(mapa.values()).filter(f => f.items.some(p => !productoSinStock(p) && p.price > 0));
 }
 
 function toggleSidebarMobile() {
@@ -3946,7 +3944,7 @@ function renderFamilyChips() {
 
     if (stickyWrap) stickyWrap.style.display = '';
     const familias = obtenerFamiliasDinamicas();
-    const visibles = [{ id: 'Todas', label: 'Todo Market' }, ...familias];
+    const visibles = [{ id: 'Todas', label: 'Todos' }, ...familias];
     if (activeFamily !== 'Todas' && !familias.some(f => f.id === activeFamily)) {
         activeFamily = 'Todas';
     }
@@ -3967,6 +3965,10 @@ function renderFamilyChips() {
 }
 
 function switchFamily(fam) {
+    if (fam && fam !== 'Todas' && activeSection === 'market' && activeFamily === fam) {
+        mostrarVistaCategoria('Todas', true, 'market');
+        return;
+    }
     mostrarVistaCategoria(fam, true, 'market');
 }
 
@@ -4426,27 +4428,43 @@ function updateSummary() {
         updateCartModalContent();
     }
 
-    // Actualizar indicador de envío en el header (v4.0)
-    const headerMsg = document.getElementById('shipping-header-msg');
-
+    // Actualizar chip neutro de envío junto al total y franja finita entre header y buscador
+    const headerShipChip = document.getElementById('header-shipping-chip');
+    const promoStrip = document.getElementById('shipping-promo-strip');
     const montoStr = `$${MIN_PURCHASE.toLocaleString('es-AR')}`;
+    const montoEnvioStr = `$${costoEnvioConfig.toLocaleString('es-AR')}`;
     const montoEnvioGratisStr = `$${envioGratisDesdeConfig.toLocaleString('es-AR')}`;
 
-    if (envioBonificado) {
-        if (headerMsg) {
-            headerMsg.textContent = 'Envío bonificado';
-            headerMsg.className = 'shipping-header-msg status-green shipping-free-green';
+    if (headerShipChip) {
+        if (esRetiro) {
+            headerShipChip.style.display = 'none';
+        } else if (envioBonificado) {
+            headerShipChip.style.display = 'inline-flex';
+            headerShipChip.textContent = '🚚 Envío gratis ✓';
+            headerShipChip.className = 'header-shipping-chip is-free';
+        } else {
+            headerShipChip.style.display = 'inline-flex';
+            headerShipChip.textContent = `🚚 Envío ${montoEnvioStr}`;
+            headerShipChip.className = 'header-shipping-chip';
         }
-    } else if (esRetiro) {
-        if (headerMsg) {
-            headerMsg.textContent = 'Retiro sin cargo';
-            headerMsg.className = 'shipping-header-msg status-green';
+    }
+
+    if (promoStrip) {
+        if (esRetiro) {
+            promoStrip.textContent = 'Retiro sin cargo';
+            promoStrip.className = 'shipping-promo-strip is-free';
+        } else if (envioBonificado) {
+            promoStrip.textContent = '🎉 ¡Tenés envío gratis!';
+            promoStrip.className = 'shipping-promo-strip is-free';
+        } else {
+            promoStrip.textContent = `🚚 Envío a domicilio ${montoEnvioStr} · GRATIS desde ${montoEnvioGratisStr}`;
+            promoStrip.className = 'shipping-promo-strip';
         }
-    } else {
-        if (headerMsg) {
-            headerMsg.textContent = `Envío a domicilio $${costoEnvioConfig.toLocaleString('es-AR')} (bonificado desde ${montoEnvioGratisStr})`;
-            headerMsg.className = total >= MIN_PURCHASE ? 'shipping-header-msg status-green' : 'shipping-header-msg status-red';
-        }
+    }
+
+    const headerMsg = document.getElementById('shipping-header-msg');
+    if (headerMsg) {
+        headerMsg.style.display = 'none';
     }
 
     const summaryShippingInfo = document.getElementById('summary-shipping-info');
