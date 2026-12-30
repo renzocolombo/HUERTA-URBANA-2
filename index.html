@@ -41,7 +41,6 @@
     <link rel="icon" type="image/png" href="img/favicon.png">
     <!-- Ionicons para iconos elegantes -->
     <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2d5a27">
     <!-- Tema y ruta de retorno de Mercado Pago (Tienda Abierta) -->
@@ -74,7 +73,7 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="style.min.css?v=7.0">
+    <link rel="stylesheet" href="style.min.css?v=8.0">
 
     <!-- Google Analytics (carga diferida para no frenar el inicio) -->
     <script>
@@ -1193,7 +1192,7 @@
         </div>
     </div>
 
-    <script src="entregaCalendario.js?v=1.0"></script>
+    <script defer src="entregaCalendario.js?v=1.0"></script>
     <!-- Modal central de instalación de la app (1 vez por sesión, a los 5 s) -->
     <div id="pwa-install-modal" class="pwa-install-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" onclick="if(event.target===this) cerrarPwaInstallModal();">
         <div class="pwa-install-card">
@@ -1241,7 +1240,7 @@
         </div>
     </div>
 
-    <script src="script.min.js?v=8.0"></script>
+    <script defer src="script.min.js?v=9.0"></script>
     <script type="module" src="auth.js?v=59.0"></script>
 </body>
 
