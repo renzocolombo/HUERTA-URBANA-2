@@ -1,10 +1,68 @@
 /* HUERTA URBANA - LOGIC & CART SYSTEM (Catalogo Extendido) */
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js?v=181', { scope: '/' });
+  const registrarSW = () => {
+    try {
+      navigator.serviceWorker.register('/sw.js?v=182', { scope: '/' });
+    } catch (eSw) {}
+  };
+  const programarSW = () => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(registrarSW, { timeout: 5000 });
+    } else {
+      setTimeout(registrarSW, 4000);
+    }
+  };
+  if (typeof window !== 'undefined' && document.readyState === 'complete') {
+    programarSW();
+  } else if (typeof window !== 'undefined') {
+    window.addEventListener('load', programarSW, { once: true });
+  }
 }
 
-const APP_VERSION = 'v181';
+let _authModulePromise = null;
+window.cargarAuthModule = function() {
+  if (_authModulePromise) return _authModulePromise;
+  _authModulePromise = new Promise((resolve, reject) => {
+    if (typeof document === 'undefined') { resolve(false); return; }
+    if (document.getElementById('huerta-auth-module')) { resolve(true); return; }
+    const s = document.createElement('script');
+    s.id = 'huerta-auth-module';
+    s.type = 'module';
+    s.src = 'auth.js?v=60.0';
+    s.onload = () => setTimeout(() => resolve(true), 0);
+    s.onerror = (err) => {
+      _authModulePromise = null;
+      reject(err);
+    };
+    document.body.appendChild(s);
+  });
+  return _authModulePromise;
+};
+
+window.solicitarLoginGoogle = async function(msg) {
+  try {
+    const fnPrev = window.solicitarLoginGoogle;
+    await window.cargarAuthModule();
+    if (typeof window.solicitarLoginGoogle === 'function' && window.solicitarLoginGoogle !== fnPrev) {
+      return window.solicitarLoginGoogle(msg);
+    }
+  } catch (eAuth) {
+    console.warn('[AUTH] No se pudo cargar auth.js:', eAuth);
+  }
+};
+
+function tieneSesionFirebaseGuardada() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('firebase:authUser:')) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+const APP_VERSION = 'v182';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
@@ -968,11 +1026,22 @@ const CATALOGO_CACHE_TTL_MS = 30 * 60 * 1000;
 let ultimaFirmaCatalogo = '';
 const perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 
-function optimizarUrlFoto(url, ancho = 400) {
+function optimizarUrlFoto(url, ancho = 300) {
   const u = String(url || '').trim();
   if (!u) return '';
-  if (u.includes('lh3.googleusercontent.com/d/') && !/[=?](w|s)\d+/i.test(u)) {
-    return `${u}=w${ancho}`;
+  if (u.includes('lh3.googleusercontent.com')) {
+    const base = u.split('?')[0];
+    const matchSize = base.match(/=([ws])(\d+)$/i);
+    if (matchSize) {
+      const current = Number(matchSize[2]) || 0;
+      if (current > ancho) {
+        return base.replace(/=([ws])\d+$/i, `=w${ancho}`);
+      }
+      return u;
+    }
+    if (base.includes('/d/')) {
+      return `${u}=w${ancho}`;
+    }
   }
   return u;
 }
@@ -1002,6 +1071,19 @@ function mostrarEsqueletosCatalogo() {
         <div class="cat-card-info">
           <div class="skeleton-line skeleton-line--md"></div>
           <div class="skeleton-line skeleton-line--sm"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+  const offersGrid = document.getElementById('home-offers-grid');
+  if (offersGrid) {
+    offersGrid.innerHTML = Array.from({ length: 3 }).map(() => `
+      <div class="market-product-card skeleton-card" aria-hidden="true">
+        <div class="market-card-media skeleton-box"></div>
+        <div class="market-card-body">
+          <div class="skeleton-line skeleton-line--lg"></div>
+          <div class="skeleton-line skeleton-line--sm"></div>
+          <div class="skeleton-line skeleton-line--md" style="margin-top:12px;"></div>
         </div>
       </div>
     `).join('');
@@ -1078,6 +1160,12 @@ function aplicarDatosCatalogo(data) {
   renderBanners();
   renderCombos();
   renderSidebarDynamic();
+  renderCategoryCards();
+  renderOffersRow();
+  if (activeView !== 'home') {
+    renderFamilyChips();
+    renderCustomProducts();
+  }
   preciosCargadosOk = true;
   ocultarAvisoErrorPrecios();
 }
@@ -1730,7 +1818,7 @@ function actualizarProductos(productosData) {
       ? Math.max(0, Number(stockMinRaw))
       : null;
 
-    const fotoUrlDashboard = optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 400);
+    const fotoUrlDashboard = optimizarUrlFoto(p.foto || p.foto_url || p.imagen || p.img || '', 300);
     const fotoSlugVal = String(p.foto_slug || p.fotoSlug || '').trim();
     const fotoFinal = fotoUrlDashboard || fotoPorSlug(fotoSlugVal) || fotoLocalDeProducto(p.nombre) || '';
 
@@ -1776,12 +1864,6 @@ function actualizarProductos(productosData) {
   });
 
   reconciliarCarritoConStock(true);
-  precargarPrimerasFotos(obtenerTodosLosProductos(), 6);
-  renderSidebarDynamic();
-  renderCategoryCards();
-  renderOffersRow();
-  renderFamilyChips();
-  renderCustomProducts();
 }
 
 function formatearProductosCombo(productos) {
@@ -1925,14 +2007,38 @@ document.addEventListener('DOMContentLoaded', () => {
     actualizarVisibilidadPagoOnline();
     seleccionarMetodoPago(METODO_PAGO_AL_RECIBIR);
     manejarRetornoMercadoPago();
-    if (tuvoCache) {
-        renderCombos();
-        renderCategoryCards();
-        renderOffersRow();
-        renderCustomProducts();
-    } else {
+    if (!tuvoCache) {
         renderBanners();
         renderSidebarDynamic();
+    }
+    const userProfileBtn = document.getElementById('user-profile');
+    if (userProfileBtn) {
+        userProfileBtn.addEventListener('click', () => {
+            if (typeof window.cargarAuthModule === 'function' && !document.getElementById('huerta-auth-module')) {
+                window.cargarAuthModule().then(() => {
+                    setTimeout(() => userProfileBtn.click(), 60);
+                }).catch(() => {});
+            }
+        }, { once: true });
+    }
+    if (tieneSesionFirebaseGuardada()) {
+        const cargarAuthIdle = () => {
+            if (typeof window.cargarAuthModule === 'function') {
+                window.cargarAuthModule().catch(() => {});
+            }
+        };
+        const programarAuth = () => {
+            if (typeof requestIdleCallback === 'function') {
+                requestIdleCallback(cargarAuthIdle, { timeout: 5000 });
+            } else {
+                setTimeout(cargarAuthIdle, 3000);
+            }
+        };
+        if (document.readyState === 'complete') {
+            programarAuth();
+        } else {
+            window.addEventListener('load', programarAuth, { once: true });
+        }
     }
     actualizarTextos();
     updateSummary();
@@ -3615,8 +3721,23 @@ function renderOffersRow() {
     }
 
     section.style.display = 'block';
-    grid.innerHTML = items.map(renderCardProducto).join('');
-    iniciarAutoplayOfertas();
+    const PRIMER_LOTE_OFERTAS = 6;
+    grid.innerHTML = items.slice(0, PRIMER_LOTE_OFERTAS).map(renderCardProducto).join('');
+    if (items.length > PRIMER_LOTE_OFERTAS) {
+        const restoHtml = items.slice(PRIMER_LOTE_OFERTAS).map(renderCardProducto).join('');
+        const insertarResto = () => {
+            if (!grid.isConnected) return;
+            grid.insertAdjacentHTML('beforeend', restoHtml);
+            iniciarAutoplayOfertas();
+        };
+        if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(insertarResto, { timeout: 1500 });
+        } else {
+            setTimeout(insertarResto, 250);
+        }
+    } else {
+        iniciarAutoplayOfertas();
+    }
 }
 
 function renderFamilyChips() {
