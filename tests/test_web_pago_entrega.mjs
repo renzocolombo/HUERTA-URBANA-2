@@ -386,23 +386,23 @@ test("index.html resumen indica pago al recibir con QR, transferencia, débito o
   assert(!htmlCode.toLowerCase().includes("no efectivo") && !htmlCode.toLowerCase().includes("no se acepta efectivo") && !terminosCode.toLowerCase().includes("no se acepta dinero en efectivo"), "No debe haber avisos de que no se acepta efectivo");
 });
 
-test("sw.js tiene versión huerta-urbana-static-v182 y versiones actualizadas", () => {
-  assert(swCode.includes("huerta-urbana-static-v182"), "sw.js debe tener cache v182");
-  assert(swCode.includes("style.min.css?v=9.0"), "sw.js debe cachear style.min.css?v=9.0");
-  assert(swCode.includes("script.min.js?v=10.0"), "sw.js debe cachear script.min.js?v=10.0");
+test("sw.js tiene versión huerta-urbana-static-v183 y versiones actualizadas", () => {
+  assert(swCode.includes("huerta-urbana-static-v183"), "sw.js debe tener cache v183");
+  assert(swCode.includes("style.min.css?v=10.0"), "sw.js debe cachear style.min.css?v=10.0");
+  assert(swCode.includes("script.min.js?v=11.0"), "sw.js debe cachear script.min.js?v=11.0");
   assert(!swCode.includes("banner-1-1200.webp"), "sw.js no debe precachear banner-1-1200.webp en install");
   assert(!swCode.includes("icon-maskable-512.png"), "sw.js no debe precachear icon-maskable-512.png en install");
   assert(swCode.includes("url.pathname.startsWith('/__/')"), "sw.js no debe cachear /__/auth/*");
 });
 
 test("index.html, terminos.html y privacidad.html usan versiones de caché actualizadas", () => {
-  assert(htmlCode.includes("style.min.css?v=9.0"), "index.html debe usar style.min.css?v=9.0");
-  assert(htmlCode.includes("script.min.js?v=10.0"), "index.html debe usar script.min.js?v=10.0");
+  assert(htmlCode.includes("style.min.css?v=10.0"), "index.html debe usar style.min.css?v=10.0");
+  assert(htmlCode.includes("script.min.js?v=11.0"), "index.html debe usar script.min.js?v=11.0");
   assert(!htmlCode.includes('src="auth.js?'), "index.html no debe cargar auth.js de forma eager");
   assert(scriptCode.includes("auth.js?v=60.0"), "script.js debe cargar auth.js?v=60.0 de forma diferida");
   assert(htmlCode.includes('rel="preload" as="fetch" href="/api/catalogo"'), "index.html debe precargar /api/catalogo");
-  assert(terminosCode.includes("style.min.css?v=9.0"), "terminos.html debe usar style.min.css?v=9.0");
-  assert(privacidadCode.includes("style.min.css?v=9.0"), "privacidad.html debe usar style.min.css?v=9.0");
+  assert(terminosCode.includes("style.min.css?v=10.0"), "terminos.html debe usar style.min.css?v=10.0");
+  assert(privacidadCode.includes("style.min.css?v=10.0"), "privacidad.html debe usar style.min.css?v=10.0");
 });
 
 test("REDES_VISIBLES oculta Instagram y TikTok sin borrar links y deja WhatsApp visible", () => {
@@ -453,7 +453,7 @@ test("PWA instalable: manifest completo, SW raíz y cartel según dispositivo (A
   assert(scriptCode.includes("PWA_MODAL_LAST_SHOWN_DAY_KEY"));
   assert(scriptCode.includes("sessionStorage.setItem(PWA_MODAL_DISMISS_SESSION_KEY, '1')"));
   assert(scriptCode.includes("localStorage.removeItem('huerta_pwa_dismissed_until')"));
-  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=182', { scope: '/' })"));
+  assert(scriptCode.includes("navigator.serviceWorker.register('/sw.js?v=183', { scope: '/' })"));
 });
 
 test("sufijoPrecioUnidad formatea kg, unidad/un, atado, maple y bandeja", () => {
@@ -699,12 +699,12 @@ test("Inicio renderiza tarjetas de categorías, filas de hasta 8 productos y ban
   assert(fs.existsSync('img/productos/papa.webp') && fs.existsSync('img/productos/tomate-perita.webp') && fs.existsSync('img/productos/tomate-cherry.webp') && fs.existsSync('img/productos/espinaca.webp') && fs.existsSync('img/productos/zapallito.webp') && fs.existsSync('img/productos/zapallo-anco.webp') && fs.existsSync('img/productos/morron-rojo.webp') && fs.existsSync('img/productos/pepino.webp') && fs.existsSync('img/productos/choclo.webp') && fs.existsSync('img/productos/ajo.webp') && fs.existsSync('img/productos/huevos.webp') && scriptCode.includes("'tomate redondo': 'img/productos/tomate.webp'") && scriptCode.includes("'tomate perita': 'img/productos/tomate-perita.webp'") && scriptCode.includes("'huevos': 'img/productos/huevos.webp'"), "Las fotos webp generadas deben existir y estar mapeadas");
 });
 
-test("Límite de tamaño de bundle inicial v182 (mobile 4G)", () => {
+test("Límite de tamaño de bundle inicial v183 (mobile 4G)", () => {
   const jsSize = fs.statSync("script.min.js").size;
   const cssSize = fs.statSync("style.min.css").size;
   assert(jsSize <= 170 * 1024, `script.min.js demasiado grande: ${jsSize} bytes (máx 170 KB)`);
   assert(cssSize <= 150 * 1024, `style.min.css demasiado grande: ${cssSize} bytes (máx 150 KB)`);
-  assert(htmlCode.includes('defer src="script.min.js?v=10.0"'), "script.min.js debe cargarse con defer");
+  assert(htmlCode.includes('defer src="script.min.js?v=11.0"'), "script.min.js debe cargarse con defer");
 });
 
 test("Mis pedidos y Repetir pedido v180: vacío, sin items, stock/ajuste, combo, sumar/reemplazar y sesión", () => {
@@ -802,18 +802,96 @@ test("Ajuste de stock en checkout v179: quitar 1 producto, ajustar kg, bajo mín
   assert.strictEqual(r.faltaMinimo, 1000);
 });
 
-test("Actualización automática v178: catálogo 2 min, version.json sin caché, banner, 6h y guard checkout", () => {
+test("Actualización automática silenciosa v183: sin cartel, recarga segura, guarda estado y anti-bucle", () => {
   const vJson = JSON.parse(fs.readFileSync("version.json", "utf8"));
-  assert.strictEqual(vJson.version, "v182", "version.json debe coincidir con APP_VERSION");
+  assert.strictEqual(vJson.version, "v183", "version.json debe coincidir con APP_VERSION");
   assert(swCode.includes("url.pathname === '/version.json'"), "sw.js no debe cachear /version.json");
   assert(swCode.includes("SKIP_WAITING"), "sw.js debe soportar SKIP_WAITING");
   const vj = fs.readFileSync("vercel.json", "utf8");
   assert(vj.includes('"/version.json"') && vj.includes("no-store"), "vercel.json debe servir /version.json sin caché");
   assert(scriptCode.includes("CATALOGO_REFRESH_MS = 2 * 60 * 1000"), "Refresco de catálogo cada 2 min");
   assert(scriptCode.includes("MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000"), "Recarga forzada segura a las 6 h");
+  assert(scriptCode.includes("AUTO_RELOAD_COOLDOWN_MS = 10 * 60 * 1000"), "Cooldown anti-bucle de 10 min");
   assert(scriptCode.includes("function enFlujoPagoOCheckout()"), "Debe proteger checkout/pago/login");
+  assert(scriptCode.includes("function hayActividadQueBloqueaRecarga()"), "Debe proteger modales abiertos y campos con foco");
   assert(scriptCode.includes("cambió de $") && scriptCode.includes("ya no tiene stock, lo sacamos del carrito"), "Debe mostrar avisos claros de precio/stock");
-  assert(htmlCode.includes('id="update-version-banner"'), "index.html debe tener el banner de versión nueva");
+  assert(!htmlCode.includes('id="update-version-banner"'), "index.html NO debe mostrar el cartel de nueva versión");
+  assert(!scriptCode.includes("function mostrarBannerVersionNueva()"), "script.js NO debe mostrar el cartel de nueva versión");
+
+  // Simulación funcional: sin actividad, en checkout, modal abierto, escribiendo y anti-bucle
+  const sStore = new Map();
+  const lStore = new Map();
+  let reloads = 0;
+  let bodyClasses = new Set();
+  let openModals = new Set();
+  let activeEl = { tagName: 'BODY', isContentEditable: false };
+  const makeEl = (id) => ({
+    id,
+    classList: { contains: () => false },
+    get style() { return { display: openModals.has(id) ? 'flex' : 'none' }; }
+  });
+  const ctx = vm.createContext({
+    Date, Number, String, Math, Object, Array, JSON, Set,
+    setTimeout: () => 1, clearTimeout: () => {},
+    Promise,
+    console,
+    navigator: {},
+    getComputedStyle: (el) => ({ display: openModals.has(el.id) ? 'flex' : 'none' }),
+    sessionStorage: {
+      getItem: (k) => sStore.get(k) ?? null,
+      setItem: (k, v) => sStore.set(k, String(v)),
+      removeItem: (k) => sStore.delete(k)
+    },
+    localStorage: {
+      getItem: (k) => lStore.get(k) ?? null,
+      setItem: (k, v) => lStore.set(k, String(v)),
+      removeItem: (k) => lStore.delete(k)
+    },
+    window: { scrollY: 420, location: { reload: () => { reloads++; } } },
+    document: {
+      body: { classList: { contains: (c) => bodyClasses.has(c) } },
+      activeElement: activeEl,
+      getElementById: (id) => makeEl(id)
+    }
+  });
+  const fnMatch = scriptCode.match(/const APP_VERSION =[\s\S]*?async function verificarVersionWeb\([\s\S]*?\n\}/);
+  assert(fnMatch, "Debe encontrarse el bloque de control de versión");
+  vm.runInContext("let cart = { banana: { qty: 1 } }; let activeView = 'category'; let activeSection = 'frutas'; let activeFamily = 'Todas'; let orderSubmitting = false;\n" + fnMatch[0], ctx);
+
+  // 1) Versión nueva en checkout → NO recarga
+  vm.runInContext("hayVersionNueva = true;", ctx);
+  bodyClasses.add('is-checkout-open');
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), false, "No debe recargar en checkout");
+  assert.strictEqual(reloads, 0);
+
+  // 2) Sale de checkout pero abre modal de carrito → NO recarga
+  bodyClasses.delete('is-checkout-open');
+  openModals.add('cart-modal');
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), false, "No debe recargar con carrito modal abierto");
+  assert.strictEqual(reloads, 0);
+
+  // 3) Cierra carrito pero abre Mis pedidos (user-panel) → NO recarga
+  openModals.delete('cart-modal');
+  openModals.add('user-panel');
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), false, "No debe recargar con panel de cuenta abierto");
+
+  // 4) Cierra modales pero está escribiendo en un INPUT → NO recarga
+  openModals.delete('user-panel');
+  ctx.document.activeElement = { tagName: 'INPUT', isContentEditable: false };
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), false, "No debe recargar escribiendo en input");
+
+  // 5) Sin actividad → recarga silenciosa y guarda carrito + sección + scroll
+  ctx.document.activeElement = { tagName: 'BODY', isContentEditable: false };
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), true, "Debe recargar cuando no hay actividad");
+  assert.strictEqual(reloads, 1);
+  assert(lStore.get('huerta_cart_persist').includes('banana'), "Debe persistir el carrito");
+  const savedState = JSON.parse(sStore.get('huerta_auto_reload_state'));
+  assert.strictEqual(savedState.section, 'frutas', "Debe persistir la sección");
+  assert.strictEqual(savedState.scrollY, 420, "Debe persistir el scroll");
+
+  // 6) Anti-bucle: segunda llamada inmediata dentro de 10 min → NO recarga
+  assert.strictEqual(vm.runInContext("intentarRecargaSegura()", ctx), false, "No debe recargar en bucle dentro de 10 min");
+  assert.strictEqual(reloads, 1);
 });
 
 test("unidad_al_peso v177: formateo, tarjeta, total estimado y payload con precio_kg/peso_aprox_kg", () => {

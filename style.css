@@ -9390,38 +9390,6 @@ select {
     }
 }
 
-/* Banner de nueva versión de la web (v178) */
-.update-version-banner {
-    position: fixed;
-    left: 50%;
-    bottom: 18px;
-    transform: translateX(-50%);
-    z-index: 9500;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: #14532d;
-    color: #ffffff;
-    padding: 10px 14px;
-    border-radius: 999px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-    font-size: 0.84rem;
-    font-weight: 600;
-    max-width: calc(100vw - 24px);
-}
-
-.update-version-btn {
-    background: #ffffff;
-    color: #14532d;
-    border: none;
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-size: 0.8rem;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
 /* Modal de ajuste de stock en checkout (v179) */
 .stock-adjust-card {
     background: #ffffff;
