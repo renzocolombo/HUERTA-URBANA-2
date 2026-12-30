@@ -3,7 +3,7 @@
 if ('serviceWorker' in navigator) {
   const registrarSW = () => {
     try {
-      navigator.serviceWorker.register('/sw.js?v=185', { scope: '/' });
+      navigator.serviceWorker.register('/sw.js?v=186', { scope: '/' });
     } catch (eSw) {}
   };
   const programarSW = () => {
@@ -62,7 +62,7 @@ function tieneSesionFirebaseGuardada() {
   return false;
 }
 
-const APP_VERSION = 'v185';
+const APP_VERSION = 'v186';
 const APP_LOAD_TS = Date.now();
 const MAX_SESSION_AGE_MS = 6 * 60 * 60 * 1000;
 const CATALOGO_REFRESH_MS = 2 * 60 * 1000;
