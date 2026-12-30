@@ -1,9 +1,9 @@
-const CACHE_NAME = 'huerta-urbana-static-v187';
+const CACHE_NAME = 'huerta-urbana-static-v188';
 const ASSETS = [
   './',
-  './style.min.css?v=14.0',
+  './style.min.css?v=15.0',
   './entregaCalendario.js?v=1.0',
-  './script.min.js?v=15.0',
+  './script.min.js?v=16.0',
   './img/favicon.png',
   './manifest.json',
   './img/icon-maskable-192.png'
