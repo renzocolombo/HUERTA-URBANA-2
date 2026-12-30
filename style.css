@@ -9638,6 +9638,41 @@ select {
 }
 
 @media (max-width: 768px) {
+    header#header.app-topbar .header-container {
+        gap: 6px;
+        padding: 0 10px !important;
+    }
+
+    header#header.app-topbar .header-left {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    header#header.app-topbar .logo {
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    header#header.app-topbar .logo-text-wrapper {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    header#header.app-topbar .logo-main-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.88rem;
+    }
+
+    header#header.app-topbar .logo-subtitle {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.68rem;
+    }
+
     header#header.app-topbar .shipping-promo-strip {
         order: 3;
         flex: 1 0 100%;
@@ -9646,20 +9681,21 @@ select {
     }
 
     header#header.app-topbar .header-right-panel {
-        flex-shrink: 0;
-        max-width: 145px;
+        flex: 0 0 auto;
+        width: auto !important;
+        max-width: none;
     }
 
     header#header.app-topbar .total-avatar-wrapper {
         flex-wrap: wrap;
         justify-content: flex-end;
         align-items: center;
-        gap: 4px 6px;
+        gap: 3px 6px;
     }
 
     header#header.app-topbar .header-shipping-chip {
         order: 3;
-        font-size: 0.6rem;
+        font-size: 0.58rem;
         padding: 1px 6px;
     }
 
@@ -9674,27 +9710,27 @@ select {
 
 @media (max-width: 400px) {
     header#header.app-topbar .logo-main-text {
-        font-size: 0.88rem;
+        font-size: 0.8rem;
+    }
+
+    header#header.app-topbar .logo-market-tag {
+        display: none;
     }
 
     header#header.app-topbar .logo-subtitle {
-        font-size: 0.68rem;
-    }
-
-    header#header.app-topbar .header-right-panel {
-        max-width: 120px;
+        font-size: 0.64rem;
     }
 
     header#header.app-topbar .grid-item-total {
-        font-size: 0.86rem;
+        font-size: 0.84rem;
     }
 
     header#header.app-topbar .header-shipping-chip {
-        font-size: 0.58rem;
+        font-size: 0.56rem;
         padding: 1px 5px;
     }
 
     header#header.app-topbar .shipping-promo-strip {
-        font-size: 0.66rem;
+        font-size: 0.64rem;
     }
 }
